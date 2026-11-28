@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  AlertTriangle, BarChart3, CheckCircle2, ChevronDown, Copy, DollarSign, ExternalLink, Eye, Filter, Lightbulb, ListChecks, Loader2, Mail, MessageCircle,
+  Activity, AlertTriangle, BarChart3, CheckCircle2, ChevronDown, Columns3, Copy, DollarSign, ExternalLink, Eye, Filter, Lightbulb, ListChecks, Loader2, Mail, MessageCircle,
   ImagePlus, Flame, Link2, MoreHorizontal, MousePointerClick, Percent, Play, Plus, ShoppingCart, RefreshCw, Search, Settings, Trash2, TrendingUp, Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,8 @@ import { AfiliadosQuiz } from "./AfiliadosQuiz";
 import { RenomearLink } from "./RenomearLink";
 import { PixelsQuiz } from "./PixelsQuiz";
 import { Funil } from "./FunilConversao";
+import { LeadsKanban } from "./LeadsKanban";
+import { AoVivoQuiz } from "./AoVivoQuiz";
 import type { VendaUtm as VendaCompleta } from "@/lib/quiz/vendasUtm";
 import { codigoCurto, enderecoCurto, linkRastreado, normalizarUtm, slugValido, type LinkQuiz } from "@/lib/quiz/utm";
 import {
@@ -37,8 +39,8 @@ import { paginar } from "@/lib/quiz/paginar";
 // tendência, funil, maior abandono, insight, leads e visitas por dia), Leads (busca, filtro, status, planilha),
 // Respostas (o que as pessoas escolheram em cada pergunta), Funil e Configurações. Sempre escuro, como o editor.
 const db = supabase as unknown as SupabaseClient;
-type Aba = "metricas" | "leads" | "x1" | "vendas" | "respostas" | "funil" | "links" | "afiliados" | "config";
-const ABAS: [Aba, string, typeof BarChart3][] = [["metricas", "Métricas", BarChart3], ["leads", "Leads", Users], ["x1", "X1", MessageCircle], ["vendas", "Vendas", DollarSign], ["respostas", "Respostas", ListChecks], ["funil", "Funil", Filter], ["links", "Links", Link2], ["afiliados", "Afiliados", Users], ["config", "Configurações", Settings]];
+type Aba = "metricas" | "aovivo" | "leads" | "x1" | "vendas" | "respostas" | "funil" | "links" | "afiliados" | "config";
+const ABAS: [Aba, string, typeof BarChart3][] = [["metricas", "Métricas", BarChart3], ["aovivo", "Ao vivo", Activity], ["leads", "Leads", Users], ["x1", "X1", MessageCircle], ["vendas", "Vendas", DollarSign], ["respostas", "Respostas", ListChecks], ["funil", "Funil", Filter], ["links", "Links", Link2], ["afiliados", "Afiliados", Users], ["config", "Configurações", Settings]];
 const STATUS: Record<StatusLead, { rotulo: string; cor: string }> = {
   novo: { rotulo: "Novo", cor: "border-sky-400/50 bg-sky-500/15 text-sky-200" },
   em_contato: { rotulo: "Em contato", cor: "border-violet-400/50 bg-violet-500/15 text-violet-200" },
@@ -194,7 +196,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
               className={cn("flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm", aba === a ? "border border-cyan-400/50 bg-cyan-400/10 font-semibold text-cyan-200" : "text-white/60 hover:text-white")}><Icone className="h-4 w-4" />{r}</button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className={cn("ml-auto flex items-center gap-1.5", aba === "aovivo" && "hidden")}>
           <div className="flex rounded-full border border-white/10 bg-[#0a1520] p-0.5 text-xs">
             {PERIODOS.map(([d, r]) => <button key={d} type="button" onClick={() => setPeriodo(d)} className={cn("rounded-full px-3 py-1", periodo === d ? "bg-cyan-400/15 font-semibold text-cyan-200" : "text-white/55 hover:text-white")}>{r}</button>)}
             <button type="button" onClick={() => setEscolhendoDatas((v) => !v)} className={cn("rounded-full px-3 py-1", typeof periodo === "object" || escolhendoDatas ? "bg-cyan-400/15 font-semibold text-cyan-200" : "text-white/55 hover:text-white")}>Datas</button>
@@ -215,6 +217,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
       {quiz.status !== "publicado" && <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">O quiz ainda não está publicado: os números começam a contar quando as pessoas abrirem o link. Seus testes aqui não entram.</p>}
 
       {aba === "metricas" && <Metricas janela={janela} alteracoes={alteracoes} onDia={(d) => { setPeriodo({ de: d, ate: d }); setEscolhendoDatas(true); }} painel={painel} leads={leads} dias={dias} perguntas={perguntas} conversao={conversao} onFunil={() => setAba("funil")} onLeads={() => setAba("leads")} onQuentes={() => setAba("x1")} onStatus={mudarStatus} />}
+      {aba === "aovivo" && <AoVivoQuiz quizId={quiz.id} passos={passos} leads={leads} estados={estados} nomesAfiliados={nomesAfiliados} />}
       {aba === "leads" && <Leads nomesAfiliados={nomesAfiliados} leads={leads} estados={estados} perguntas={perguntas} eventos={eventos ?? []} passos={passos} perfis={estrutura.perfis.map((p) => ({ id: p.id, nome: p.nome }))} onStatus={mudarStatus} onApagar={apagarLeads} />}
       {aba === "x1" && (
         <div className={cn("space-y-3", preencher && "flex min-h-0 flex-1 flex-col")}>
@@ -439,8 +442,10 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
   const [perfil, setPerfil] = useState("");
   const [aberto, setAberto] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [vista, setVista] = useState<"kanban" | "lista">(() => { try { return localStorage.getItem("quiz-leads-vista") === "lista" ? "lista" : "kanban"; } catch { return "kanban"; } });
+  const trocarVista = (v: "kanban" | "lista") => { setVista(v); setAberto(null); try { localStorage.setItem("quiz-leads-vista", v); } catch { /* sem armazenamento: só não lembra */ } };
   const filtrados = leads.filter((l) => {
-    if (status && l.status !== status) return false;
+    if (vista === "lista" && status && l.status !== status) return false;   // no kanban as colunas já separam por status
     if (perfil && l.perfil !== perfil) return false;
     const t = busca.trim().toLowerCase();
     return !t || [l.nome, l.email, l.whatsapp].some((x) => (x ?? "").toLowerCase().includes(t));
@@ -454,8 +459,13 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
   return (
     <section className={cartao}>
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-lg border border-white/10 bg-[#0a1520] p-0.5 text-sm">
+          {([["kanban", "Kanban", Columns3], ["lista", "Lista", ListChecks]] as const).map(([v, r, Icone]) => (
+            <button key={v} type="button" onClick={() => trocarVista(v)} className={cn("flex items-center gap-1.5 rounded-md px-3 py-1", vista === v ? "bg-cyan-400/15 font-semibold text-cyan-200" : "text-white/55 hover:text-white")}><Icone className="h-3.5 w-3.5" />{r}</button>
+          ))}
+        </div>
         <div className="relative min-w-[200px] flex-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-white/40" /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, e-mail ou WhatsApp" className={cn(campo, "w-full pl-8")} /></div>
-        <select value={status} onChange={(e) => setStatus(e.target.value as "" | StatusLead)} className={campo}><option value="">Todos os status</option>{(Object.keys(STATUS) as StatusLead[]).map((s) => <option key={s} value={s}>{STATUS[s].rotulo}</option>)}</select>
+        {vista === "lista" && <select value={status} onChange={(e) => setStatus(e.target.value as "" | StatusLead)} className={campo}><option value="">Todos os status</option>{(Object.keys(STATUS) as StatusLead[]).map((s) => <option key={s} value={s}>{STATUS[s].rotulo}</option>)}</select>}
         {perfis.length > 0 && <select value={perfil} onChange={(e) => setPerfil(e.target.value)} className={campo}><option value="">Todos os perfis</option>{perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>}
         <button type="button" onClick={() => { void navigator.clipboard.writeText(leadsParaCsv(filtrados, perguntas)); toast.success(`${filtrados.length} leads copiados: cole numa planilha`); }}
           className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-white/80 hover:bg-white/5"><Copy className="h-4 w-4" />Copiar planilha</button>
@@ -464,7 +474,11 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/50">{filtrados.length} de {leads.length} leads{marcadosValidos.length > 0 && <span className="text-rose-300">· {marcadosValidos.length} marcado{marcadosValidos.length > 1 ? "s" : ""}</span>}
         {filtrados.length > 0 && <button type="button" onClick={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} className="text-cyan-300 hover:underline">{todosMarcados ? "Desmarcar todos" : `Marcar todos${filtrados.length !== leads.length ? " do filtro" : ""} (${filtrados.length})`}</button>}</p>
-      {filtrados.length === 0 ? <p className="py-10 text-center text-sm text-white/45">Nenhum lead com esse filtro.</p> : (
+      {filtrados.length === 0 ? <p className="py-10 text-center text-sm text-white/45">Nenhum lead com esse filtro.</p> : vista === "kanban" ? (
+        <LeadsKanban leads={filtrados} estados={estados} colunas={STATUS} marcados={marcados} onMarcar={alternar} aberto={aberto} onAbrir={setAberto} onStatus={onStatus}
+          etapa={(l) => etapaDoLead(l, perguntas)} perfil={(l) => nomePerfil(l.perfil)} origem={(l) => origemDoLead(l.utm, nomesAfiliados).rotulo}
+          selo={(l) => <BadgeCompra estado={estados.get(l.id)} />} detalhe={(l) => <DetalheLead l={l} eventos={eventos} passos={passos} />} />
+      ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="text-left text-xs text-white/50"><tr><th className="w-8 py-1.5"><input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} title="Marcar todos" /></th><th className="py-1.5 font-medium">Quando</th><th className="font-medium">Nome</th><th className="font-medium">E-mail</th><th className="font-medium">WhatsApp</th><th className="font-medium">Perfil</th><th className="font-medium">Etapa</th><th className="font-medium">Origem</th><th className="font-medium">Compra</th><th className="font-medium">Status</th></tr></thead>
@@ -490,10 +504,7 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
                     </tr>
                     {aberto === l.id && (
                       <tr key={`${l.id}-r`} className="bg-white/[0.03]"><td colSpan={10} className="px-3 py-2">
-                        {passos.length > 0 && <JornadaLead lead={l} eventos={eventos} passos={passos} />}
-                        <details className="mt-3 text-xs" open={passos.length === 0}><summary className="cursor-pointer text-white/45 hover:text-white/70">Respostas em lista</summary>
-                          <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{l.respostas.map((r, i) => <li key={i}><span className="text-white/50">{r.pergunta}</span> → <b className="text-white">{r.resposta ?? "—"}</b></li>)}</ul>
-                          {l.respostas.length === 0 && <p className="text-white/45">Sem respostas guardadas.</p>}</details>
+                        <DetalheLead l={l} eventos={eventos} passos={passos} />
                       </td></tr>
                     )}
                   </>
@@ -504,6 +515,17 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
         </div>
       )}
     </section>
+  );
+}
+
+function DetalheLead({ l, eventos, passos }: { l: LeadQuiz; eventos: EventoQuiz[]; passos: PassoInfo[] }) {
+  return (
+    <>
+      {passos.length > 0 && <JornadaLead lead={l} eventos={eventos} passos={passos} />}
+      <details className="mt-3 text-xs" open={passos.length === 0}><summary className="cursor-pointer text-white/45 hover:text-white/70">Respostas em lista</summary>
+        <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">{l.respostas.map((r, i) => <li key={i}><span className="text-white/50">{r.pergunta}</span> → <b className="text-white">{r.resposta ?? "—"}</b></li>)}</ul>
+        {l.respostas.length === 0 && <p className="text-white/45">Sem respostas guardadas.</p>}</details>
+    </>
   );
 }
 

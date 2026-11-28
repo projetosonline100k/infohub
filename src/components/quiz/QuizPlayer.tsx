@@ -2445,6 +2445,27 @@ function CartaoDepoimento({ d, k }: { d: Depoimento; k: number }) {
   );
 }
 
+// Espaço dos prints de depoimentos (27/11, Davi: "um local destinado a deixar o print dos depoimentos"). Cada print aparece inteiro, sem corte.
+// No editor há sempre uma vaga a mais no fim para enviar o próximo; no quiz, sem nenhum print o bloco não existe.
+function PrintsDepoimentos({ o }: { o: NonNullable<EstruturaQuiz["oferta"]> }) {
+  const { editar } = useContext(QuizCtx);
+  const todos = o.prints ?? [];
+  const cheios = todos.map((p, k) => ({ p, k })).filter((x) => !!x.p?.imagem);
+  if (!cheios.length && !editar) return null;
+  return (
+    <section className="mx-auto mt-5 w-full max-w-xl space-y-3">
+      <Txt caminho="oferta.prints_titulo" valor={o.prints_titulo ?? "Olha o que estão dizendo"} as="h3" className="block text-center text-lg font-extrabold" />
+      {cheios.map(({ p, k }) => (
+        <figure key={k} className="space-y-1.5">
+          <Img caminho={`oferta.prints.${k}.imagem`} url={p.imagem ?? undefined} nota={p.legenda || "Print de depoimento"} inteira className="w-full overflow-hidden" />
+          {(p.legenda || editar) && <Txt caminho={`oferta.prints.${k}.legenda`} valor={p.legenda} as="figcaption" className="block text-center text-xs font-semibold opacity-70" />}
+        </figure>
+      ))}
+      {editar && <Img caminho={`oferta.prints.${todos.length}.imagem`} nota="mais um print de depoimento" className="min-h-24 w-full" />}
+    </section>
+  );
+}
+
 // Contato para dúvidas no fim da oferta: botão discreto, para não disputar com o de compra. Não conta como clique de compra.
 function DuvidaWhatsapp({ w }: { w: NonNullable<NonNullable<EstruturaQuiz["oferta"]>["whatsapp"]> }) {
   const { editar } = useContext(QuizCtx);
@@ -2574,6 +2595,7 @@ function OfertaMensal({ e, f, suave, semVideo }: { e: EstruturaQuiz; f: (s?: str
             </div>
           )}
         </section>
+        <PrintsDepoimentos o={o} />
         {o.mentora?.foto && (
           <section className="mx-auto mt-4 w-full max-w-xl space-y-3 rounded-2xl border border-white/15 bg-white/5 p-4">
             <div className="flex items-center gap-3">
@@ -2640,6 +2662,7 @@ function OfertaMensal({ e, f, suave, semVideo }: { e: EstruturaQuiz; f: (s?: str
         {cta}
         <Txt caminho="oferta.garantia" valor={o.garantia} as="p" className={cn("block text-xs", suave)} />
       </div>
+      <PrintsDepoimentos o={o} />
       {!!o.selos?.length && (
         <div className="grid grid-cols-4 gap-1.5">
           {o.selos.slice(0, 4).map((t, k) => {

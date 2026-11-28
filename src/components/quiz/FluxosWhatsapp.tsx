@@ -21,7 +21,7 @@ export interface LeadFluxoWa { id: string; quiz_id: string; nome: string | null;
 export function FluxosWhatsapp({ quizId }: { quizId: string }) {
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [fluxos, setFluxos] = useState<FluxoWa[] | null>(null);
-  const [quizzes, setQuizzes] = useState<{ id: string; titulo: string }[]>([]);
+  const [quizzes, setQuizzes] = useState<{ id: string; titulo: string; versao?: boolean }[]>([]);
   const [todosQuizzes, setTodosQuizzes] = useState<QuizWa[]>([]);
   const [editando, setEditando] = useState<FluxoWa | "novo" | null>(null);
 
@@ -32,8 +32,11 @@ export function FluxosWhatsapp({ quizId }: { quizId: string }) {
     if (!cid) return;
     const { data } = await db.from("whatsapp_fluxos").select("id, nome, ativo, grafo, disparos, atualizado_em, gatilho, gatilho_espera_min, gatilho_quiz_id, ativado_em, gatilho_tag").eq("cliente_id", cid).order("criado_em", { ascending: false });
     setFluxos((data ?? []) as FluxoWa[]);
-    const { data: qs } = await db.from("quizzes").select("id, titulo").eq("cliente_id", cid).is("variante_de", null).neq("status", "cancelado").order("criado_em", { ascending: false });
-    setQuizzes((qs ?? []) as { id: string; titulo: string }[]);
+    // as versões também entram na lista (28/11: cada preço tem seu checkout); como costumam ter o mesmo título, o nome mostra o endereço e o preço
+    const { data: qs } = await db.from("quizzes").select("id, titulo, slug, variante_de, preco:estrutura_publicada->oferta->>preco").eq("cliente_id", cid).neq("status", "cancelado").order("criado_em", { ascending: true });
+    const lista = (qs ?? []) as { id: string; titulo: string; slug: string; variante_de: string | null; preco: string | null }[];
+    const temVersao = lista.some((x) => x.variante_de);
+    setQuizzes(lista.map((x) => ({ id: x.id, versao: !!x.variante_de, titulo: temVersao ? [`/${x.slug}`, x.preco, x.titulo].filter(Boolean).join(" · ") : x.titulo })));
     const { data: tq } = await db.from("quizzes").select("id, titulo, variante_de").eq("cliente_id", cid).neq("status", "cancelado");
     setTodosQuizzes((tq ?? []) as QuizWa[]);
   }, [quizId]);
@@ -165,7 +168,7 @@ export function FluxosWhatsapp({ quizId }: { quizId: string }) {
     <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0b141a] p-4 text-white">
       <div className="flex items-center gap-2">
         <Workflow className="h-5 w-5 text-emerald-300" />
-        <div className="min-w-0 flex-1"><h3 className="text-lg font-bold">Fluxos do WhatsApp</h3><p className="text-xs text-white/55">Monte a sequência de mensagens (com esperas e respostas) e, no chat de um lead, clique em “Iniciar fluxo”. O robô do Mac manda cada mensagem pelo WhatsApp do projeto.</p></div>
+        <div className="min-w-0 flex-1"><h3 className="text-lg font-bold">Fluxos do WhatsApp</h3><p className="text-xs text-white/55">Monte a sequência de mensagens (com esperas e respostas) e, no chat de um lead, clique em “Iniciar fluxo”. O robô do servidor manda cada mensagem pelo WhatsApp do projeto.</p></div>
         <button type="button" onClick={() => setEditando("novo")} disabled={!clienteId} className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-50"><Plus className="h-4 w-4" />Novo fluxo</button>
       </div>
       {fluxos === null ? <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>

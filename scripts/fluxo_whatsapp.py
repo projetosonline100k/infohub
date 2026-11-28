@@ -7,7 +7,7 @@ Roda no Mac, dentro do ouvinte "só código" (o WAHA do WhatsApp do projeto est�
   condicao            → "respondeu?" ou "a última resposta contém a palavra"; segue por Sim/Não;
   aguardando_resposta → a resposta do lead (número, título ou texto) escolhe a saída; "Outra resposta" cobre o resto;
   fim                 → acaba.
-Para sozinho se o Davi escrever na conversa (assumiu), pausar ou parar pela tela. Nunca manda de madrugada (23h às 7h de Brasília).
+Para quando o Davi pausa ou para pela tela (escrever na conversa não para, desde 19/11). Manda a qualquer hora, de madrugada também (27/11/2026, Davi: "se pessoas chegarem de madrugada, tem que disparar, não existe tempo ocioso").
 O desenho do fluxo é o mesmo do Many Hub (src/components/automacoes/FluxoEditor.tsx, lógica em supabase/functions/_shared/fluxo.ts)."""
 import json
 import re
@@ -180,10 +180,12 @@ def _atualizar(q, id_, **campos):
 
 
 # ---------------------------------------------------------------- gatilhos de negócio (15/11: "virou lead e não comprou → X; comprou → Y")
+# 28/11 (versões de R$ 97 e R$ 67 com checkouts diferentes): se há fluxo ligado, com o mesmo gatilho, escolhendo exatamente a versão do lead, o geral (ou o do quiz principal) não pega esse lead.
 # Lead elegível = do projeto do fluxo (e do quiz escolhido), com WhatsApp, criado DEPOIS de o fluxo ser ligado, ainda sem execução deste fluxo por gatilho e sem outro fluxo andando.
-# "Comprou" = venda (sem reembolso) com o e-mail do lead, de data igual ou posterior ao dia em que ele virou lead; as vendas são as dos produtos do projeto.
+# "Comprou" = venda (sem reembolso) com o e-mail ou o telefone do lead (28/11), de data igual ou posterior ao dia em que ele virou lead; as vendas são as dos produtos do projeto.
 _COMPRA = """EXISTS (SELECT 1 FROM public.vendas_plataforma_eventos v JOIN public.produtos_cliente p ON p.id = v.produto_id
-                   WHERE p.cliente_id = f.cliente_id AND v.tipo = 'venda' AND lower(btrim(v.comprador_email)) = lower(btrim(r.email))
+                   WHERE p.cliente_id = f.cliente_id AND v.tipo = 'venda'
+                     AND (lower(btrim(v.comprador_email)) = lower(btrim(r.email)) OR public.fone_chave(v.comprador_telefone) = public.fone_chave(r.whatsapp))
                      AND v.data >= (r.criada_em AT TIME ZONE 'America/Sao_Paulo')::date
                      AND NOT EXISTS (SELECT 1 FROM public.vendas_plataforma_eventos rb WHERE rb.produto_id = v.produto_id AND rb.tipo = 'reembolso' AND rb.transacao_id = v.transacao_id))"""
 _CONDICAO = {
@@ -213,6 +215,9 @@ def disparar_gatilhos(c, q, log=print):
                          FROM public.whatsapp_fluxos f JOIN public.quiz_respostas r ON r.cliente_id = f.cliente_id
                         WHERE f.id = %s AND (f.gatilho_quiz_id IS NULL OR r.quiz_id = f.gatilho_quiz_id OR r.quiz_id IN (SELECT id FROM public.quizzes WHERE variante_de = f.gatilho_quiz_id))
                           {so_novos} AND r.whatsapp IS NOT NULL AND btrim(r.whatsapp) <> ''
+                          AND (coalesce(f.gatilho_quiz_id = r.quiz_id, false) OR NOT EXISTS (SELECT 1 FROM public.whatsapp_fluxos esp   -- a versão do quiz tem fluxo só dela
+                                 WHERE esp.cliente_id = f.cliente_id AND esp.id <> f.id AND esp.ativo AND esp.gatilho = f.gatilho AND esp.gatilho_quiz_id = r.quiz_id
+                                   AND coalesce(esp.gatilho_tag, '') = coalesce(f.gatilho_tag, '')))
                           AND NOT EXISTS (SELECT 1 FROM public.quiz_lead_tags nr WHERE nr.resposta_id = r.id AND nr.tag = 'nao-receber')
                           AND NOT EXISTS (SELECT 1 FROM public.whatsapp_fluxo_execucoes x WHERE x.resposta_id = r.id AND (x.fluxo_id = f.id OR x.estado IN ('iniciar', 'rodando', 'aguardando_resposta', 'aguardando_tempo')))
                           AND {cond}
@@ -424,10 +429,8 @@ def _tratar(c, q, id_, log, enviar):
     gatilho = (q.fetchone() or ["manual"])[0]
     if gatilho in ("lead_sem_compra", "checkout_sem_compra"):
         # fluxo de "ainda não comprou": se a pessoa comprar no meio, ele para (ninguém quer cobrar quem já pagou)
-        q.execute("""SELECT EXISTS (SELECT 1 FROM public.vendas_plataforma_eventos v JOIN public.produtos_cliente p ON p.id = v.produto_id JOIN public.quiz_respostas r ON r.id = %s
-                              WHERE p.cliente_id = %s AND v.tipo = 'venda' AND lower(btrim(v.comprador_email)) = lower(btrim(r.email))
-                                AND v.data >= (r.criada_em AT TIME ZONE 'America/Sao_Paulo')::date)""", (ex["resposta_id"], ex["cliente_id"]))
-        if q.fetchone()[0]:
+        q.execute(f"SELECT {_COMPRA} FROM public.quiz_respostas r JOIN public.whatsapp_fluxos f ON f.id = %s WHERE r.id = %s", (ex["fluxo_id"], ex["resposta_id"]))
+        if (q.fetchone() or [False])[0]:
             _atualizar(q, id_, estado="parado", motivo="Comprou: o fluxo parou sozinho"); c.commit(); return
     lead = x1._contexto_lead(q, ex["resposta_id"])
     if not lead:
@@ -556,9 +559,6 @@ def _tratar(c, q, id_, log, enviar):
             anotar(atual["id"], "tag")
             atual = destino(grafo, atual["id"], "proximo"); continue
         if tipo == "midia":
-            if not x1.no_horario():
-                novo = {"estado": "rodando", "no_atual": atual["id"], "proximo_em": agora() + timedelta(minutes=15)}
-                ex["adiado"] = True; break
             d = atual.get("dados", {})
             if enviar:
                 enviar(conta, chat_id, f"[midia:{d.get('midia_tipo')}] {d.get('midia_url')} | {(d.get('texto') or '').strip()}", comportamento)
@@ -570,9 +570,6 @@ def _tratar(c, q, id_, log, enviar):
             anotar(atual["id"], "mensagem")
             atual = destino(grafo, atual["id"], "proximo"); continue
         if tipo == "mensagem":
-            if not x1.no_horario():   # de madrugada espera amanhecer
-                novo = {"estado": "rodando", "no_atual": atual["id"], "proximo_em": agora() + timedelta(minutes=15)}
-                ex["adiado"] = True; break
             texto = texto_da_mensagem(atual, lead)
             d_img = atual.get("dados", {})
             if d_img.get("midia_url") and d_img.get("midia_tipo") in ("imagem", "video"):   # imagem ou vídeo junto: sai primeiro, o texto (e a enquete) logo depois

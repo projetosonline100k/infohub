@@ -58,6 +58,7 @@ import crm_seguidores  # CRM: ler seguidores novos do Instagram pelo Chrome do D
 import clone_roteiros  # roteiros do Instalivros → vídeos no Core Clone (17/11); desde 19/11 roda no servidor (Chrome da VPS)
 import kdu  # Kdu (gestor de tráfego IA, 17/11): lê o Gerenciador de Anúncios pelo Chrome do Davi; só no Mac
 import treino  # modo treino do Atlas (16/11): grava o que o Davi faz no Mac e repete depois; só no Mac
+import entrega_acesso  # noqa: E402  (compra → acesso no WhatsApp, 28/11; no servidor)
 import fluxo_whatsapp  # noqa: E402  (fluxos de mensagem no WhatsApp, 15/11; só no Mac, onde está o WAHA)
 import agente_x1  # noqa: E402  (agente automático do X1: aborda e responde os leads pelo WhatsApp do projeto, 13/11; só no Mac, onde está o WAHA)
 import chatbot_assistente  # noqa: E402  (assistente do Chatbot: pedido do app → Claude do Davi, 10/11)
@@ -340,6 +341,10 @@ def atender_kdu():
 
 def atender_fluxo_whatsapp():
     fluxo_whatsapp.passada(log)
+
+
+def atender_entrega_acesso():
+    entrega_acesso.passada(log)
 
 
 def atender_agente_x1():
@@ -953,7 +958,7 @@ def recarregar_modulos():
         if time.time() - _recarregado[0] < 30:
             return
         _recarregado[0] = time.time()
-        for m in (clone_roteiros, crm_seguidores, kdu, treino, briefing, execucao, vivo, chatbot_assistente, agente_whatsapp, agente_x1, fluxo_whatsapp, estilo_dark, melhorias, cobranca_rodada, esteira, vigia):
+        for m in (clone_roteiros, crm_seguidores, kdu, treino, briefing, execucao, vivo, chatbot_assistente, agente_whatsapp, agente_x1, fluxo_whatsapp, entrega_acesso, estilo_dark, melhorias, cobranca_rodada, esteira, vigia):
             try:
                 importlib.reload(m)
             except Exception as e:  # código com erro: segue com a versão anterior
@@ -1108,6 +1113,7 @@ if __name__ == "__main__":
         threading.Thread(target=laco, args=("clone-roteiros", atender_clone, 30), daemon=True).start()
         threading.Thread(target=laco, args=("estilo-vivo", atender_estilo_vivo, 2), daemon=True).start()   # produção dos vídeos do Lauro (Chrome do servidor, ChatGPT logado)
         threading.Thread(target=laco, args=("fluxo-whatsapp", atender_fluxo_whatsapp, 5), daemon=True).start()
+        threading.Thread(target=laco, args=("entrega-acesso", atender_entrega_acesso, 5), daemon=True).start()   # compra → acesso no WhatsApp (28/11)
     threading.Thread(target=laco, args=("execucao", atender_execucao, 10), daemon=True).start()
     if not SEM_CODIGO:
         threading.Thread(target=laco, args=("melhorias", atender_melhorias, 20), daemon=True).start()

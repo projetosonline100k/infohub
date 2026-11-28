@@ -184,7 +184,7 @@ export type RascunhoFluxo = Partial<Omit<FluxoInstagram, "id" | "ig_user_id" | "
 export function FluxoEditor({ aberto, fluxo, inicial, contaNome, numeros: numerosTudo, numerosDoPeriodo, onFechar, onSalvar, painelEsquerda, whatsapp = false, igUserId, gatilhoWaInicial, quizzesWa = [], tagsWa = [] }: {
   painelEsquerda?: React.ReactNode;   // coluna à esquerda (WhatsApp: leads a receber / no fluxo)
   numerosDoPeriodo?: (desde: number | null, ate: number | null) => Record<string, NumerosDoNo>;   // números dos blocos numa janela de dias
-  gatilhoWaInicial?: GatilhoWa; quizzesWa?: { id: string; titulo: string }[]; tagsWa?: string[];   // só no WhatsApp
+  gatilhoWaInicial?: GatilhoWa; quizzesWa?: { id: string; titulo: string; versao?: boolean }[]; tagsWa?: string[];   // só no WhatsApp
   igUserId?: string;   // para escolher posts específicos no gatilho de comentário
   whatsapp?: boolean;   // 15/11: o mesmo editor serve aos fluxos do WhatsApp (sem palavra-chave nem regras da Meta)
   aberto: boolean; fluxo: FluxoInstagram | null; inicial?: RascunhoFluxo | null; contaNome: string; numeros: Record<string, NumerosDoNo>;
@@ -447,7 +447,7 @@ export function FluxoEditor({ aberto, fluxo, inicial, contaNome, numeros: numero
                         <datalist id="tags-wa">{tagsWa.map((t) => <option key={t} value={t} />)}</datalist>
                         {quizzesWa.length > 1 && (
                           <label className="flex flex-wrap items-center gap-2">Só do quiz
-                            <select value={gatilhoWa.quiz_id ?? ""} onChange={(e) => setGatilhoWa((g) => ({ ...g, quiz_id: e.target.value || null }))} className="h-8 max-w-full rounded-md border border-white/15 bg-black/20 px-2 text-sm"><option value="">todos os quizzes e versões</option>{quizzesWa.map((q) => <option key={q.id} value={q.id}>{q.titulo} (e versões)</option>)}</select></label>)}
+                            <select value={gatilhoWa.quiz_id ?? ""} onChange={(e) => setGatilhoWa((g) => ({ ...g, quiz_id: e.target.value || null }))} className="h-8 max-w-full rounded-md border border-white/15 bg-black/20 px-2 text-sm"><option value="">todos os quizzes e versões</option>{quizzesWa.map((q) => <option key={q.id} value={q.id} className="text-black">{q.titulo}{q.versao ? " (só esta versão)" : " (e versões)"}</option>)}</select></label>)}
                         <p className="text-[11px] text-amber-200/80">⚠ Quem <b>já tem</b> a tag entra assim que você ligar o fluxo (até 10 por minuto). Quem tem a tag <b>nao-receber</b> nunca entra.</p>
                       </div>)}
                     {gatilhoWa.tipo !== "manual" && gatilhoWa.tipo !== "tag" && (() => {
@@ -463,11 +463,11 @@ export function FluxoEditor({ aberto, fluxo, inicial, contaNome, numeros: numero
                             <span className="text-white/45">{m === 0 ? "(na hora)" : ""}</span></div>
                           {quizzesWa.length > 1 && (
                             <label className="flex flex-wrap items-center gap-2">Só do quiz
-                              <select value={gatilhoWa.quiz_id ?? ""} onChange={(e) => setGatilhoWa((g) => ({ ...g, quiz_id: e.target.value || null }))} className="h-8 max-w-full rounded-md border border-white/15 bg-black/20 px-2 text-sm"><option value="">qualquer quiz do projeto</option>{quizzesWa.map((q) => <option key={q.id} value={q.id}>{q.titulo}</option>)}</select></label>)}
+                              <select value={gatilhoWa.quiz_id ?? ""} onChange={(e) => setGatilhoWa((g) => ({ ...g, quiz_id: e.target.value || null }))} className="h-8 max-w-full rounded-md border border-white/15 bg-black/20 px-2 text-sm"><option value="">qualquer quiz do projeto</option>{quizzesWa.map((q) => <option key={q.id} value={q.id} className="text-black">{q.titulo}{q.versao ? " (só esta versão)" : ""}</option>)}</select></label>)}
                           <p className="text-[11px] text-white/45">Só entra quem virar lead <b>depois</b> de você ligar o fluxo: a base antiga não recebe nada. Cada pessoa entra uma vez só.</p>
                         </div>);
                     })()}
-                    <div className="space-y-1 rounded-xl bg-white/5 p-3 text-[11px] leading-relaxed text-white/55"><p>As <b>respostas</b> viram uma lista numerada (“1) … 2) …”) e a pessoa responde o número ou o texto. Os <b>links</b> vão por extenso. O robô para se você escrever na conversa e nunca manda entre 23h e 7h. Ligue o fluxo (chave “Ativo”) para valer.</p></div>
+                    <div className="space-y-1 rounded-xl bg-white/5 p-3 text-[11px] leading-relaxed text-white/55"><p>As <b>respostas</b> viram uma lista numerada (“1) … 2) …”) e a pessoa responde o número ou o texto. Os <b>links</b> vão por extenso. O robô envia a qualquer hora. Escrever na conversa não para o fluxo: use Pausar ou Parar. Ligue o fluxo (chave “Ativo”) para valer.</p></div>
                   </div>)}
                 {!whatsapp && (<><label className="block space-y-1 text-xs text-white/60">Palavras (separe por vírgula)
                   <Textarea rows={2} value={palavras} onChange={(e) => setPalavras(e.target.value)} placeholder="instalivros, quero, livro" className="border-white/15 bg-black/20 text-sm text-white" /></label>

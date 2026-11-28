@@ -112,6 +112,9 @@ export function etapaDoLead(l: Pick<LeadQuiz, "respostas">, perguntas: string[])
   return n ? `P${n}. ${perguntas[n - 1] ?? ""}`.trim() : "Abertura";
 }
 
+/** Coluna do lead no kanban (25/11): quem comprou está em "convertido" mesmo que ninguém tenha mudado o status à mão; os outros ficam no status marcado. */
+export const colunaDoLead = (l: Pick<LeadQuiz, "status">, comprou: boolean): StatusLead => (comprou ? "convertido" : l.status);
+
 /** Para cada pergunta, quantas pessoas escolheram cada resposta (na ordem em que as perguntas aparecem). */
 export function agruparRespostas(leads: Pick<LeadQuiz, "respostas">[]): { pergunta: string; total: number; opcoes: [string, number][] }[] {
   const mapa = new Map<string, Map<string, number>>();

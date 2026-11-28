@@ -35,6 +35,7 @@ import { format, startOfMonth, endOfMonth, subMonths, startOfYear, endOfYear, pa
 import { ptBR } from "date-fns/locale";
 import { confirmar } from "@/components/DialogosGlobais";
 import { VendasAutomaticas } from "./VendasAutomaticas";
+import { EntregaAcesso } from "./EntregaAcesso";
 
 interface FinanceiroDiario {
   id: string;
@@ -886,6 +887,7 @@ export function ProdutoFinanceiro({ produtoId }: ProdutoFinanceiroProps) {
       )}
 
       <VendasAutomaticas produtoId={produtoId} onMudou={carregarDados} />
+      <EntregaAcesso produtoId={produtoId} />
     </div>
   );
 }
