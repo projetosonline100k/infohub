@@ -1,5 +1,7 @@
 # Entrega de acesso do Instalingo (instruções para o Claude do PC do Instalingo)
 
+> **Não é mais preciso (28/11/2026):** o Instalingo já cria o acesso sozinho na compra. O Hub usa o link fixo `/primeiro-acesso` (`scripts/entrega_acesso.py configurar --link ... --espera 120`), sem chamar o Instalingo. O contrato abaixo fica só como referência.
+
 > Cole este arquivo inteiro no Claude Code aberto no projeto do Instalingo (o PC que tem a versão atual).
 
 ## O pedido

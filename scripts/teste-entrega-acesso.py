@@ -96,7 +96,7 @@ try:
     respostas.append((200, {"ok": True, "situacao": "criada", "link": "https://app.exemplo/ativar?c=abc_-123"}))
     rodar()
     confere("conta nova: envia o link de criar a senha", estado("t1") == "enviado" and len(enviadas) == 1 and "Crie sua senha" in enviadas[0] and "https://app.exemplo/ativar?c=abc_-123" in enviadas[0])
-    confere("mensagem com nome e login", enviadas and enviadas[0].startswith("🎉 ana, sua compra") and f"Seu login é: {EMAIL}" in enviadas[0] and "{" not in enviadas[0])
+    confere("mensagem com nome e login", enviadas and enviadas[0].startswith("🎉 Ana, sua compra") and f"Seu login é: {EMAIL}" in enviadas[0] and "{" not in enviadas[0])
     confere("o link não fica na entrega", "ativar?c=" not in str(um("SELECT to_jsonb(e)::text FROM public.entregas_acesso e WHERE produto_id = %s", PRO)))
 
     venda("t1-renovacao")
@@ -139,6 +139,26 @@ try:
     q.execute("UPDATE public.entrega_acesso_config SET ativada_em = now() + interval '1 second' WHERE produto_id = %s", (PRO,))   # dentro da transação o relógio não anda
     rodar()
     confere("compra de antes de ligar não entrega", estado("t5") is None)
+
+    # link fixo: não chama o sistema do produto e espera um pouco depois da compra
+    q.execute("UPDATE public.entrega_acesso_config SET link_fixo = 'https://app.exemplo/primeiro-acesso', espera_seg = 120, url = NULL, mensagem_nova = %s WHERE produto_id = %s", (ea.MENSAGEM_BOAS_VINDAS, PRO))
+    q.execute("UPDATE public.entrega_acesso_config SET ativada_em = now() WHERE produto_id = %s", (PRO,))
+    antes_chamadas, antes_enviadas = len(chamadas), len(enviadas)
+    venda("t7", email="g@example.com")
+    rodar()
+    confere("link fixo: não manda antes dos 2 minutos", estado("t7") == "pendente" and len(enviadas) == antes_enviadas)
+    confere("a hora do envio é 2 minutos depois da compra", um("SELECT extract(epoch FROM e.proxima_em - v.recebido_em)::int FROM public.entregas_acesso e JOIN public.vendas_plataforma_eventos v USING (produto_id, transacao_id) WHERE e.produto_id = %s AND e.transacao_id = 't7'", PRO) == 120)
+    q.execute("UPDATE public.entregas_acesso SET proxima_em = now() WHERE produto_id = %s AND transacao_id = 't7'", (PRO,))
+    rodar()
+    confere("link fixo: envia as boas-vindas sem chamar o sistema do produto", estado("t7") == "enviado" and len(chamadas) == antes_chamadas and len(enviadas) == antes_enviadas + 1
+            and "https://app.exemplo/primeiro-acesso" in enviadas[-1] and "Digite o e-mail da compra: g@example.com" in enviadas[-1] and "{" not in enviadas[-1])
+
+    q.execute("UPDATE public.entrega_acesso_config SET ativo = false WHERE produto_id = %s", (PRO,))
+    antes_enviadas = len(enviadas)
+    q.execute("SELECT public.suporte_acesso_enviar(%s, ARRAY['e@example.com'])", (PRO,))
+    rodar()
+    confere("aba Suporte: envio manual sai mesmo com o automático desligado", len(enviadas) == antes_enviadas + 1
+            and um("SELECT estado FROM public.entregas_acesso WHERE produto_id = %s AND email = 'e@example.com'", PRO) == "enviado")
 finally:
     real.rollback()
     real.close()

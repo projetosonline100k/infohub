@@ -5,11 +5,14 @@ retorna para o Hub o acesso e manda para o usuário").
 Roda no servidor, dentro do ouvinte (`passada`). A cada poucos segundos:
   1. compra nova de um produto com a entrega ligada vira uma linha em `entregas_acesso` (uma por comprador) e encerra os fluxos de antes da compra;
   2. para cada entrega na vez: chama o sistema do produto (contrato em docs/INSTALINGO_ACESSO.md), recebe o link (conta nova: link para a pessoa criar a própria senha) e manda no WhatsApp da compra.
+Pela aba Suporte (WhatsApp → Suporte) o dono manda à mão (`manual`), mesmo com o automático desligado.
+Produto com `link_fixo` (o sistema dele já cria o acesso na compra): não chama ninguém; espera `espera_seg` depois da compra e manda as boas-vindas com esse link.
 Falha antes do envio: tenta de novo sozinho. Dúvida se a mensagem saiu: NÃO reenvia, marca "falhou" para o Davi conferir. O link não é guardado na entrega.
 Qualquer hora do dia.
 
 Linha de comando:
   configurar --produto ID [--url URL]   cria a configuração (gera a chave) ou troca a URL
+  configurar --produto ID --link URL [--espera SEG]   link fixo para todos, enviado SEG segundos depois da compra
   chave --produto ID                    copia a chave para a área de transferência (não imprime)
   ping --produto ID                     testa a ligação com o sistema do produto
   teste --produto ID --email E --telefone T [--nome N]   uma entrega de teste, mesmo com a entrega desligada
@@ -57,6 +60,19 @@ Se não lembrar a senha, toque em "Esqueci minha senha".
 Qualquer dificuldade, é só responder aqui."""
 
 
+MENSAGEM_BOAS_VINDAS = """🎉 {nome}, sua compra do Instalingo foi confirmada! Que bom ter você com a gente.
+
+Seu primeiro acesso é por aqui:
+{link}
+
+É bem rápido:
+1️⃣ Digite o e-mail da compra: {email}
+2️⃣ Crie sua senha (mínimo de 8 caracteres, com letras e números)
+3️⃣ Toque em "Criar minha senha"
+
+Qualquer dificuldade, é só responder aqui. 💙"""
+
+
 class Repetir(Exception):
     """Nada foi enviado: pode tentar de novo."""
 
@@ -66,7 +82,10 @@ class Desistir(Exception):
 
 
 def texto_da_entrega(modelo, nome, email, link):
-    t = preencher_variaveis(modelo, {"nome": nome or "", "email": email})
+    nome = (nome or "").strip()
+    if nome in (nome.lower(), nome.upper()):   # a plataforma de venda às vezes manda tudo minúsculo ou maiúsculo
+        nome = nome.title()
+    t = preencher_variaveis(modelo, {"nome": nome, "email": email})
     return t.replace("{link}", link)
 
 
@@ -115,9 +134,10 @@ def _enviar(conta, chat_id, texto, comportamento, log):
 
 # Compra que ainda não tem entrega: recebida depois de ligar, sem reembolso, e de quem não tinha comprado antes (renovação não manda de novo).
 _NOVAS = """
-INSERT INTO public.entregas_acesso (produto_id, cliente_id, user_id, transacao_id, email, nome, telefone)
+INSERT INTO public.entregas_acesso (produto_id, cliente_id, user_id, transacao_id, email, nome, telefone, proxima_em)
 SELECT DISTINCT ON (v.produto_id, lower(btrim(v.comprador_email)))
-       v.produto_id, p.cliente_id, p.user_id, v.transacao_id, lower(btrim(v.comprador_email)), v.comprador_nome, v.comprador_telefone
+       v.produto_id, p.cliente_id, p.user_id, v.transacao_id, lower(btrim(v.comprador_email)), v.comprador_nome, v.comprador_telefone,
+       v.recebido_em + make_interval(secs => cf.espera_seg)
   FROM public.entrega_acesso_config cf
   JOIN public.vendas_plataforma_eventos v ON v.produto_id = cf.produto_id
   JOIN public.produtos_cliente p ON p.id = v.produto_id
@@ -180,7 +200,7 @@ def passada(log=print, c=None, chamar=chamar_sistema, resolver=_resolver_numero,
 def _uma(c, q, log, chamar, resolver, enviar):
     q.execute("""UPDATE public.entregas_acesso SET estado = 'enviando', tentativas = tentativas + 1, atualizado_em = now()
                   WHERE id = (SELECT e.id FROM public.entregas_acesso e JOIN public.entrega_acesso_config cf ON cf.produto_id = e.produto_id
-                               WHERE e.estado = 'pendente' AND e.proxima_em <= now() AND cf.url IS NOT NULL AND (cf.ativo OR e.teste)
+                               WHERE e.estado = 'pendente' AND e.proxima_em <= now() AND (cf.url IS NOT NULL OR cf.link_fixo IS NOT NULL) AND (cf.ativo OR e.teste OR e.manual)
                                ORDER BY e.proxima_em LIMIT 1 FOR UPDATE OF e SKIP LOCKED)
               RETURNING id, produto_id, cliente_id, transacao_id, email, nome, telefone, tentativas""")
     r = q.fetchone()
@@ -191,8 +211,8 @@ def _uma(c, q, log, chamar, resolver, enviar):
     curto = str(id_)[:8]
     tentou_enviar = False
     try:
-        q.execute("SELECT url, chave, mensagem_nova, mensagem_entrar FROM public.entrega_acesso_config WHERE produto_id = %s", (produto_id,))
-        url, chave, msg_nova, msg_entrar = q.fetchone()
+        q.execute("SELECT url, chave, mensagem_nova, mensagem_entrar, link_fixo FROM public.entrega_acesso_config WHERE produto_id = %s", (produto_id,))
+        url, chave, msg_nova, msg_entrar, link_fixo = q.fetchone()
         q.execute("SELECT whatsapp_conta FROM public.clientes WHERE id = %s", (cliente_id,))
         conta = (q.fetchone() or [None])[0] or "principal"
         q.execute("SELECT config FROM public.agentes_whatsapp WHERE cliente_id = %s", (cliente_id,))
@@ -200,7 +220,10 @@ def _uma(c, q, log, chamar, resolver, enviar):
         c.commit()
         if not (telefone or "").strip():
             raise Desistir("A compra veio sem telefone")
-        situacao, link = ler_resposta(*chamar(url, chave, {"email": email, "nome": nome or "", "pedido_id": transacao}))
+        if link_fixo:
+            situacao, link = "criada", link_fixo
+        else:
+            situacao, link = ler_resposta(*chamar(url, chave, {"email": email, "nome": nome or "", "pedido_id": transacao}))
         try:
             chat_id = resolver(conta, telefone)
         except Exception as e:  # noqa: BLE001
@@ -239,6 +262,8 @@ def main():
     p.add_argument("comando", choices=["configurar", "chave", "ping", "teste", "ligar", "desligar", "status"])
     p.add_argument("--produto")
     p.add_argument("--url")
+    p.add_argument("--link")
+    p.add_argument("--espera", type=int)
     p.add_argument("--email")
     p.add_argument("--telefone")
     p.add_argument("--nome", default="")
@@ -246,9 +271,9 @@ def main():
     c = connect()
     q = c.cursor()
     if a.comando == "status":
-        q.execute("""SELECT cf.produto_id, p.nome_produto, cf.ativo, cf.url FROM public.entrega_acesso_config cf JOIN public.produtos_cliente p ON p.id = cf.produto_id""")
+        q.execute("""SELECT cf.produto_id, p.nome_produto, cf.ativo, coalesce('link fixo ' || cf.link_fixo || ' (' || cf.espera_seg || 's depois da compra)', cf.url) FROM public.entrega_acesso_config cf JOIN public.produtos_cliente p ON p.id = cf.produto_id""")
         for r in q.fetchall():
-            print("produto:", r[1], r[0], "| ligada" if r[2] else "| desligada", "| url:", r[3] or "(falta)")
+            print("produto:", r[1], r[0], "| ligada" if r[2] else "| desligada", "|", r[3] or "(falta a URL ou o link)")
         q.execute("SELECT estado, teste, count(*) FROM public.entregas_acesso GROUP BY 1, 2 ORDER BY 1")
         for r in q.fetchall():
             print(" ", r[0], "(teste)" if r[1] else "", r[2])
@@ -259,14 +284,20 @@ def main():
         q.execute("""INSERT INTO public.entrega_acesso_config (produto_id, url, chave, mensagem_nova, mensagem_entrar) VALUES (%s, %s, %s, %s, %s)
                      ON CONFLICT (produto_id) DO UPDATE SET url = COALESCE(EXCLUDED.url, public.entrega_acesso_config.url)""",
                   (a.produto, a.url, secrets.token_urlsafe(32), MENSAGEM_NOVA, MENSAGEM_ENTRAR))
+        if a.link:
+            # só troca a mensagem se ainda for a padrão (não apaga texto personalizado)
+            q.execute("""UPDATE public.entrega_acesso_config SET link_fixo = %s, mensagem_nova = CASE WHEN mensagem_nova = %s THEN %s ELSE mensagem_nova END
+                          WHERE produto_id = %s""", (a.link, MENSAGEM_NOVA, MENSAGEM_BOAS_VINDAS, a.produto))
+        if a.espera is not None:
+            q.execute("UPDATE public.entrega_acesso_config SET espera_seg = %s WHERE produto_id = %s", (a.espera, a.produto))
         c.commit()
         print("configurado (a entrega segue como estava)")
         return
-    q.execute("SELECT url, chave FROM public.entrega_acesso_config WHERE produto_id = %s", (a.produto,))
+    q.execute("SELECT url, chave, link_fixo FROM public.entrega_acesso_config WHERE produto_id = %s", (a.produto,))
     r = q.fetchone()
     if not r:
         p.error("produto sem configuração: rode `configurar` antes")
-    url, chave = r
+    url, chave, link_fixo = r
     if a.comando == "chave":
         subprocess.run(["pbcopy"], input=chave.encode(), check=True)
         print("chave copiada para a área de transferência")
@@ -284,8 +315,8 @@ def main():
         c.commit()
         print("entrega de teste na fila; o servidor envia em alguns segundos")
     else:
-        if a.comando == "ligar" and not url:
-            p.error("falta a URL")
+        if a.comando == "ligar" and not (url or link_fixo):
+            p.error("falta a URL ou o link fixo")
         q.execute("UPDATE public.entrega_acesso_config SET ativo = %s WHERE produto_id = %s", (a.comando == "ligar", a.produto))
         c.commit()
         print("ligada" if a.comando == "ligar" else "desligada")

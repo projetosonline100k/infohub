@@ -7,6 +7,7 @@ Roda no Mac, dentro do ouvinte "só código" (o WAHA do WhatsApp do projeto est�
   condicao            → "respondeu?" ou "a última resposta contém a palavra"; segue por Sim/Não;
   aguardando_resposta → a resposta do lead (número, título ou texto) escolhe a saída; "Outra resposta" cobre o resto;
   fim                 → acaba.
+Quem chama pelo botão de dúvida da oferta sai da automação (só aquele contato; `parar_para_quem_chamou`, 28/11).
 Para quando o Davi pausa ou para pela tela (escrever na conversa não para, desde 19/11). Manda a qualquer hora, de madrugada também (27/11/2026, Davi: "se pessoas chegarem de madrugada, tem que disparar, não existe tempo ocioso").
 O desenho do fluxo é o mesmo do Many Hub (src/components/automacoes/FluxoEditor.tsx, lógica em supabase/functions/_shared/fluxo.ts)."""
 import json
@@ -117,9 +118,27 @@ def usa_enquete(no):
     return 2 <= len(r) <= 12 and all(0 < len((b.get("titulo") or "").strip()) <= 100 for b in r)
 
 
+BRASILIA = timezone(timedelta(hours=-3))   # o Brasil não tem mais horário de verão (o servidor roda em UTC)
+
+
+def cupom_do_dia(texto, dados, quando=None):
+    """{cupom_do_dia} e {cupom_valido_ate} (29/11/2026, Davi: "todo dia a gente cria um cupomzinho novo"). Os cupons são criados na Kiwify com
+    antecedência, um por dia: PREFIXO + ddmm do dia do envio, valendo até 23h59 do dia SEGUINTE (ninguém fica com menos de 24 h).
+    O bloco guarda a série em dados.cupom_diario = {"prefixo", "primeiro", "ultimo"} (datas AAAA-MM-DD dos dias de envio que têm cupom).
+    Fora da série, NÃO manda: melhor o fluxo parar com erro do que enviar um link sem desconto prometendo desconto."""
+    if "{cupom_do_dia}" not in texto and "{cupom_valido_ate}" not in texto:
+        return texto
+    serie = dados.get("cupom_diario") or {}
+    hoje = (quando or datetime.now(timezone.utc)).astimezone(BRASILIA).date()
+    if not serie.get("prefixo") or not (str(serie.get("primeiro", "")) <= hoje.isoformat() <= str(serie.get("ultimo", ""))):
+        raise ValueError(f"Sem cupom do dia para {hoje:%d/%m}: crie os próximos cupons na Kiwify e atualize a série do fluxo")
+    return (texto.replace("{cupom_do_dia}", f"{serie['prefixo']}{hoje:%d%m}")
+                 .replace("{cupom_valido_ate}", f"{hoje + timedelta(days=1):%d/%m} às 23h59"))
+
+
 def texto_da_mensagem(no, lead):
     """O texto como vai pelo WhatsApp: variáveis trocadas; as opções viram lista numerada e os links vão por extenso."""
-    t = preencher_variaveis(no.get("dados", {}).get("texto") or "", lead)
+    t = preencher_variaveis(cupom_do_dia(no.get("dados", {}).get("texto") or "", no.get("dados", {})), lead)
     r, l = respostas_do_no(no), links_do_no(no)
     if r and not usa_enquete(no):
         t += "\n\n" + "\n".join(f"{i + 1}) {b.get('titulo', '').strip()}" for i, b in enumerate(r)) + "\n\nResponda com o número."
@@ -198,6 +217,53 @@ _CONDICAO = {
 }
 
 
+# ---------------------------------------------------------------- quem chamou pelo botão da oferta (28/11, Davi: "mesmo conversando comigo, a automação ainda manda desconto;
+# quem vem por aquele botão, cancele a automação só para esse contato"). Reconhece pela frase que o botão já deixa escrita (começo dela: a pessoa pode completar).
+TAG_CHAMOU = "chamou-no-whatsapp"
+_ULT_CHAMOU = [0.0]
+
+
+def padrao_do_botao(mensagem):
+    """A frase do botão → padrão ILIKE das 6 primeiras palavras. Frase curta demais não serve (pegaria qualquer "oi")."""
+    palavras = re.findall(r"\w+", mensagem or "")[:6]
+    if len(palavras) < 4:
+        return None
+    return "%".join(["", *palavras, ""])
+
+
+def parar_para_quem_chamou(c, q, log=print):
+    """Mensagem recebida (últimas 48 h) com a frase do botão: o lead ganha a tag, os fluxos automáticos (de qualquer hora) e os iniciados à mão antes dela param e o agente do X1 é pausado.
+    Pode rodar quantas vezes for (também desfaz um envio que estava no meio e regravou o estado). Fluxo iniciado à mão DEPOIS da mensagem segue; "comprou" também."""
+    q.execute("""SELECT DISTINCT cliente_id, estrutura_publicada->'oferta'->'whatsapp'->>'mensagem' FROM public.quizzes
+                  WHERE estrutura_publicada->'oferta'->'whatsapp'->>'mensagem' IS NOT NULL""")
+    for cliente_id, frase in q.fetchall():
+        padrao = padrao_do_botao(frase)
+        if not padrao:
+            continue
+        q.execute("""WITH chamou AS (
+                       SELECT public.fone_chave(split_part(m.chat_id, '@', 1)) AS fone, max(m.recebida_em) AS quando
+                         FROM public.whatsapp_mensagens m
+                        WHERE m.recebida_em > now() - interval '48 hours' AND NOT m.de_mim AND NOT m.eh_grupo AND m.chat_id LIKE %s AND m.texto ILIKE %s
+                        GROUP BY 1)
+                     SELECT r.id, chamou.quando FROM chamou JOIN public.quiz_respostas r ON r.cliente_id = %s AND public.fone_chave(r.whatsapp) = chamou.fone""",
+                  ("%@c.us", padrao, cliente_id))
+        for resposta_id, quando in q.fetchall():
+            q.execute("""INSERT INTO public.quiz_lead_tags (cliente_id, user_id, resposta_id, tag, origem)
+                         SELECT cliente_id, user_id, id, %s, 'fluxo' FROM public.quiz_respostas WHERE id = %s ON CONFLICT DO NOTHING""", (TAG_CHAMOU, resposta_id))
+            q.execute("""UPDATE public.whatsapp_fluxo_execucoes x SET estado = 'parado', motivo = 'Chamou pelo botão de dúvida: a automação parou', proximo_em = NULL, trava_ate = NULL, atualizado_em = now()
+                           FROM public.whatsapp_fluxos f
+                          WHERE f.id = x.fluxo_id AND x.resposta_id = %s AND (x.origem = 'gatilho' OR x.criado_em <= %s) AND f.gatilho <> 'comprou'
+                            AND x.estado IN ('iniciar', 'rodando', 'aguardando_resposta', 'aguardando_tempo', 'pausado')""", (resposta_id, quando))
+            parados = q.rowcount
+            q.execute("""UPDATE public.x1_agente_conversas SET estado = 'pausado', motivo = 'Chamou pelo botão de dúvida', trava_ate = NULL, atualizado_em = now()
+                          WHERE resposta_id = %s AND criado_em <= %s AND estado IN ('abordar', 'conversando', 'aprovacao')""", (resposta_id, quando))
+            parados += q.rowcount
+            q.execute("UPDATE public.quiz_respostas SET status = 'em_contato' WHERE id = %s AND status = 'novo'", (resposta_id,))
+            if parados:
+                log("fluxo WhatsApp:", str(resposta_id)[:8], "chamou pelo botão de dúvida → automação parada")
+        c.commit()
+
+
 def disparar_gatilhos(c, q, log=print):
     """Começa, para cada fluxo ativo com gatilho de negócio, a execução dos leads que cumpriram o acontecimento. No máximo 10 por rodada."""
     q.execute("SELECT id, nome, gatilho FROM public.whatsapp_fluxos WHERE ativo AND gatilho <> 'manual' AND ativado_em IS NOT NULL")
@@ -219,6 +285,8 @@ def disparar_gatilhos(c, q, log=print):
                                  WHERE esp.cliente_id = f.cliente_id AND esp.id <> f.id AND esp.ativo AND esp.gatilho = f.gatilho AND esp.gatilho_quiz_id = r.quiz_id
                                    AND coalesce(esp.gatilho_tag, '') = coalesce(f.gatilho_tag, '')))
                           AND NOT EXISTS (SELECT 1 FROM public.quiz_lead_tags nr WHERE nr.resposta_id = r.id AND nr.tag = 'nao-receber')
+                          AND (f.gatilho = 'comprou' OR NOT EXISTS (SELECT 1 FROM public.quiz_lead_tags cz JOIN public.quiz_respostas r2 ON r2.id = cz.resposta_id   -- o contato (telefone) chamou pelo botão
+                                 WHERE cz.tag = '{TAG_CHAMOU}' AND r2.cliente_id = r.cliente_id AND (r2.id = r.id OR public.fone_chave(r2.whatsapp) = public.fone_chave(r.whatsapp))))
                           AND NOT EXISTS (SELECT 1 FROM public.whatsapp_fluxo_execucoes x WHERE x.resposta_id = r.id AND (x.fluxo_id = f.id OR x.estado IN ('iniciar', 'rodando', 'aguardando_resposta', 'aguardando_tempo')))
                           AND {cond}
                         ORDER BY r.criada_em LIMIT 10 ON CONFLICT DO NOTHING RETURNING resposta_id""", (fid,))
@@ -323,6 +391,13 @@ def _passada_uma(log=print, enviar=None):
     c = connect()
     try:
         q = c.cursor()
+        try:   # antes dos gatilhos e das respostas: quem chamou pelo botão não pode receber mais nada automático
+            if enviar or time.time() - _ULT_CHAMOU[0] >= 3 or time.time() - _ULT_GATILHOS[0] >= 20:
+                parar_para_quem_chamou(c, q, log)
+                _ULT_CHAMOU[0] = time.time()
+        except Exception as e:  # noqa: BLE001
+            c.rollback()
+            log("fluxo WhatsApp: erro ao conferir o botão de dúvida —", repr(e)[:200])
         try:
             if time.time() - _ULT_GATILHOS[0] >= 20:   # a passada roda a cada 1 s; os gatilhos de negócio só precisam olhar de vez em quando
                 _ULT_GATILHOS[0] = time.time()
