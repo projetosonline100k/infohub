@@ -304,7 +304,9 @@ function Tendencia({ atual, anterior }: { atual: number; anterior: number | null
   return <span className={cn("flex items-center gap-0.5 text-xs font-semibold", v.sobe ? "text-emerald-400" : "text-rose-400")}>{v.sobe ? "▲" : "▼"} {v.texto}</span>;
 }
 
-export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, perguntas, conversao, onFunil, onLeads, onQuentes, onStatus }: {
+export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, perguntas, conversao, onFunil, onLeads, onQuentes, onStatus, ondeAbordar = "no X1" }: {
+  /** Onde quem está vendo fala com a pessoa (o embaixador não tem o X1). */
+  ondeAbordar?: string;
   janela?: { de: number; ate: number } | null; alteracoes: { em: string; resumo: string }[]; onDia: (dia: string) => void;
   painel: ReturnType<typeof calcularPainel>; leads: LeadQuiz[]; dias: number; perguntas: string[]; conversao: ResumoConversao; onFunil: () => void; onLeads: () => void; onQuentes: () => void;
   onStatus: (l: LeadQuiz, s: StatusLead) => void;
@@ -344,7 +346,7 @@ export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, pergu
         ))}
       </div>
 
-      <ConversaCard conversao={conversao} painel={painel} onQuentes={onQuentes} />
+      <ConversaCard conversao={conversao} painel={painel} onQuentes={onQuentes} ondeAbordar={ondeAbordar} />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={cartao}>
@@ -968,7 +970,7 @@ export function BadgeCompra({ estado }: { estado: EstadoCompra | undefined }) {
 
 const ICONE_ETAPA = { intro: Eye, pergunta: ListChecks, tela: Play, nome: Users, captura: Mail, fim: CheckCircle2, checkout: MousePointerClick, compra: ShoppingCart };
 
-function ConversaCard({ conversao: c, painel, onQuentes }: { conversao: ResumoConversao; painel: ReturnType<typeof calcularPainel>; onQuentes: () => void }) {
+function ConversaCard({ conversao: c, painel, onQuentes, ondeAbordar }: { ondeAbordar: string; conversao: ResumoConversao; painel: ReturnType<typeof calcularPainel>; onQuentes: () => void }) {
   const visitas = painel.atual.visitas;
   const etapas = funilDePontaAPonta(painel, c).map((e, i) => ({ ...e, Icone: i ? ICONE_ETAPA[e.tipo] : Eye, furo: i === painel.pior && e.saiu > 0 }));
   const caixa = (titulo: string, valor: string, sub: string, cor: string, Icone: typeof Users) => (
@@ -985,7 +987,7 @@ function ConversaCard({ conversao: c, painel, onQuentes }: { conversao: ResumoCo
         <h3 className="flex flex-1 items-center gap-2 text-lg font-bold text-white"><ShoppingCart className="h-5 w-5 text-emerald-300" />Funil de conversão do quiz</h3>
         {c.quentes > 0 && (
           <button type="button" onClick={onQuentes} className="flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/25">
-            <Flame className="h-3.5 w-3.5" />{c.quentes} {c.quentes === 1 ? "pessoa foi" : "pessoas foram"} ao checkout e não {c.quentes === 1 ? "comprou" : "compraram"}: abordar no X1
+            <Flame className="h-3.5 w-3.5" />{c.quentes} {c.quentes === 1 ? "pessoa foi" : "pessoas foram"} ao checkout e não {c.quentes === 1 ? "comprou" : "compraram"}: abordar {ondeAbordar}
           </button>
         )}
       </div>

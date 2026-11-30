@@ -17,6 +17,7 @@ import { LeitorBloco, SECOES, type Secao } from "@/components/embaixador/BlocosE
 import { agrupar, diasAtras, hojeLocal, type Modo } from "@/lib/embaixadorSerie";
 
 const ManyHub = lazy(() => import("@/pages/Automacoes"));
+const FunilDoParceiro = lazy(() => import("@/components/embaixador/FunilDoParceiro").then((m) => ({ default: m.FunilDoParceiro })));
 const QuizDoParceiro = lazy(() => import("@/components/embaixador/QuizDoParceiro").then((m) => ({ default: m.QuizDoParceiro })));
 const db = supabase as unknown as SupabaseClient;
 
@@ -129,7 +130,7 @@ export function EmbaixadorConvite() {
   return <FormAcesso emailFixo={info.email} permiteCriar titulo={`Olá, ${info.nome.split(" ")[0]}!`} texto={`Você foi convidado(a) para ser embaixador(a) de ${info.projeto}. Crie sua senha para entrar na sua área.`} onEntrou={aceitar} />;
 }
 
-const ABAS = [["resumo", "Resumo"], ["leads", "Leads"], ["whatsapp", "WhatsApp"], ["quiz", "Meu quiz"], ["vendas", "Vendas"], ["esteira", "Esteira"], ["aulas", "Aulas"], ["links", "Links"], ["creator", "Creator"], ["manyhub", "Many Hub"]] as const;
+const ABAS = [["resumo", "Resumo"], ["aovivo", "Ao vivo"], ["funil", "Funil"], ["leads", "Leads"], ["whatsapp", "WhatsApp"], ["quiz", "Meu quiz"], ["vendas", "Vendas"], ["esteira", "Esteira"], ["aulas", "Aulas"], ["links", "Links"], ["creator", "Creator"], ["manyhub", "Many Hub"]] as const;
 
 /** /embaixador — login e a área do embaixador. */
 export default function Embaixador() {
@@ -195,8 +196,8 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("resumo");
   const [chamar, setChamar] = useState<string | null>(null);
   // As abas novas só existem quando o dono liga; na visão do administrador elas não abrem (são dados da conta do embaixador).
-  const abas = ABAS.filter(([id]) => (id !== "leads" && id !== "whatsapp" && id !== "quiz")
-    || (!previaId && !!{ leads: eu.pode_ver_contatos, whatsapp: eu.pode_whatsapp, quiz: eu.pode_editar_quiz }[id]));
+  const abas = ABAS.filter(([id]) => (id !== "leads" && id !== "whatsapp" && id !== "quiz" && id !== "funil" && id !== "aovivo")
+    || (!previaId && !!{ leads: eu.pode_ver_contatos, whatsapp: eu.pode_whatsapp, quiz: eu.pode_editar_quiz, funil: eu.pode_editar_quiz, aovivo: eu.pode_editar_quiz }[id]));
   const dias = 30;
   const [painel, setPainel] = useState<Painel | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
@@ -273,13 +274,14 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
           </div>
           {previaId ? <Button variant="secondary" size="sm" onClick={onFechar}>Fechar visão</Button> : <Button variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white" onClick={() => void supabase.auth.signOut()}><LogOut className="mr-1.5 h-4 w-4" />Sair</Button>}
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3">
+        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {abas.map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setChamar(null); setBlocoAberto(null); }} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors", aba === id ? "bg-white font-medium text-slate-900" : "text-white/70 hover:bg-white/10")}>{nome}</button>)}
         </nav>
       </header>
 
-      <main className={cn("mx-auto space-y-4 px-4 py-6", aba === "quiz" ? "max-w-[1400px]" : "max-w-5xl")}>
-        {previaId && (eu.pode_ver_contatos || eu.pode_whatsapp || eu.pode_editar_quiz) && <p className="text-xs text-muted-foreground">As abas Leads, WhatsApp e Meu quiz aparecem só na conta de {eu.nome.split(" ")[0]}.</p>}
+      <main className={cn("mx-auto space-y-4 px-4 py-6", aba === "quiz" || aba === "funil" || aba === "aovivo" ? "max-w-[1400px]" : "max-w-5xl")}>
+        {previaId && (eu.pode_ver_contatos || eu.pode_whatsapp || eu.pode_editar_quiz) && <p className="text-xs text-muted-foreground">As abas Ao vivo, Funil, Leads, WhatsApp e Meu quiz aparecem só na conta de {eu.nome.split(" ")[0]}.</p>}
+        {(aba === "funil" || aba === "aovivo") && <Suspense fallback={<Carregar />}><FunilDoParceiro key={aba} aoVivo={aba === "aovivo"} codigo={eu.codigo} nome={eu.nome} onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} /></Suspense>}
         {aba === "leads" && <LeadsDoParceiro onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} />}
         {aba === "whatsapp" && <WhatsappDoParceiro key={chamar ?? ""} abrir={chamar} />}
         {aba === "quiz" && <Suspense fallback={<Carregar />}><QuizDoParceiro codigo={eu.codigo} /></Suspense>}

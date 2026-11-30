@@ -14,8 +14,11 @@ const db = supabase as unknown as SupabaseClient;
 const DE_QUANTO_EM_QUANTO = 3_000;
 const meiaNoite = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
+/** De onde vêm os dados do "ao vivo" quando não é o dono lendo as tabelas (o embaixador usa uma função do banco). */
+export type BuscaAoVivo = (desde: string) => Promise<{ eventos: EventoAoVivo[] | null; contatos: { sessao: string | null; nome: string | null; email: string | null; whatsapp: string | null }[] | null }>;
+
 /** Busca os eventos de hoje e depois, a cada 3 s, só o que é novo. Com a janela escondida, não consulta. */
-export function AoVivoQuiz({ quizId, passos, leads, estados, nomesAfiliados }: { quizId: string; passos: PassoInfo[]; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; nomesAfiliados: Map<string, string> }) {
+export function AoVivoQuiz({ quizId, passos, leads, estados, nomesAfiliados, buscar: buscarFora }: { buscar?: BuscaAoVivo; quizId: string; passos: PassoInfo[]; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; nomesAfiliados: Map<string, string> }) {
   const [eventos, setEventos] = useState<EventoAoVivo[] | null>(null);
   const [contatos, setContatos] = useState<Map<string, string>>(new Map());   // sessão → nome de quem já deixou o contato
   const [agora, setAgora] = useState(Date.now());
@@ -30,14 +33,22 @@ export function AoVivoQuiz({ quizId, passos, leads, estados, nomesAfiliados }: {
       buscando = true;
       const desde = new Date(Math.max(hoje, ultimo - 15_000)).toISOString();   // volta 15 s: evento que gravou atrasado não se perde
       let erroNosEventos = false;   // o paginar não devolve o erro: guardado aqui, para não mostrar "ninguém entrou" quando a consulta falhou
-      const [e, l] = await Promise.all([
-        paginar<EventoAoVivo>(async (de, ate) => {
-          const r = await db.from("quiz_eventos").select("sessao, tipo, passo, criado_em, utm").eq("quiz_id", quizId).gte("criado_em", desde).order("criado_em").order("id").range(de, ate);
-          if (r.error) erroNosEventos = true;
-          return { data: r.data as EventoAoVivo[] | null };
-        }),
-        db.from("quiz_respostas").select("sessao, nome, email, whatsapp").eq("quiz_id", quizId).gte("criada_em", new Date(hoje).toISOString()).limit(1000),
-      ]);
+      let e: { data: EventoAoVivo[] }, l: { data: unknown; error: unknown };
+      if (buscarFora) {
+        const r = await buscarFora(desde).catch(() => ({ eventos: null, contatos: null }));
+        if (!r.eventos) erroNosEventos = true;
+        e = { data: r.eventos ?? [] };
+        l = { data: r.contatos, error: r.contatos ? null : true };
+      } else {
+        [e, l] = await Promise.all([
+          paginar<EventoAoVivo>(async (de, ate) => {
+            const r = await db.from("quiz_eventos").select("sessao, tipo, passo, criado_em, utm").eq("quiz_id", quizId).gte("criado_em", desde).order("criado_em").order("id").range(de, ate);
+            if (r.error) erroNosEventos = true;
+            return { data: r.data as EventoAoVivo[] | null };
+          }),
+          db.from("quiz_respostas").select("sessao, nome, email, whatsapp").eq("quiz_id", quizId).gte("criada_em", new Date(hoje).toISOString()).limit(1000),
+        ]);
+      }
       buscando = false;
       if (!vivo) return;
       setFalhou(erroNosEventos || !!l.error);
@@ -51,7 +62,7 @@ export function AoVivoQuiz({ quizId, passos, leads, estados, nomesAfiliados }: {
     void buscar();
     const t = window.setInterval(() => void buscar(), DE_QUANTO_EM_QUANTO);
     return () => { vivo = false; window.clearInterval(t); };
-  }, [quizId, hoje]);
+  }, [quizId, hoje, buscarFora]);
 
   useEffect(() => { const t = window.setInterval(() => setAgora(Date.now()), 1000); return () => window.clearInterval(t); }, []);
 
