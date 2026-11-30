@@ -14,6 +14,7 @@ import { beneficiosDoIndice } from "@/lib/quiz/indice";
 import { faixaDoNumero, limitesDoNumero, listaEmTexto, livrosEm12Meses, resumosPorSemana, textoDoNumero } from "@/lib/quiz/numeros";
 import { comDadosDoLead } from "@/lib/quiz/utm";
 import { comCupom } from "@/lib/quiz/saida";
+import { AnalisePlano, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
 import { versaoDoEspelho, type ConfigEspelho, type VersaoEspelho } from "@/lib/quiz/espelho";
 import { linkWhatsapp } from "@/lib/quiz/whatsapp";
 import { tocarSomDeAcerto } from "@/lib/quiz/somAcerto";
@@ -1191,9 +1192,11 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   const emConversa = !editar && !!perguntaAtual?.chat && !perguntaAtual.multipla && perguntaAtual.opcoes.length === 2;
   const amostraCheia = telaCheia && !editar && passo.tipo === "tela" && telas[passo.indice]?.tipo === "amostra";
 
+  const modeloPlano = v?.modelo === "plano";
+  const botaoSeguir = (rotulo: ReactNode, aoClicar: () => void = avancar) => <Botao onClick={aoClicar}>{rotulo}</Botao>;
   return (
     <QuizCtx.Provider value={ctx}>
-      {skin && v?.marca && !(passo.tipo === "tela" && telas[passo.indice]?.tipo === "curtir_livros") && (
+      {skin && !modeloPlano && v?.marca && !(passo.tipo === "tela" && telas[passo.indice]?.tipo === "curtir_livros") && (
         <div className="mx-auto mb-4 mt-2 w-full max-w-[480px] text-center" style={{ fontFamily: v.fonte_texto }}>
           {v.marca.imagem
             ? <img src={v.marca.imagem} alt={`${v.marca.antes}${v.marca.destaque ?? ""}`} className="mx-auto h-[46px] w-auto" draggable={false} />
@@ -1203,7 +1206,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
       )}
       {/* O quiz usa sempre a própria paleta (quiz-claro / quiz-escuro em index.css), não o tema do Infopro
           (25/10, Davi: "o fundo do quiz está da mesma cor do Infopro; preciso que mostre a cor original"). */}
-      <div className={cn("mx-auto flex w-full flex-col gap-5", skin ? "quiz-skin max-w-[480px]" : "max-w-xl", escuro ? "quiz-escuro" : "quiz-claro", v && "quiz-visual",
+      <div className={cn("mx-auto flex w-full flex-col gap-5", skin ? "quiz-skin max-w-[480px]" : "max-w-xl", modeloPlano && "qs-plano", escuro ? "quiz-escuro" : "quiz-claro", v && "quiz-visual",
         skin ? "" : telaCheia ? "flex-1" : escuro ? "rounded-2xl bg-neutral-950 p-5 text-neutral-100 sm:p-7" : "rounded-2xl bg-white p-5 text-neutral-900 shadow-sm sm:p-7")}
         style={v ? { ...varsDoVisual(v), ...(skin && v.cartao ? { background: v.cartao.fundo, border: v.cartao.borda ? `1px solid ${v.cartao.borda}` : undefined, borderRadius: v.cartao.raio ?? 20, boxShadow: v.cartao.sombra, padding: "24px 20px" } : telaCheia ? {} : { background: v.fundo_css }) } : passo.tipo === "tela" && telas[passo.indice]?.fundo ? { background: telas[passo.indice].fundo } : undefined}>
         {teste && !editar && !travado && !amostraCheia && <p className="rounded-md bg-amber-500/15 px-3 py-1.5 text-center text-xs text-amber-600 dark:text-amber-300">Modo teste: suas respostas não são gravadas. O pontilhado mostra o que ainda falta{onImagem && onMudar ? " — clique nele para enviar" : ""}.</p>}
@@ -1214,7 +1217,8 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             <button type="button" onClick={() => setPos((p) => Math.min(passos.length - 1, p + 1))} disabled={pos >= passos.length - 1} className="flex items-center gap-1 disabled:opacity-40">Próxima<ArrowRight className="h-3 w-3" /></button>
           </div>
         )}
-        {amostraCheia ? null : passo.tipo !== "intro" && passo.tipo !== "fim" && fasesInfo ? (
+        {modeloPlano ? (passo.tipo !== "fim" && <TopoPlano foto={v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
+        : amostraCheia ? null : passo.tipo !== "intro" && passo.tipo !== "fim" && fasesInfo ? (
           <BarraFases fases={fasesInfo.nomes} atual={faseAtual} frac={fracFase} cor={cor} escuro={escuro} comemorar={e.fases_comemorar !== false} vturb={e.progresso === "vturb"} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />
         ) : skin && v3 && passo.tipo === "pergunta" ? (
           <div className="qs-prog">
@@ -1297,6 +1301,11 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
               for (const [chave, em] of Object.entries(o.emojis ?? {})) { const [pid, i] = chave.split("="); if (escolhas[pid] === Number(i)) return em; }
               return undefined;
             };
+            if (modeloPlano) {
+              return <PerguntaPlano q={q} base={base} T={Txt} f={f} editar={editar} marcada={escolhas[q.id]} marcadas={marcadas[q.id] ?? []}
+                onEscolher={(k) => (q.multipla ? alternar(q.id, k) : escolher(q.id, k))}
+                continuar={q.multipla ? <ContinuarTravavel liberado={!!marcadas[q.id]?.length} falta="Escolha pelo menos uma" onClick={avancar} /> : null} />;
+            }
             const livro = q.estilo === "livro";
             const quadrosM = q.sem_mascote ? undefined : telas.find((x) => x.animada && (x.quadros?.length ?? 0) >= N_QUADROS)?.quadros;   // o mascote fala o título (não nas telas de livro)   // capa inteira em pé + Não ✗ / Sim ✓ lado a lado (como o 12min)
             // Sim ou não como conversa (19/11, Davi: "tipo um typebot, o Insta vai perguntando"): perguntas seguidas marcadas com `chat` viram um chat só.
@@ -1582,6 +1591,12 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             if (t.tipo === "plano_livros") return <PlanoLivros key={t.id} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} />;
             if (t.tipo === "amostra") return <AmostraLivro key={t.id} teste={teste} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} onEvento={(d) => evento.current?.("amostra", undefined, d)} pular={!editar && !travado} chaveQuiz={titulo} cheia={amostraCheia} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />;
             if (t.tipo === "resultado") return <Resultado e={e} t={t} base={base} perfil={perfil} iPerfil={iPerfil} escolhas={escolhas} nome={contato.nome} f={f} onSeguir={avancar} suave={suave} />;
+            if (modeloPlano && t.tipo === "especialista") return <EspecialistaPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
+            if (t.tipo === "carrossel") return <CarrosselPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
+            if (t.tipo === "analise" && t.analise) {
+              const nota = perguntas.reduce((s, x) => s + (x.opcoes[escolhas[x.id]]?.nota ?? 0), 0);
+              return <AnalisePlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} nota={nota} teto={e.indice?.teto ?? 7} continuar={botaoSeguir(t.botao || "Continuar")} />;
+            }
             if (t.espelho) {
               const escolhida = versaoDoEspelho(t.espelho, escolhas);
               if (editar || escolhida) return <EspelhoTela key={t.id} c={t.espelho} escolhida={escolhida} base={base} onSeguir={avancar} />;
@@ -1718,11 +1733,16 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
               {laminaVideo && telaAposVideo >= 0 && (faseFim === 1.5 || editar) && (
                 <Tela t={e.telas![telaAposVideo]} base={`telas.${telaAposVideo}`} f={f} onSeguir={() => { if (editar) return; setFaseFim(2); window.scrollTo({ top: 0 }); }} suave={suave} />
               )}
-              {(!(laminaVideo && faseFim < 2 && !editar) && !temTelaResultado && !e.sem_resultado && !(v3 && e.oferta?.modo === "direto" && verOferta)) && (
+              {(!(laminaVideo && faseFim < 2 && !editar) && !e.oferta?.plano && !temTelaResultado && !e.sem_resultado && !(v3 && e.oferta?.modo === "direto" && verOferta)) && (
                 v3 ? <ResultadoIndice e={e} perfil={perfil} escolhas={escolhas} f={f} suave={suave} />
                   : <Resultado e={e} base="" perfil={perfil} iPerfil={iPerfil} escolhas={escolhas} nome={contato.nome} f={f} suave={suave} />
               )}
               {laminaVideo && faseFim < 2 && !editar ? null : e.oferta?.modo === "direto" ? <OfertaDireta e={e} perfil={perfil} f={f} marcadas={marcadas} curtidos={curtidos} aoAvancar={() => { setVerOferta(true); window.scrollTo({ top: 0 }); }} />
+                : e.oferta?.plano ? <OfertaPlano e={e} T={Txt} f={f} editar={editar}
+                    botao={<Botao href={e.oferta.cta_url}>{e.oferta.plano.botao}</Botao>}
+                    video={e.oferta.video?.url ? <div className="mt-6 space-y-3"><h3 className="text-lg font-extrabold">{e.oferta.video.titulo ?? "Veja por dentro do app"}</h3><VideoVsl url={e.oferta.video.url} poster={e.oferta.video.poster} /></div> : undefined}
+                    virada={(() => { const t = telas.find((x) => x.espelho?.pergunta === "trava"); return versaoDoEspelho(t?.espelho, escolhas)?.v ?? (e.oferta.plano.virada_de ? versaoDoEspelho(e.oferta.plano.virada_de, escolhas)?.v : undefined); })()}
+                    whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
                 : ofertaMensalUnica(e) ? <OfertaMensal e={e} f={f} suave={suave} semVideo={laminaVideo && !editar} />
                 : e.oferta ? <Oferta e={e} perfil={perfil} iPerfil={iPerfil} f={f} suave={suave} />
                 : perfil?.cta_texto && (

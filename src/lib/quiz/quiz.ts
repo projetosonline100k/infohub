@@ -91,7 +91,8 @@ export interface BarraFixa { rotulo: string; valor: number; legenda?: string; de
 export interface TelaQuiz {
   id: string;
   depois_de: string;   // "intro" ou o id da pergunta
-  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio";
+  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise";
+  carrossel?: import("./modeloPlano").ConfigCarrossel; analise?: import("./modeloPlano").ConfigAnalise;
   /** Respiro que muda conforme a resposta (ver espelho.ts); sem resposta, vale o conteúdo comum da tela. */
   espelho?: import("./espelho").ConfigEspelho;
   /** Tela "desafio": uma frase em inglês e opções de significado; tenta até acertar. `explica`, `acerto` e `depois` aceitam **negrito**. */
@@ -153,6 +154,8 @@ export interface OfertaQuiz {
   // Oferta no visual do 12min (Davi, 10/11): lista do que recebe, cupom, preço De/Por, botão, garantia, depoimentos, perguntas e o bloco de compra repetido no fim.
   /** Bloco antes do preço para quem já gastou com inglês e não viu resultado: convida a testar dentro da garantia. */
   objecao?: { titulo: string; texto?: string; passos?: string[]; garantia?: string };
+  /** Página de venda do visual "plano" (ver modeloPlano.ts). `virada_de` = antes e depois conforme uma resposta. */
+  plano?: import("./modeloPlano").PlanoPagina & { virada_de?: import("./espelho").ConfigEspelho };
   parcelas?: { n: number; valor: string };   // "12x de R$ …" no lugar do preço cheio (Davi, 11/11: o preço cheio a pessoa descobre no checkout)
   video?: { url: string; poster?: string; titulo?: string };   // vídeo no fim da oferta (arquivo leve, só carrega quando a pessoa aperta o play)
   /** Prints de depoimentos (WhatsApp, direct…), logo depois do bloco da oferta. A imagem aparece inteira; `legenda` diz de quem é. */
@@ -244,6 +247,8 @@ export interface PerguntaNome { depois_de: string; titulo?: string; texto?: stri
 export interface SeloQuiz { texto: string; destaque?: string }
 /** Identidade visual do quiz (Davi, 15/11): um fundo único em todas as telas, textos, cards e botão. Sem isso o quiz usa só `tema` + `cor`. */
 export interface VisualQuiz {
+  /** "plano": quiz claro com foto no topo e opções em faixas (ver ModeloPlano.tsx). */
+  modelo?: "plano";
   /** Qualquer `background` CSS (gradiente). Vale para a página inteira e para todas as telas. */
   fundo_css: string;
   /** Cor da página e da barra do navegador (fica atrás do gradiente). */
