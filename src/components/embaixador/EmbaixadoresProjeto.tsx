@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { PreviaEmbaixador } from "@/pages/Embaixador";
 import { BlocosAdmin } from "./BlocosEmbaixador";
 import { ManyHubDosEmbaixadores } from "./ManyHubDosEmbaixadores";
+import { PoderesDoEmbaixador } from "./PoderesDoEmbaixador";
 import { agrupar, diasAtras, hojeLocal, type Modo } from "@/lib/embaixadorSerie";
 import { brl, codigoEmbaixador, conviteDoEmbaixador, linkDoEmbaixador, ORIGEM_PUBLICA, urlPublica } from "@/lib/embaixador";
 
@@ -65,7 +66,7 @@ export function EmbaixadoresProjeto({ clienteId }: { clienteId: string }) {
   const [novoAberto, setNovoAberto] = useState(false);
   const [guia, setGuia] = useState<"geral" | "aulas" | "links" | "creator" | "manyhub">("geral");
   const [previa, setPrevia] = useState<Embaixador | null>(null);
-  const [f, setF] = useState({ nome: "", email: "", senha: "", comissao: "30" });
+  const [f, setF] = useState({ nome: "", email: "", senha: "", comissao: "50" });
   const [serie, setSerie] = useState<SerieLinha[]>([]);
   const [metrica, setMetrica] = useState<Metrica>("vendas");
   const [modo, setModo] = useState<Modo>("dia");
@@ -319,6 +320,8 @@ export function EmbaixadoresProjeto({ clienteId }: { clienteId: string }) {
                           <Button size="sm" onClick={() => void trocarSenha(x)}>{x.auth_user_id ? "Trocar senha" : "Criar acesso com senha"}</Button>
                         </div>
                       )}
+
+                      <PoderesDoEmbaixador id={x.id} clienteId={clienteId} nome={x.nome} comissao={x.comissao_pct} onMudou={() => void carregar()} />
 
                       <div>
                         <div className="mb-1.5 text-xs font-medium text-white/60">Links dele (já com a marca)</div>

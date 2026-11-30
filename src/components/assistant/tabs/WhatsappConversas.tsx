@@ -1,11 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { format, isToday, isYesterday } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, CheckCheck, ChevronDown, Clock3, Copy, FileText, Folder, FolderPlus, Forward, PanelRightClose, PanelRightOpen, Reply, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, Search, Send, Trash2, Users, X, Video, Image as ImageIcon } from "lucide-react";
+import { AlertCircle, Archive, ArchiveRestore, ArrowLeft, Check, CheckCheck, ChevronDown, Clock3, Copy, FileText, Folder, FolderPlus, Forward, PanelRightClose, PanelRightOpen, Reply, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, Search, Send, Trash2, Users, X, Video, Zap, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDesktop } from "@/lib/platform";
+import { editarPelaWeb, enviarPelaWeb, enviarProntaPelaWeb, fotoPelaWeb, type Pronta } from "@/lib/whatsapp/web";
+import { faltaPreencher, preencher as preencherPronta, primeiroNome } from "@/lib/whatsapp/prontas";
+import { mesmoTelefone, semInformacao } from "@/lib/whatsapp/ficha";
+import { IconeDaPronta, RespostasProntas, tamanhoLegivel } from "./RespostasProntas";
+import { EVENTO_SELECIONAR_CONVERSA } from "@/lib/whatsapp/chamar";
+import { estadoDaEntrega } from "@/lib/whatsapp/ficha";
+import { FichaDoContato } from "./FichaDoContato";
+import { useCamadaEmbaixador } from "./useCamadaEmbaixador";
 import { abrirLinkExterno } from "@/lib/abrirLink";
 import { cn } from "@/lib/utils";
 import { ehComODavi, esperaSuaResposta, type ConversaResumo } from "@/lib/whatsapp/shirley";
@@ -31,21 +39,32 @@ interface Conversa {
 // 19/10 (Davi): "quando mando mensagem, em vez de ficar vazio e só aparecer quando é enviada, já
 // aparece com o relógio no cantinho igual ao WhatsApp; quando enviar, os dois tracinhos". A mensagem
 // fica aqui até a de verdade chegar do WhatsApp (pelo receptor, ao vivo).
-interface Pendente { id: string; tipo: "texto" | "audio" | "arquivo"; responderA?: string; enviado?: string; mencoes?: string[]; texto: string; criada: string; estado: "enviando" | "enviada" | "erro"; erro?: string; audio?: Blob; audioUrl?: string; arquivo?: File; arquivoUrl?: string }
+interface Pendente { id: string; tipo: "texto" | "audio" | "arquivo"; responderA?: string; enviado?: string; mencoes?: string[]; texto: string; criada: string; estado: "enviando" | "enviada" | "erro"; erro?: string; audio?: Blob; audioUrl?: string; arquivo?: File; arquivoUrl?: string; pronta?: Pronta }
 // Até onde o WhatsApp do Mac aguenta mandar de uma vez (o arquivo vai inteiro em base64).
 const LIMITE_ARQUIVO = 64 * 1024 * 1024;
+// No 2º número em diante o id guardado leva a conta na frente ("instalingo:true_…"); o WhatsApp só conhece o resto.
+// O WhatsApp deixa editar mensagem de texto própria por 15 minutos.
+const daPraEditar = (m: Pick<Mensagem, "de_mim" | "tipo" | "enviada_em" | "id">) =>
+  m.de_mim && m.tipo === "texto" && !m.id.includes("voto_") && Date.now() - new Date(m.enviada_em).getTime() < 15 * 60_000;
+const idNoWhatsapp = (id: string) => id.replace(/^[a-z0-9]+:(?=(true|false)_)/, "");
 const normTexto = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
 
-function Situacao({ estado }: { estado: "enviando" | "enviada" | "erro" }) {
+// Os risquinhos dizem o que o WhatsApp confirmou (30/11, Davi: "precisa ser verdadeiro, senão eu penso que a pessoa leu e não
+// leu"): 1 cinza = enviada ou sem confirmação; 2 cinzas = entregue; 2 azuis = lida. Quem desligou a confirmação de leitura nunca fica azul.
+function Situacao({ estado, ack, quando }: { estado: "enviando" | "enviada" | "erro"; ack?: number | null; quando?: string }) {
+  if (estado === "enviada" && semInformacao(ack, quando)) return null;
   if (estado === "enviando") return <Clock3 className="inline h-3 w-3" aria-label="enviando" />;
-  if (estado === "erro") return <AlertCircle className="inline h-3 w-3 text-rose-500" aria-label="não enviou" />;
-  return <CheckCheck className="inline h-3.5 w-3.5" aria-label="enviada" />;
+  const entrega = estado === "erro" ? "falhou" : estadoDaEntrega(ack);
+  if (entrega === "falhou") return <AlertCircle className="inline h-3 w-3 text-rose-500" aria-label="não enviou" />;
+  if (entrega === "lida") return <span title="Lida"><CheckCheck className="inline h-3.5 w-3.5 text-sky-500" aria-label="lida" /></span>;
+  if (entrega === "entregue") return <span title="Entregue, sem confirmação de leitura"><CheckCheck className="inline h-3.5 w-3.5 text-muted-foreground" aria-label="entregue" /></span>;
+  return <span title="Enviada"><Check className="inline h-3.5 w-3.5 text-muted-foreground" aria-label="enviada" /></span>;
 }
 
 interface Mensagem {
   id: string; chat_id: string; chat_nome: string | null; eh_grupo: boolean; de_mim: boolean; autor_nome: string | null;
   autor_id?: string | null; tipo: string; texto: string | null; transcricao: string | null; transcricao_status: string | null; enviada_em: string;
-  midia_arquivo?: string | null; responde_a?: string | null;
+  midia_arquivo?: string | null; responde_a?: string | null; ack?: number | null; editada_em?: string | null;
 }
 
 // Opções da mensagem, como no WhatsApp (26/10): reagir, responder, copiar, encaminhar, editar e apagar.
@@ -82,14 +101,14 @@ function EncaminharPara({ onEscolher }: { onEscolher: (c: { chat_id: string; cha
   );
 }
 
-function MenuMensagem({ m, podeEnviar, onResponder, onReagir, onCopiar, onEncaminhar, onEditar, onApagar }: {
-  m: Mensagem; podeEnviar: boolean; onResponder: () => void; onReagir: (r: string) => void; onCopiar: () => void;
+function MenuMensagem({ m, podeEnviar, podeResponder, onResponder, onReagir, onCopiar, onEncaminhar, onEditar, onApagar }: {
+  m: Mensagem; podeEnviar: boolean; podeResponder: boolean; onResponder: () => void; onReagir: (r: string) => void; onCopiar: () => void;
   onEncaminhar: (c: { chat_id: string; chat_nome: string | null }) => void; onEditar: () => void; onApagar: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const [encaminhando, setEncaminhando] = useState(false);
   const fechar = () => { setAberto(false); setEncaminhando(false); };
-  const editavel = m.de_mim && m.tipo === "texto" && Date.now() - new Date(m.enviada_em).getTime() < 15 * 60_000;
+  const editavel = daPraEditar(m);
   const item = "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-accent";
   return (
     <Popover open={aberto} onOpenChange={(a) => { setAberto(a); if (!a) setEncaminhando(false); }}>
@@ -109,10 +128,10 @@ function MenuMensagem({ m, podeEnviar, onResponder, onReagir, onCopiar, onEncami
                 ))}
               </div>
             )}
-            {podeEnviar && <button type="button" className={item} onClick={() => { fechar(); onResponder(); }}><Reply className="h-3.5 w-3.5" />Responder</button>}
+            {podeResponder && <button type="button" className={item} onClick={() => { fechar(); onResponder(); }}><Reply className="h-3.5 w-3.5" />Responder</button>}
             <button type="button" className={item} onClick={() => { fechar(); onCopiar(); }}><Copy className="h-3.5 w-3.5" />Copiar</button>
             {podeEnviar && <button type="button" className={item} onClick={() => setEncaminhando(true)}><Forward className="h-3.5 w-3.5" />Encaminhar</button>}
-            {podeEnviar && editavel && <button type="button" className={item} onClick={() => { fechar(); onEditar(); }}><Pencil className="h-3.5 w-3.5" />Editar</button>}
+            {editavel && <button type="button" className={item} onClick={() => { fechar(); onEditar(); }}><Pencil className="h-3.5 w-3.5" />Editar</button>}
             {podeEnviar && m.de_mim && <button type="button" className={cn(item, "text-rose-600 dark:text-rose-400")} onClick={() => { fechar(); onApagar(); }}><Trash2 className="h-3.5 w-3.5" />Apagar para todos</button>}
           </div>
         )}
@@ -343,11 +362,16 @@ export function FotoChat({ chatId, nome, grupo, tamanho = "h-9 w-9" }: { chatId:
   const conta = useContext(ContaWhatsapp);
   const [cfg, setCfg] = useState<{ base: string; chave: string } | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const [daWeb, setDaWeb] = useState<string | null>(null);
   useEffect(() => {
-    if (!isDesktop()) return;
-    void midiaBaseDe(conta).then(setCfg);
-  }, [conta]);
-  const src = cfg && !falhou ? `${cfg.base.replace(/\/midia\/$/, "/foto/")}${encodeURIComponent(chatId)}?k=${cfg.chave}` : null;
+    if (isDesktop()) { void midiaBaseDe(conta).then(setCfg); return; }
+    let vivo = true;
+    setDaWeb(null);
+    void fotoPelaWeb(conta, chatId).then((v) => { if (vivo) setDaWeb(v); });
+    return () => { vivo = false; };
+  }, [conta, chatId]);
+  useEffect(() => setFalhou(false), [conta, chatId]);
+  const src = falhou ? null : cfg ? `${cfg.base.replace(/\/midia\/$/, "/foto/")}${encodeURIComponent(chatId)}?k=${cfg.chave}` : daWeb;
   return (
     <span className={cn("relative flex shrink-0 items-center justify-center overflow-hidden rounded-full text-[12px] font-semibold text-white", tamanho, grupo ? "bg-teal-600" : "bg-emerald-500")}>
       {grupo ? <Users className="h-4 w-4" /> : (nome ?? "?").slice(0, 1).toUpperCase()}
@@ -435,10 +459,26 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
     try { if (c) localStorage.setItem(chaveAberta, JSON.stringify(c)); else localStorage.removeItem(chaveAberta); } catch { /* sem storage */ }
   };
   const [vistas, setVistas] = useState(lerVistas);
+  const [acksDaLista, setAcksDaLista] = useState<Record<string, number | null>>({});
+  // Clique no telefone de um lead com esta guia já aberta: troca para a conversa dele.
+  useEffect(() => {
+    const selecionar = (e: Event) => {
+      const d = (e as CustomEvent<{ conta: string; conversa: Conversa }>).detail;
+      if (d.conta === conta) setAbertaEstado(d.conversa);
+    };
+    window.addEventListener(EVENTO_SELECIONAR_CONVERSA, selecionar);
+    return () => window.removeEventListener(EVENTO_SELECIONAR_CONVERSA, selecionar);
+  }, [conta]);
 
   const carregarConversas = useCallback(async () => {
     const { data } = await (supabase as unknown as SupabaseClient).rpc("whatsapp_conversas", { p_conta: conta });
     setConversas(((data || []) as Conversa[]).sort((a, b) => b.ultima_em.localeCompare(a.ultima_em)));
+    // estado das minhas últimas mensagens, para os risquinhos da lista (só vale se for a mensagem que a linha mostra)
+    const minhas = await (supabase as unknown as SupabaseClient).from("whatsapp_mensagens").select("chat_id, enviada_em, ack")
+      .eq("conta", conta).eq("de_mim", true).gte("enviada_em", new Date(Date.now() - 3 * 86_400_000).toISOString()).order("enviada_em", { ascending: false }).limit(800);
+    const mapa: Record<string, number | null> = {};
+    for (const m of (minhas.data || []) as { chat_id: string; enviada_em: string; ack: number | null }[]) mapa[`${m.chat_id}|${Date.parse(m.enviada_em)}`] = m.ack;
+    setAcksDaLista(mapa);
     setCarregando(false);
   }, [conta]);
 
@@ -513,7 +553,9 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
   const mudarInfo = (v: boolean) => { setInfoAberta(v); try { localStorage.setItem("whatsapp:painel-conversa", v ? "aberto" : "fechado"); } catch { /* sem storage */ } };
   const org = useOrganizacaoWhatsapp(conta);
   const agoraLista = new Date();
-  const [visao, setVisao] = useState<{ tipo: "tudo" } | { tipo: "pasta"; id: string } | { tipo: "arquivadas" }>({ tipo: "tudo" });
+  const [visao, setVisao] = useState<{ tipo: "tudo" } | { tipo: "pasta"; id: string } | { tipo: "arquivadas" } | { tipo: "embaixador"; nome: string }>({ tipo: "tudo" });
+  const embaixadorDe = useCamadaEmbaixador(conta);
+  const embaixadores = [...new Set(conversas.map((c) => embaixadorDe(c.chat_id)).filter(Boolean) as string[])].sort();
   const [menuDe, setMenuDe] = useState<string | null>(null);
   const qtdArquivadas = conversas.filter((c) => org.arquivada(c.chat_id)).length;
   const filtradas = useMemo(() => {
@@ -523,9 +565,10 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
     const ativas = conversas.filter((c) => !org.arquivada(c.chat_id));
     // 24/10 (Davi: "o Geral precisa ser todas as mensagens"): o Geral mostra todas (menos as arquivadas),
     // inclusive as que estão em pastas; a pasta é um atalho para ver só aquele grupo.
+    if (visao.tipo === "embaixador") return ativas.filter((c) => embaixadorDe(c.chat_id) === visao.nome);
     return visao.tipo === "pasta" ? ativas.filter((c) => org.pastaDe(c.chat_id) === visao.id) : ativas;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversas, busca, visao, org.arquivada, org.pastaDe, org.pastas]);
+  }, [conversas, busca, visao, org.arquivada, org.pastaDe, org.pastas, embaixadorDe]);
   useEffect(() => {
     if (visao.tipo === "pasta" && !org.pastas.some((p) => p.id === visao.id)) setVisao({ tipo: "tudo" });
   }, [org.pastas, visao]);
@@ -604,6 +647,16 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
               </button>
             );
           })}
+          {embaixadores.map((nome) => {
+            const ativa = visao.tipo === "embaixador" && visao.nome === nome;
+            return (
+              <button key={`emb-${nome}`} type="button" onClick={() => setVisao(ativa ? { tipo: "tudo" } : { tipo: "embaixador", nome })} title={`Contatos que chegaram pelo link de ${nome}`}
+                className={cn("flex items-center gap-1 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+                  ativa ? "border-violet-500/50 bg-violet-500/15 text-violet-700 dark:text-violet-300" : "border-violet-500/30 text-muted-foreground hover:text-foreground")}>
+                🤝 {nome.split(" ")[0]}<span className="text-[10.5px] font-normal opacity-60">{conversas.filter((c) => !org.arquivada(c.chat_id) && embaixadorDe(c.chat_id) === nome).length}</span>
+              </button>
+            );
+          })}
           <button type="button" onClick={() => void novaPasta()} title="Nova pasta"
             className="flex h-[26px] w-[26px] items-center justify-center rounded-full border border-dashed text-muted-foreground hover:text-foreground"><Plus className="h-3.5 w-3.5" /></button>
           {pastaAtiva && (
@@ -650,7 +703,7 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
                   </span>
                   <span className="flex items-center gap-2">
                     <span className={cn("flex min-w-0 flex-1 items-center gap-1 truncate text-muted-foreground", tela ? "text-[13.5px]" : "text-[11.5px]")}>
-                      {c.ultima_de_mim && <CheckCheck className="h-3.5 w-3.5 shrink-0 text-sky-500" />}
+                      {c.ultima_de_mim && <span className="shrink-0 leading-none"><Situacao estado="enviada" ack={acksDaLista[`${c.chat_id}|${Date.parse(c.ultima_em)}`]} quando={c.ultima_em} /></span>}
                       <span className="truncate">{resumo(c)}</span>
                     </span>
                     {naoLida && (
@@ -666,6 +719,7 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
                       {naoLida && conta === "principal" && (paraODavi(c, ehEquipe)
                         ? <span className="whitespace-nowrap rounded-full bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold text-white" title="Conversa privada ou mensagem que fala com você">Mensagem nova · pra você</span>
                         : <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground" title={c.eh_grupo && ehEquipe?.(c.ultima_autor) ? "Quem mandou é da equipe" : "Mensagem do grupo que não fala com você (é para o CS)"}>{c.eh_grupo && ehEquipe?.(c.ultima_autor) ? "Mensagem nova · equipe" : "Mensagem nova · CS"}</span>)}
+                      {embaixadorDe(c.chat_id) && <span className="whitespace-nowrap rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300">🤝 {embaixadorDe(c.chat_id)!.split(" ")[0]}</span>}
                       {etiquetas?.(c)}
                   </span>
                 </span>
@@ -704,7 +758,8 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
     };
     const chat = (
       <AbrirPrivado.Provider value={abrirPrivado}>
-        <Conversa key={aberta.chat_id} conversa={aberta} novidade={novidade} onVoltar={() => setAberta(null)} onVista={marcarVista} />
+        <Conversa key={aberta.chat_id} conversa={aberta} novidade={novidade} onVoltar={() => setAberta(null)} onVista={marcarVista}
+          onPrimeiraMensagem={(id) => setAberta({ ...aberta, chat_id: id, total: 1 })} />
       </AbrirPrivado.Provider>
     );
     return (
@@ -744,8 +799,9 @@ function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConver
   return lista;
 }
 
-function Conversa({ conversa, novidade, onVoltar, onVista }: {
+function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }: {
   conversa: Conversa; novidade: Mensagem[]; onVoltar: () => void; onVista: (chatId: string, quando: string) => void;
+  onPrimeiraMensagem: (chatId: string) => void;   // conversa nova passou a existir (o id pode ter mudado)
 }) {
   const conta = useContext(ContaWhatsapp);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -753,12 +809,18 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
   // Rascunho por conversa (sobrevive a fechar o Atlas) e erro visível aqui
   // mesmo (o aviso flutuante nem sempre aparece na janela do Atlas).
   const chaveRascunho = `jarvis:whatsapp-rascunho:${conversa.chat_id}`;
+  const editandoAgora = useRef(false);
   const [texto, setTextoEstado] = useState(() => { try { return localStorage.getItem(chaveRascunho) ?? ""; } catch { return ""; } });
   const setTexto = (valor: string) => {
     setTextoEstado(valor);
+    if (editandoAgora.current) return;   // editando uma enviada: não é rascunho
     try { if (valor) localStorage.setItem(chaveRascunho, valor); else localStorage.removeItem(chaveRascunho); } catch { /* sem storage */ }
   };
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  // Ficha na lateral: só em conversa particular com telefone, nos números de projeto (o principal já tem o painel dos clientes).
+  const [ficha, setFicha] = useState(false);
+  const temFicha = !conversa.eh_grupo && conversa.chat_id.endsWith("@c.us") && conta !== "principal" && conta !== "pessoal";
+  useEffect(() => setFicha(false), [conversa.chat_id]);
   const urlDe = useMidiaUrl();
   const [ampliada, setAmpliada] = useState<string | null>(null);
 
@@ -812,6 +874,19 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
     mudarPendente(p.id, { estado: "enviando", erro: undefined });
     setErroEnvio(null);
     try {
+      if (p.pronta) {   // arquivo salvo: sempre pela fila do servidor
+        const onde = await enviarProntaPelaWeb({ id: p.id, conta, chatId: conversa.chat_id, pronta: p.pronta, legenda: p.texto });
+        mudarPendente(p.id, { estado: "enviada" });
+        if (conversa.total === 0) onPrimeiraMensagem(onde);
+        return;
+      }
+      // Navegador, ou conversa que ainda não existe: só texto, pela fila do servidor (que confere o número). O id do pedido é o da bolha: repetir não duplica.
+      if (!isDesktop() || (conversa.total === 0 && p.tipo === "texto")) {
+        const onde = await enviarPelaWeb({ id: p.id, conta, chatId: conversa.chat_id, texto: p.texto, responderA: p.responderA });
+        mudarPendente(p.id, { estado: "enviada" });
+        if (conversa.total === 0) onPrimeiraMensagem(onde);
+        return;
+      }
       const { invoke } = await import("@tauri-apps/api/core");
       if (p.tipo === "audio" && p.audio) {
         await invoke("whatsapp_enviar_audio", { chatId: conversa.chat_id, base64: await paraBase64(p.audio), mimetype: p.audio.type.split(";")[0], conta });
@@ -821,7 +896,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
           nome: p.arquivo.name || "arquivo", legenda: p.texto || null, conta,
         });
       } else {
-        await invoke("whatsapp_enviar", { chatId: conversa.chat_id, texto: p.enviado ?? p.texto, conta, responderA: p.responderA ?? null, mencoes: p.mencoes ?? null });
+        await invoke("whatsapp_enviar", { chatId: conversa.chat_id, texto: p.enviado ?? p.texto, conta, responderA: p.responderA ? idNoWhatsapp(p.responderA) : null, mencoes: p.mencoes ?? null });
       }
       mudarPendente(p.id, { estado: "enviada" });
     } catch (e) {
@@ -840,12 +915,12 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
     void mandar(p);
   };
   const fimRef = useRef<HTMLDivElement>(null);
-  const podeEnviar = isDesktop();
+  const podeEnviar = isDesktop() && conversa.total > 0;   // conversa nova começa por texto (o servidor confere o número)
 
   useEffect(() => {
     let cancelado = false;
     void (supabase as unknown as SupabaseClient).from("whatsapp_mensagens")
-      .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a")
+      .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a, ack, editada_em")
       .eq("chat_id", conversa.chat_id).eq("conta", conta).order("enviada_em", { ascending: false }).limit(200)
       .then(({ data }) => {
         if (cancelado) return;
@@ -874,7 +949,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
   useEffect(() => {
     const conferir = () => {
       void (supabase as unknown as SupabaseClient).from("whatsapp_mensagens")
-        .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a")
+        .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a, ack, editada_em")
         .eq("chat_id", conversa.chat_id).eq("conta", conta).gte("recebida_em", new Date(Date.now() - 10 * 60_000).toISOString())
         .order("enviada_em", { ascending: false }).limit(40)
         .then(({ data }) => { if (data?.length) juntar(data as Mensagem[]); });
@@ -894,11 +969,54 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
   useEffect(() => setAnexos([]), [conversa.chat_id]);
   // Responder uma mensagem específica e as outras opções do menu da mensagem (26/10).
   const [respondendo, setRespondendo] = useState<Mensagem | null>(null);
+  const [editando, setEditando] = useState<Mensagem | null>(null);
+  const rascunhoAntes = useRef("");
+  // Mensagens prontas (30/11): botão ⚡ ou "/" no campo vazio. Escolher põe no campo (e o arquivo na bandeja); quem envia é o Enter.
+  const [prontasAbertas, setProntasAbertas] = useState(false);
+  const [prontaAnexada, setProntaAnexada] = useState<Pronta | null>(null);
+  const [destaquePronta, setDestaquePronta] = useState(0);
+  const prontasVisiveis = useRef<Pronta[]>([]);
+  const comBarra = !editando && texto.startsWith("/") && !texto.includes("\n") && texto.length <= 40;
+  const mostrarProntas = !editando && (prontasAbertas || comBarra);
+  useEffect(() => { setProntasAbertas(false); setProntaAnexada(null); }, [conversa.chat_id]);
+  useEffect(() => setDestaquePronta(0), [texto, mostrarProntas]);
+  // o nome digitado no quiz vale mais que o apelido do WhatsApp
+  const nomeDoContato = async () => {
+    if (conversa.eh_grupo) return null;
+    const telefone = conversa.chat_id.split("@")[0];
+    const db = supabase as unknown as SupabaseClient;
+    const { data: cs } = await db.from("clientes").select("id").eq("whatsapp_conta", conta);
+    const ids = ((cs ?? []) as { id: string }[]).map((c) => c.id);
+    const { data } = ids.length ? await db.from("quiz_respostas").select("nome, whatsapp").in("cliente_id", ids).ilike("whatsapp", `%${telefone.slice(-4)}%`).order("criada_em", { ascending: false }).limit(100) : { data: [] };
+    const doQuiz = ((data ?? []) as { nome: string | null; whatsapp: string | null }[]).find((l) => mesmoTelefone(l.whatsapp, telefone))?.nome;
+    return primeiroNome(doQuiz, conversa.chat_nome);
+  };
+  const escolherPronta = async (p: Pronta) => {
+    setProntasAbertas(false);
+    const base = comBarra ? "" : texto;
+    const modelo = p.texto ?? "";
+    const pronto = modelo ? preencherPronta(modelo, /\{nome\}/i.test(modelo) ? await nomeDoContato() : null) : "";
+    setTexto([base.trim(), pronto].filter(Boolean).join("\n"));
+    setProntaAnexada(p.arquivo_path ? p : null);
+    if (faltaPreencher(pronto)) toast.warning("Não achei o nome dessa pessoa: troque o {nome} antes de enviar");
+    requestAnimationFrame(() => { const el = campoTexto.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  };
+  editandoAgora.current = !!editando;
   const [reacoes, setReacoes] = useState<Record<string, string>>({});
   const [editadas, setEditadas] = useState<Record<string, string>>({});
   const [apagadas, setApagadas] = useState<Set<string>>(new Set());
   const campoTexto = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { setRespondendo(null); setReacoes({}); setEditadas({}); setApagadas(new Set()); }, [conversa.chat_id]);
+  // O campo cresce para cima conforme o texto (30/11), até uns 40% da tela; depois disso ele rola.
+  useLayoutEffect(() => {
+    const el = campoTexto.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const teto = Math.max(120, Math.round(window.innerHeight * 0.4));
+    const altura = el.scrollHeight + (el.offsetHeight - el.clientHeight);   // com a borda
+    el.style.height = `${Math.min(altura, teto)}px`;
+    el.style.overflowY = altura > teto ? "auto" : "hidden";
+  }, [texto, conversa.chat_id, gravando]);
+  useEffect(() => { setRespondendo(null); setEditando(null); setReacoes({}); setEditadas({}); setApagadas(new Set()); }, [conversa.chat_id]);
   const acao = async (comando: string, args: Record<string, unknown>, erro: string) => {
     try {
       const { invoke } = await import("@tauri-apps/api/core");
@@ -936,7 +1054,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
     }
   };
   const olharArroba = (valor: string, cursor: number) => {
-    if (!conversa.eh_grupo) return;
+    if (!conversa.eh_grupo || !isDesktop()) return;
     const m = valor.slice(0, cursor).match(/(?:^|\s)@([^\s@]{0,30})$/);
     if (!m) { setMarcando(null); return; }
     setMarcando({ inicio: cursor - m[1].length - 1, fim: cursor, q: m[1].toLowerCase() });
@@ -959,20 +1077,42 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
   const reagir = async (m: Mensagem, r: string) => {
     const nova = reacoes[m.id] === r ? "" : r;   // a mesma de novo tira a reação
     setReacoes((x) => ({ ...x, [m.id]: nova }));
-    if (!(await acao("whatsapp_reagir", { messageId: m.id, reacao: nova }, "Não consegui reagir"))) setReacoes((x) => ({ ...x, [m.id]: reacoes[m.id] ?? "" }));
+    if (!(await acao("whatsapp_reagir", { messageId: idNoWhatsapp(m.id), reacao: nova }, "Não consegui reagir"))) setReacoes((x) => ({ ...x, [m.id]: reacoes[m.id] ?? "" }));
   };
   const copiar = (m: Mensagem) => { void navigator.clipboard.writeText(editadas[m.id] ?? m.texto ?? m.transcricao ?? ""); toast.success("Copiado"); };
   const encaminhar = async (m: Mensagem, c: { chat_id: string; chat_nome: string | null }) => {
-    if (await acao("whatsapp_encaminhar", { chatId: c.chat_id, messageId: m.id }, "Não consegui encaminhar")) toast.success(`Encaminhada para ${c.chat_nome ?? "a conversa"}`);
+    if (await acao("whatsapp_encaminhar", { chatId: c.chat_id, messageId: idNoWhatsapp(m.id) }, "Não consegui encaminhar")) toast.success(`Encaminhada para ${c.chat_nome ?? "a conversa"}`);
   };
-  const editar = async (m: Mensagem) => {
-    const novo = await pedirTexto("Editar mensagem", editadas[m.id] ?? m.texto ?? "");
-    if (!novo?.trim() || novo.trim() === (editadas[m.id] ?? m.texto ?? "").trim()) return;
-    if (await acao("whatsapp_editar", { chatId: conversa.chat_id, messageId: m.id, texto: novo.trim() }, "Não consegui editar")) setEditadas((x) => ({ ...x, [m.id]: novo.trim() }));
+  // Editar rápido (30/11, Davi mandou o nome errado): o texto volta para o campo, Enter salva e Esc cancela. O que
+  // estava sendo escrito é guardado e volta depois.
+  const editar = (m: Mensagem) => {
+    rascunhoAntes.current = editando ? rascunhoAntes.current : texto;
+    setEditando(m);
+    setRespondendo(null);
+    setMarcando(null);
+    setTextoEstado(editadas[m.id] ?? m.texto ?? "");
+    requestAnimationFrame(() => { const el = campoTexto.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  };
+  const sairDaEdicao = () => { setEditando(null); setTextoEstado(rascunhoAntes.current); };
+  const salvarEdicao = async () => {
+    const m = editando;
+    const novo = texto.trim();
+    if (!m || !novo) return;
+    sairDaEdicao();
+    const antes = editadas[m.id];
+    if (novo === (antes ?? m.texto ?? "").trim()) return;
+    setEditadas((x) => ({ ...x, [m.id]: novo }));
+    try {
+      await editarPelaWeb({ id: crypto.randomUUID(), conta, chatId: conversa.chat_id, mensagemId: m.id, texto: novo });
+      toast.success("Mensagem editada");
+    } catch (e) {
+      setEditadas((x) => { const y = { ...x }; if (antes === undefined) delete y[m.id]; else y[m.id] = antes; return y; });
+      toast.error(typeof e === "string" ? e : "Não consegui editar");
+    }
   };
   const apagar = async (m: Mensagem) => {
     if (!(await confirmar("Apagar esta mensagem para todos?", { botao: "Apagar para todos", destrutivo: true, descricao: "Ela some para todo mundo na conversa." }))) return;
-    if (!(await acao("whatsapp_apagar", { chatId: conversa.chat_id, messageId: m.id }, "Não consegui apagar"))) return;
+    if (!(await acao("whatsapp_apagar", { chatId: conversa.chat_id, messageId: idNoWhatsapp(m.id) }, "Não consegui apagar"))) return;
     setApagadas((x) => new Set(x).add(m.id));
     // 30/10 (Davi: "apaguei uma mensagem e ficam aparecendo duas"): sai também do que o app guarda — antes ela só
     // sumia da tela e voltava ao recarregar a conversa.
@@ -992,7 +1132,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
     if (!faltam.length) return;
     setCitadasAntigas((x) => ({ ...x, ...Object.fromEntries(faltam.map((r) => [r, null])) }));
     void (supabase as unknown as SupabaseClient).from("whatsapp_mensagens")
-      .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a")
+      .select("id, chat_id, chat_nome, eh_grupo, de_mim, autor_nome, autor_id, tipo, texto, transcricao, transcricao_status, enviada_em, midia_arquivo, responde_a, ack, editada_em")
       .eq("chat_id", conversa.chat_id).or(faltam.map((r) => `id.like.*_${r}_*,id.like.*_${r}`).join(","))
       .then(({ data }) => {
         const achadas = (data ?? []) as Mensagem[];
@@ -1019,7 +1159,19 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
 
   // A mensagem entra na conversa na hora (com o relógio) e o campo já fica livre para a próxima.
   const enviar = () => {
+    // {nome} sobrando = sairia assim para a pessoa
+    if (faltaPreencher(texto)) { toast.error("Troque o {nome} pelo nome da pessoa antes de enviar"); return; }
+    if (editando) { void salvarEdicao(); return; }
     const t = texto.trim();
+    if (prontaAnexada) {
+      const tipo = prontaAnexada.arquivo_tipo?.startsWith("audio/") ? "audio" : "arquivo";
+      const p: Pendente = { id: crypto.randomUUID(), tipo, texto: t, criada: new Date().toISOString(), estado: "enviando", pronta: prontaAnexada };
+      setPendentes((l) => [...l, p]);
+      setProntaAnexada(null);
+      setTexto("");
+      void mandar(p);
+      return;
+    }
     if (anexos.length) {
       const novos: Pendente[] = anexos.map((a, i) => ({ id: crypto.randomUUID(), tipo: "arquivo", texto: i === 0 ? t : "", criada: new Date().toISOString(), estado: "enviando", arquivo: a.arquivo, arquivoUrl: a.url }));
       setPendentes((l) => [...l, ...novos]);
@@ -1055,10 +1207,14 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
   const nomesDoChat = new Map(mensagens.filter((x) => x.autor_id && x.autor_nome).map((x) => [x.autor_id!.split("@")[0], x.autor_nome!]));
   let diaAnterior = "";
   return (
-    <div className="relative flex h-full flex-col"
+    <div className={cn("relative flex h-full flex-col", ficha && "xl:pr-[340px]")}
       onDragOver={podeEnviar ? (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setSoltando(true); } } : undefined}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSoltando(false); }}
       onDrop={podeEnviar ? (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); anexar(e.dataTransfer.files); } setSoltando(false); } : undefined}>
+      {ficha && temFicha && (
+        <FichaDoContato conta={conta} telefone={conversa.chat_id.split("@")[0]} nome={conversa.chat_nome} onFechar={() => setFicha(false)}
+          foto={<FotoChat chatId={conversa.chat_id} nome={conversa.chat_nome} grupo={false} tamanho="h-20 w-20" />} />
+      )}
       {soltando && (
         <div className="pointer-events-none absolute inset-1 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-emerald-500 bg-emerald-500/10 text-sm font-medium text-emerald-700 backdrop-blur-[1px] dark:text-emerald-300">
           Solte para enviar nesta conversa
@@ -1068,11 +1224,14 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
         <button type="button" onClick={onVoltar} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Voltar às conversas">
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <FotoChat chatId={conversa.chat_id} nome={conversa.chat_nome} grupo={conversa.eh_grupo} tamanho="h-8 w-8" />
-        <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold">{conversa.chat_nome ?? conversa.chat_id.split("@")[0]}</p>
-          <p className="text-[10.5px] text-muted-foreground">{conversa.eh_grupo ? "Grupo" : `+${conversa.chat_id.split("@")[0]}`}</p>
-        </div>
+        <button type="button" disabled={!temFicha} onClick={() => setFicha((v) => !v)} title={temFicha ? "Ver de onde veio e as respostas do quiz" : undefined}
+          className="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-left enabled:hover:bg-accent">
+          <FotoChat chatId={conversa.chat_id} nome={conversa.chat_nome} grupo={conversa.eh_grupo} tamanho="h-8 w-8" />
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-semibold">{conversa.chat_nome ?? conversa.chat_id.split("@")[0]}</span>
+            <span className="block text-[10.5px] text-muted-foreground">{conversa.eh_grupo ? "Grupo" : `+${conversa.chat_id.split("@")[0]}`}</span>
+          </span>
+        </button>
       </div>
 
       <div className="whatsapp-fundo min-h-0 flex-1 space-y-1 overflow-y-auto bg-[#efeae2] px-2.5 py-2 dark:bg-[#0b141a]">
@@ -1095,12 +1254,12 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
                       <button type="button" aria-label={`Ver ${m.autor_nome || "pessoa"}`} className="shrink-0 rounded-full"><FotoChat chatId={m.autor_id} nome={m.autor_nome} grupo={false} tamanho="h-7 w-7" /></button>
                     </PerfilPessoa>
                   : <span className="w-7 shrink-0" aria-hidden />)}
-                <div id={`wa-msg-${m.id}`} onDoubleClick={podeEnviar ? () => responder(m) : undefined}
+                <div id={`wa-msg-${m.id}`} onDoubleClick={() => responder(m)}
                   className={cn("group relative max-w-[85%] rounded-lg px-2.5 py-1.5 text-[12.5px] leading-snug shadow-sm transition-shadow",
                   m.de_mim ? "bolha-minha bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]" : "bolha-outra bg-white text-[#111b21] dark:bg-[#202c33] dark:text-[#e9edef]",
                   reacoes[m.id] && "mb-3")}>
                   {!apagadas.has(m.id) && (
-                    <MenuMensagem m={m} podeEnviar={podeEnviar} onResponder={() => responder(m)} onReagir={(r) => void reagir(m, r)}
+                    <MenuMensagem m={m} podeEnviar={podeEnviar} podeResponder onResponder={() => responder(m)} onReagir={(r) => void reagir(m, r)}
                       onCopiar={() => copiar(m)} onEncaminhar={(c) => void encaminhar(m, c)} onEditar={() => void editar(m)} onApagar={() => void apagar(m)} />
                   )}
                   {reacoes[m.id] && (
@@ -1124,7 +1283,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
                   {apagadas.has(m.id) ? (
                     <p className="italic text-muted-foreground">🚫 Você apagou esta mensagem</p>
                   ) : editadas[m.id] ? (
-                    <p className="whitespace-pre-wrap break-words">{editadas[m.id]} <span className="text-[9.5px] text-muted-foreground">(editada)</span></p>
+                    <p className="whitespace-pre-wrap break-words">{editadas[m.id]}</p>
                   ) : m.tipo === "audio" ? (
                     <div className="space-y-1">
                       {urlDe(m.midia_arquivo) ? (
@@ -1161,7 +1320,12 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
                     <p><span className="text-muted-foreground">{ROTULO_TIPO[m.tipo] ?? "Mensagem"}{m.midia_arquivo === null && m.tipo !== "outro" ? " (abra no celular)" : ""}</span>{m.texto ? ` ${m.texto}` : ""}</p>
                   )}
                   <p className="mt-0.5 flex items-center justify-end gap-1 text-[9.5px] text-muted-foreground">
-                    {format(new Date(m.enviada_em), "HH:mm")}{m.de_mim && <Situacao estado="enviada" />}
+                    {daPraEditar(m) && !apagadas.has(m.id) && (
+                      <button type="button" onClick={(e) => { e.stopPropagation(); editar(m); }} title="Editar (o WhatsApp deixa por 15 minutos)"
+                        className="mr-1 flex items-center gap-0.5 rounded px-1 text-[10px] font-medium opacity-80 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10"><Pencil className="h-2.5 w-2.5" />Editar</button>
+                    )}
+                    {(m.editada_em || editadas[m.id]) && <span>editada</span>}
+                    {format(new Date(m.enviada_em), "HH:mm")}{m.de_mim && <Situacao estado="enviada" ack={m.ack} quando={m.enviada_em} />}
                   </p>
                 </div>
               </div>
@@ -1172,7 +1336,12 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
           <div key={p.id} className="flex justify-end">
             <div className={cn("max-w-[85%] rounded-lg px-2.5 py-1.5 text-[12.5px] leading-snug shadow-sm",
               "bolha-minha bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]", p.estado === "erro" && "ring-1 ring-rose-400")}>
-              {p.tipo === "audio"
+              {p.pronta ? (
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px]"><IconeDaPronta tipo={p.pronta.arquivo_tipo} className="h-4 w-4" />{p.pronta.arquivo_nome}{p.estado === "enviando" && " · enviando o arquivo…"}</span>
+                  {p.texto && <p className="whitespace-pre-wrap break-words">{p.texto}</p>}
+                </div>
+              ) : p.tipo === "audio"
                 ? (p.audioUrl ? <AudioMensagem url={p.audioUrl} deMim /> : <span className="inline-flex items-center gap-1 text-[11.5px]"><Mic className="h-3 w-3" />Áudio</span>)
                 : p.tipo === "arquivo" && p.arquivo ? (
                   <div className="space-y-1">
@@ -1191,7 +1360,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
               {p.estado === "erro" && (
                 <p className="mt-0.5 text-[10.5px] text-rose-600 dark:text-rose-400">
                   Não enviou: {p.erro}{" "}
-                  <button type="button" onClick={() => void mandar(p)} className="font-semibold underline">tentar de novo</button>
+                  <button type="button" onClick={() => { const novo: Pendente = { ...p, id: crypto.randomUUID(), criada: new Date().toISOString(), estado: "enviando", erro: undefined }; setPendentes((l) => l.map((x) => (x.id === p.id ? novo : x))); void mandar(novo); }} className="font-semibold underline">tentar de novo</button>
                   {" · "}
                   <button type="button" onClick={() => { if (p.tipo === "texto" || (p.tipo === "arquivo" && p.texto)) setTexto(p.texto); mudarPendente(p.id, null); }} className="underline">desistir</button>
                 </p>
@@ -1224,7 +1393,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
             <Send className="h-4 w-4" />
           </button>
         </div>
-      ) : podeEnviar ? (
+      ) : (
         <form className="border-t border-border p-2" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
           {anexos.length > 0 && (
             <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
@@ -1239,6 +1408,29 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
               ))}
             </div>
           )}
+          {mostrarProntas && (
+            <RespostasProntas conta={conta} filtro={comBarra ? texto.slice(1).trim() : ""} destaque={destaquePronta} onDestaque={setDestaquePronta}
+              onLista={(l) => { prontasVisiveis.current = l; }} onEscolher={(p) => void escolherPronta(p)} onFechar={() => { setProntasAbertas(false); if (comBarra) setTexto(""); }} />
+          )}
+          {prontaAnexada && !editando && (
+            <div className="mb-2 flex items-center gap-2 rounded-md border-l-4 border-emerald-600 bg-muted/60 px-2 py-1.5">
+              <IconeDaPronta tipo={prontaAnexada.arquivo_tipo} className="h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11.5px] font-semibold">{prontaAnexada.titulo}</p>
+                <p className="truncate text-[10.5px] text-muted-foreground">{prontaAnexada.arquivo_nome} {tamanhoLegivel(prontaAnexada.arquivo_tamanho)} · aperte Enter para enviar (legenda opcional)</p>
+              </div>
+              <button type="button" onClick={() => setProntaAnexada(null)} aria-label="Tirar o arquivo" className="rounded p-0.5 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+            </div>
+          )}
+          {editando && (
+            <div className="mb-2 flex items-start gap-2 rounded-md border-l-4 border-amber-500 bg-muted/60 px-2 py-1">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">Editando mensagem · Enter salva, Esc cancela</p>
+                <p className="line-clamp-1 text-[11px] text-muted-foreground">{editadas[editando.id] ?? editando.texto}</p>
+              </div>
+              <button type="button" onClick={sairDaEdicao} aria-label="Cancelar edição" className="rounded p-0.5 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+            </div>
+          )}
           {respondendo && (
             <div className="mb-2 flex items-start gap-2 rounded-md border-l-4 border-teal-600 bg-muted/60 px-2 py-1">
               <div className="min-w-0 flex-1">
@@ -1250,10 +1442,16 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
           )}
           <div className="flex items-end gap-1.5">
           <input ref={entradaArquivo} type="file" multiple className="hidden" onChange={(e) => { anexar(e.target.files); e.target.value = ""; }} />
-          <button type="button" onClick={() => entradaArquivo.current?.click()} aria-label="Anexar foto, vídeo ou arquivo" title="Anexar (ou arraste / cole aqui)"
-            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
-            <Paperclip className="h-4 w-4" />
+          <button type="button" onClick={() => setProntasAbertas((v) => !v)} aria-label="Mensagens prontas" title="Mensagens prontas e arquivos (ou digite /)"
+            className={cn("flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground", mostrarProntas && "bg-accent text-foreground")}>
+            <Zap className="h-4 w-4" />
           </button>
+          {podeEnviar && (
+            <button type="button" onClick={() => entradaArquivo.current?.click()} aria-label="Anexar foto, vídeo ou arquivo" title="Anexar (ou arraste / cole aqui)"
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
+              <Paperclip className="h-4 w-4" />
+            </button>
+          )}
           {marcando && (
             <div className="mb-1 max-h-56 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md">
               {!participantes || (participantes.length === 0 && !sugestoes.length)
@@ -1270,33 +1468,41 @@ function Conversa({ conversa, novidade, onVoltar, onVista }: {
             </div>
           )}
           <textarea ref={campoTexto} value={texto} onChange={(e) => { setTexto(e.target.value); olharArroba(e.target.value, e.target.selectionStart ?? e.target.value.length); }} rows={1}
-            onPaste={(e) => { const fs = [...e.clipboardData.files]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
+            onPaste={(e) => { const fs = [...e.clipboardData.files]; if (fs.length && podeEnviar) { e.preventDefault(); anexar(fs); } }}
             onKeyDown={(e) => {
+              if (mostrarProntas) {
+                const n = prontasVisiveis.current.length;
+                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setProntasAbertas(false); if (comBarra) setTexto(""); return; }
+                if (n && e.key === "ArrowDown") { e.preventDefault(); setDestaquePronta((d) => (d + 1) % n); return; }
+                if (n && e.key === "ArrowUp") { e.preventDefault(); setDestaquePronta((d) => (d - 1 + n) % n); return; }
+                if (comBarra && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); const p = prontasVisiveis.current[destaquePronta]; if (p) void escolherPronta(p); return; }
+              }
               if (marcando && sugestoes.length) {
                 if (e.key === "ArrowDown") { e.preventDefault(); setDestaque((d) => (d + 1) % sugestoes.length); return; }
                 if (e.key === "ArrowUp") { e.preventDefault(); setDestaque((d) => (d - 1 + sugestoes.length) % sugestoes.length); return; }
                 if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); marcar(sugestoes[Math.min(destaque, sugestoes.length - 1)]); return; }
               }
               if (e.key === "Escape" && marcando) { e.preventDefault(); setMarcando(null); return; }
+              if (e.key === "Escape" && editando) { e.preventDefault(); e.stopPropagation(); sairDaEdicao(); return; }
+              if (e.key === "ArrowUp" && !texto && !editando) { const ultima = [...mensagens].reverse().find((x) => x.de_mim); if (ultima && daPraEditar(ultima)) { e.preventDefault(); editar(ultima); } return; }
               if (e.key === "Escape" && respondendo) { e.preventDefault(); setRespondendo(null); } if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); } }}
             placeholder={anexos.length ? "Legenda (opcional)…" : `Mensagem para ${conversa.chat_nome ?? "a conversa"}…`}
-            className="max-h-28 min-h-[34px] flex-1 resize-none rounded-md border border-border bg-background px-2.5 py-1.5 text-[12.5px] outline-none focus:border-primary/50" />
+            className="min-h-[34px] flex-1 resize-none rounded-md border border-border bg-background px-2.5 py-1.5 text-[12.5px] outline-none focus:border-primary/50" />
           {/* Igual ao WhatsApp: sem texto, o botão grava áudio. */}
-          {!texto.trim() && !anexos.length ? (
+          {podeEnviar && !editando && !prontaAnexada && !texto.trim() && !anexos.length ? (
             <button type="button" onClick={() => void comecarGravacao()} aria-label="Gravar áudio"
               className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
               <Mic className="h-4 w-4" />
             </button>
           ) : (
-            <button type="submit" disabled={!texto.trim() && !anexos.length} aria-label="Enviar"
+            <button type="submit" disabled={!texto.trim() && !anexos.length && !prontaAnexada} aria-label="Enviar"
               className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white disabled:opacity-40">
               <Send className="h-4 w-4" />
             </button>
           )}
           </div>
+          {!podeEnviar && <p className="mt-1 text-center text-[10.5px] text-muted-foreground">{conversa.total === 0 ? "Conversa nova: a primeira mensagem vai em texto." : "Pelo navegador: texto e arquivos salvos no ⚡. Anexo avulso e áudio, pelo app do computador."}</p>}
         </form>
-      ) : (
-        <p className="border-t border-border p-2 text-center text-[11px] text-muted-foreground">Para responder, use o app do Mac (o WhatsApp está conectado nele).</p>
       )}
     </div>
   );

@@ -230,9 +230,11 @@ function Campo({ rotulo, valor, onSalvar, linhas = 1 }: { rotulo: string; valor:
   );
 }
 
-export function AjustesDaTela({ estrutura, lamina, numero, chavePedido, agente, faltas, onMudar, onPedir }: {
+export function AjustesDaTela({ estrutura, lamina, numero, chavePedido, agente, faltas, onMudar, onPedir, restrito = false }: {
   estrutura: EstruturaQuiz; lamina: Lamina; numero: number; chavePedido: string; agente: string; faltas: FaltaQuiz[];
   onMudar: (e: EstruturaQuiz) => void; onPedir: (texto: string) => void;
+  /** Embaixador editando a cópia dele: sem campos de link e sem pedido de ajuste ao Roy. */
+  restrito?: boolean;
 }) {
   const mudar = (f: (e: EstruturaQuiz) => void) => { const n = structuredClone(estrutura); f(n); onMudar(n); };
   const p = lamina.tipo === "pergunta" ? estrutura.perguntas[lamina.indice!] : null;
@@ -302,19 +304,19 @@ export function AjustesDaTela({ estrutura, lamina, numero, chavePedido, agente, 
         <Campo rotulo="Oferta: título" linhas={2} valor={estrutura.oferta.titulo} onSalvar={(v) => mudar((e) => { e.oferta!.titulo = v; })} />
         <Campo rotulo="Preço" valor={estrutura.oferta.preco} onSalvar={(v) => mudar((e) => { e.oferta!.preco = v; })} />
         <Campo rotulo="Botão da oferta" valor={estrutura.oferta.cta_texto} onSalvar={(v) => mudar((e) => { e.oferta!.cta_texto = v; })} />
-        <Campo rotulo="Link do botão" valor={estrutura.oferta.cta_url} onSalvar={(v) => mudar((e) => { e.oferta!.cta_url = v; })} />
+        {!restrito && <Campo rotulo="Link do botão" valor={estrutura.oferta.cta_url} onSalvar={(v) => mudar((e) => { e.oferta!.cta_url = v; })} />}
         {estrutura.oferta.planos?.map((p, i) => <div key={p.id} className="space-y-2 rounded-lg border p-2">
           <p className="text-xs font-semibold">Plano {i + 1}{p.oculto ? " (oculto no público)" : ""}</p>
           <Campo rotulo="Nome" valor={p.nome} onSalvar={(v) => mudar((e) => { e.oferta!.planos![i].nome = v; })} />
           <Campo rotulo="Preço" valor={p.preco} onSalvar={(v) => mudar((e) => { e.oferta!.planos![i].preco = v; })} />
           <Campo rotulo="Selo" valor={p.selo} onSalvar={(v) => mudar((e) => { e.oferta!.planos![i].selo = v || undefined; })} />
-          <Campo rotulo="Link do plano" valor={p.cta_url} onSalvar={(v) => mudar((e) => { e.oferta!.planos![i].cta_url = v; })} />
+          {!restrito && <Campo rotulo="Link do plano" valor={p.cta_url} onSalvar={(v) => mudar((e) => { e.oferta!.planos![i].cta_url = v; })} />}
         </div>)}
       </>}
-      <div className="border-t pt-3">
+      {!restrito && <div className="border-t pt-3">
         <p className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground"><Sparkles className="h-3.5 w-3.5" />Pedir ajuste desta tela</p>
         <PedidoDaLamina chave={chavePedido} rotulo={lamina.rotulo} numero={numero} agente={agente} onPedir={onPedir} />
-      </div>
+      </div>}
     </div>
   );
 }

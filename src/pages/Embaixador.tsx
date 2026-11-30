@@ -11,13 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { brl, driveEmbed, linkDoEmbaixador } from "@/lib/embaixador";
+import { LeadsDoParceiro } from "@/components/embaixador/LeadsDoParceiro";
+import { WhatsappDoParceiro } from "@/components/embaixador/WhatsappDoParceiro";
 import { LeitorBloco, SECOES, type Secao } from "@/components/embaixador/BlocosEmbaixador";
 import { agrupar, diasAtras, hojeLocal, type Modo } from "@/lib/embaixadorSerie";
 
 const ManyHub = lazy(() => import("@/pages/Automacoes"));
+const QuizDoParceiro = lazy(() => import("@/components/embaixador/QuizDoParceiro").then((m) => ({ default: m.QuizDoParceiro })));
 const db = supabase as unknown as SupabaseClient;
 
-interface Eu { nome: string; codigo: string; comissao_pct: number; projeto: string }
+interface Eu { nome: string; codigo: string; comissao_pct: number; projeto: string; pode_ver_contatos?: boolean; pode_editar_quiz?: boolean; pode_whatsapp?: boolean }
 interface Painel { visitas: number; leads: number; vendas: number; bruto: number; reembolsado: number; comissao_pct: number; trouxe_total: number; postagens: number; dias: { dia: string; visitas: number; leads: number; vendas: number; receita: number; postagens: number }[] }
 interface Lead { nome: string; etapa: string; em: string }
 interface Venda { data: string; tipo: string; produto: string; comprador: string; valor: number; comissao: number }
@@ -126,7 +129,7 @@ export function EmbaixadorConvite() {
   return <FormAcesso emailFixo={info.email} permiteCriar titulo={`Olá, ${info.nome.split(" ")[0]}!`} texto={`Você foi convidado(a) para ser embaixador(a) de ${info.projeto}. Crie sua senha para entrar na sua área.`} onEntrou={aceitar} />;
 }
 
-const ABAS = [["resumo", "Resumo"], ["vendas", "Vendas"], ["esteira", "Esteira"], ["aulas", "Aulas"], ["links", "Links"], ["creator", "Creator"], ["manyhub", "Many Hub"]] as const;
+const ABAS = [["resumo", "Resumo"], ["leads", "Leads"], ["whatsapp", "WhatsApp"], ["quiz", "Meu quiz"], ["vendas", "Vendas"], ["esteira", "Esteira"], ["aulas", "Aulas"], ["links", "Links"], ["creator", "Creator"], ["manyhub", "Many Hub"]] as const;
 
 /** /embaixador — login e a área do embaixador. */
 export default function Embaixador() {
@@ -190,6 +193,10 @@ function Vazio({ texto }: { texto: string }) { return <p className="rounded-2xl 
 export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: string; onFechar?: () => void }) {
   const alvo = useMemo(() => (previaId ? { p_embaixador: previaId } : {}), [previaId]);
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("resumo");
+  const [chamar, setChamar] = useState<string | null>(null);
+  // As abas novas só existem quando o dono liga; na visão do administrador elas não abrem (são dados da conta do embaixador).
+  const abas = ABAS.filter(([id]) => (id !== "leads" && id !== "whatsapp" && id !== "quiz")
+    || (!previaId && !!{ leads: eu.pode_ver_contatos, whatsapp: eu.pode_whatsapp, quiz: eu.pode_editar_quiz }[id]));
   const dias = 30;
   const [painel, setPainel] = useState<Painel | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
@@ -209,23 +216,33 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
   const [copiado, setCopiado] = useState("");
 
   useEffect(() => { setPainel(null); void db.rpc("embaixador_painel", { p_dias: dias, ...alvo }).then(({ data }) => setPainel(data as Painel)); }, [dias, alvo]);
+  // As vendas vão chegando: painel e lista se atualizam sozinhos a cada 30 s.
+  useEffect(() => {
+    const atualizar = () => {
+      void db.rpc("embaixador_vendas", { p_limite: 1000, ...alvo }).then(({ data }) => { if (data) setVendas(data as Venda[]); });
+      void db.rpc("embaixador_painel", { p_dias: dias, ...alvo }).then(({ data }) => { if (data) setPainel(data as Painel); });
+      void db.rpc("embaixador_painel", { p_dias: 365, ...alvo }).then(({ data }) => { if (data) setMes(data as Painel); });
+    };
+    atualizar();
+    const t = setInterval(atualizar, 30_000);
+    return () => clearInterval(t);
+  }, [alvo]);
   useEffect(() => {
     if (aba === "esteira" && !leads) void db.rpc("embaixador_leads", alvo).then(({ data }) => setLeads((data ?? []) as Lead[]));
-    if (aba === "vendas" && !vendas) void db.rpc("embaixador_vendas", alvo).then(({ data }) => setVendas((data ?? []) as Venda[]));
     if (aba === "esteira" && !esteira) void db.rpc("embaixador_esteira", alvo).then(({ data }) => setEsteira((data ?? []) as Esteira[]));
     if ((aba === "creator") && !blocos[aba]) void db.rpc("embaixador_blocos_minhas", { p_secao: aba, ...alvo }).then(({ data }) => setBlocos((b) => ({ ...b, [aba]: (data ?? []) as BlocoE[] })));
     if (aba === "aulas" && !aulas) void db.rpc("embaixador_aulas_minhas", alvo).then(({ data }) => setAulas((data ?? []) as Aula[]));
   }, [aba, leads, vendas, esteira, posts, aulas, blocos, alvo]);
 
   useEffect(() => { void db.rpc("embaixador_links_meus", alvo).then(({ data }) => setLinks((data ?? []) as LinkE[])); }, [alvo]);
-  useEffect(() => { void db.rpc("embaixador_painel", { p_dias: 365, ...alvo }).then(({ data }) => setMes(data as Painel)); }, [alvo]);
   const doMes = useMemo(() => { const m = hojeLocal().slice(0, 7); const ds = (mes?.dias ?? []).filter((d) => d.dia.slice(0, 7) === m); return { leads: ds.reduce((a, d) => a + d.leads, 0), vendas: ds.reduce((a, d) => a + d.vendas, 0), receita: ds.reduce((a, d) => a + d.receita, 0), posts: ds.reduce((a, d) => a + d.postagens, 0) }; }, [mes]);
   const modulos = useMemo(() => { const m = new Map<string, Aula[]>(); (aulas ?? []).forEach((a) => m.set(a.modulo, [...(m.get(a.modulo) ?? []), a])); return [...m.entries()]; }, [aulas]);
   const liquido = painel ? painel.bruto - painel.reembolsado : 0;
   const serie = useMemo(() => agrupar((mes?.dias ?? []).map((d) => ({ ...d, dia: d.dia.slice(0, 10) })) as never, modo, [metrica], diasAtras(modo === "dia" ? 29 : modo === "semana" ? 83 : 364), hojeLocal()), [mes, modo, metrica]);
   const totalVendas = useMemo(() => (mes?.dias ?? []).reduce((a, d) => a + d.vendas, 0), [mes]);
   const totalLeads = Math.max(mes?.trouxe_total ?? 0, painel?.trouxe_total ?? 0);
-  const comissaoMes = (doMes.receita * (mes?.comissao_pct ?? eu.comissao_pct)) / 100;
+  // soma das comissões das vendas do mês; reembolso já vem negativo
+  const comissaoMes = (vendas ?? []).filter((v) => v.data.slice(0, 7) === hojeLocal().slice(0, 7)).reduce((a, v) => a + Number(v.comissao), 0);
   const meuLink = links?.[0] ? linkDoEmbaixador(links[0].destino, links[0].codigo) : null;
   const etapas = [
     { ok: totalVendas >= 1, rotulo: "1ª venda", icone: ShoppingCart },
@@ -257,11 +274,15 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
           {previaId ? <Button variant="secondary" size="sm" onClick={onFechar}>Fechar visão</Button> : <Button variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white" onClick={() => void supabase.auth.signOut()}><LogOut className="mr-1.5 h-4 w-4" />Sair</Button>}
         </div>
         <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3">
-          {ABAS.map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setBlocoAberto(null); }} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors", aba === id ? "bg-white font-medium text-slate-900" : "text-white/70 hover:bg-white/10")}>{nome}</button>)}
+          {abas.map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setChamar(null); setBlocoAberto(null); }} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors", aba === id ? "bg-white font-medium text-slate-900" : "text-white/70 hover:bg-white/10")}>{nome}</button>)}
         </nav>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+      <main className={cn("mx-auto space-y-4 px-4 py-6", aba === "quiz" ? "max-w-[1400px]" : "max-w-5xl")}>
+        {previaId && (eu.pode_ver_contatos || eu.pode_whatsapp || eu.pode_editar_quiz) && <p className="text-xs text-muted-foreground">As abas Leads, WhatsApp e Meu quiz aparecem só na conta de {eu.nome.split(" ")[0]}.</p>}
+        {aba === "leads" && <LeadsDoParceiro onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} />}
+        {aba === "whatsapp" && <WhatsappDoParceiro key={chamar ?? ""} abrir={chamar} />}
+        {aba === "quiz" && <Suspense fallback={<Carregar />}><QuizDoParceiro codigo={eu.codigo} /></Suspense>}
         {aba === "resumo" && (
           <>
             <div className="grid gap-4 md:grid-cols-2">

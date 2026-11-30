@@ -27,7 +27,7 @@ test('funil, janelas e tendência contra o período anterior', () => {
   assert.deepEqual(p.atual, { visitas: 4, comecaram: 3, terminaram: 1, cta: 1, leads: 1 });
   assert.equal(p.anterior.visitas, 2);
   assert.deepEqual(p.funil.map((f) => f.n), [4, 3, 2, 1]);
-  assert.equal(p.pior, 1);   // 4 → 3 é perda de 1, empatada com as outras: fica a primeira
+  assert.equal(p.pior, 0);   // 4 → 3 é perda de 1 na primeira tela, empatada com as outras: fica a primeira
   assert.equal(p.porDia.length, 14);
   assert.equal(m.variacao(4, 2).texto, '+100%');
   assert.equal(m.variacao(1, 4).texto, '-75%');
@@ -44,8 +44,8 @@ test('"tudo" não tem período anterior', () => {
 
 test('insight muda conforme o tipo da tela que mais perde', () => {
   const base = { atual: {}, anterior: null, porDia: [] };
-  assert.match(m.insightDoPior({ ...base, funil: [{ rotulo: 'A', tipo: 'intro', n: 10 }, { rotulo: 'B', tipo: 'tela', n: 4 }], pior: 1 }), /respiro.*60%/);
-  assert.match(m.insightDoPior({ ...base, funil: [{ rotulo: 'A', tipo: 'intro', n: 10 }, { rotulo: 'B', tipo: 'captura', n: 5 }], pior: 1 }), /contato/);
+  assert.match(m.insightDoPior({ ...base, funil: [{ rotulo: 'A', tipo: 'intro', n: 10 }, { rotulo: 'B', tipo: 'tela', n: 4 }, { rotulo: 'C', tipo: 'fim', n: 1 }], pior: 1 }), /respiro.*75%/);
+  assert.match(m.insightDoPior({ ...base, funil: [{ rotulo: 'A', tipo: 'intro', n: 10 }, { rotulo: 'B', tipo: 'captura', n: 5 }, { rotulo: 'C', tipo: 'fim', n: 1 }], pior: 1 }), /contato.*80%/);
   assert.equal(m.insightDoPior({ ...base, funil: [], pior: -1 }), null);
 });
 
@@ -163,4 +163,21 @@ test('intro pulada: a 1ª pergunta abre sozinha (passo 1) e só conta como "come
   ];
   assert.equal(m.calcularPainel({ passos, eventos, leads: [], dias: 14, agora: AGORA }).atual.comecaram, 3);
   assert.equal(m.calcularPainel({ passos, eventos, leads: [], dias: 14, agora: AGORA, pulouIntro: true }).atual.comecaram, 1);
+});
+
+test('o maior abandono é a tela onde a pessoa para, não a que ela não chegou a ver', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  const eventos = [...ids.map((s) => ev(s, 'visita', 0, 1)), ...ids.map((s) => ev(s, 'passo', 1, 1)), ...ids.map((s) => ev(s, 'passo', 2, 1)), ev('a', 'passo', 3, 1)];
+  const p = m.calcularPainel({ passos, eventos, leads: [], dias: 14, agora: AGORA });
+  assert.equal(p.pior, 2);   // 5 viram a pergunta, só 1 passou dela
+});
+
+test('funil de ponta a ponta: todas as telas, checkout e compra, com quem parou em cada uma', () => {
+  const funil = [{ rotulo: 'Abertura', tipo: 'intro', n: 100 }, { rotulo: 'P1', tipo: 'pergunta', n: 90 }, { rotulo: 'Oferta', tipo: 'fim', n: 30 }];
+  const e = m.funilDePontaAPonta({ funil }, { clicaram: 12, compraram: 3 });
+  assert.deepEqual(e.map((x) => x.rotulo), ['Visitas', 'P1', 'Oferta', 'Foram ao checkout', 'Compraram']);
+  assert.deepEqual(e.map((x) => x.saiu), [10, 60, 18, 9, 0]);
+  assert.deepEqual(e.map((x) => x.saiuPct), [10, 67, 60, 75, 0]);
+  // venda ligada a mais gente do que as telas registraram: não vira perda negativa
+  assert.equal(m.funilDePontaAPonta({ funil }, { clicaram: 40, compraram: 3 })[2].saiu, 0);
 });

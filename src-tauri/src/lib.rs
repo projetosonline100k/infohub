@@ -130,6 +130,8 @@ pub fn run() {
             midia_local::lauro_liberar_mac,
             whatsapp::whatsapp_conexao,
             whatsapp::whatsapp_qr,
+            whatsapp::whatsapp_perfil,
+            whatsapp::whatsapp_perfil_mudar,
             danilo::danilo_base,
             ditado::ditado_organizar,
             creator::voz_aquecer,

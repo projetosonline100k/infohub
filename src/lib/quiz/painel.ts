@@ -13,7 +13,7 @@ export interface Janela { visitas: number; comecaram: number; terminaram: number
 export interface Painel {
   atual: Janela; anterior: Janela | null;
   funil: { rotulo: string; tipo: PassoInfo["tipo"]; n: number }[];
-  pior: number;   // índice do passo onde mais gente sai (-1 se não há)
+  pior: number;   // índice da tela ONDE mais gente para: viu essa tela e não chegou na seguinte (-1 se não há)
   porDia: { dia: string; n: number }[];
   /** Só quando o período é "hoje" (dias < 1): visitas de cada hora do dia, da meia-noite até agora. */
   porHora: { hora: number; n: number }[] | null;
@@ -63,7 +63,7 @@ export function calcularPainel(p: { passos: PassoInfo[]; eventos: EventoQuiz[]; 
   let pior = -1, perda = 0;
   for (let i = 1; i < funil.length; i++) {
     const d = funil[i - 1].n - funil[i].n;
-    if (d > perda) { perda = d; pior = i; }
+    if (d > perda) { perda = d; pior = i - 1; }
   }
   const n = custom ? Math.max(1, Math.ceil(dur / DIA)) : Math.max(1, Math.ceil(p.dias || 14));
   const fimDias = custom ? p.ate! - 1 : agora;   // `ate` é exclusivo: o último dia do período é o do instante anterior
@@ -81,6 +81,20 @@ export function calcularPainel(p: { passos: PassoInfo[]; eventos: EventoQuiz[]; 
   return { atual: cur.j, anterior: ant, funil, pior, porDia, porHora, diario };
 }
 
+export interface EtapaFunil { rotulo: string; tipo: PassoInfo["tipo"] | "checkout" | "compra"; n: number; /** Quantos pararam NESTA etapa (chegaram nela e não na seguinte). Na última é 0. */ saiu: number; saiuPct: number }
+/** O funil de ponta a ponta (29/11, Davi: "quero ver o funil todo completo, com todas as perguntas"): cada tela do quiz e, no fim, checkout e compra. */
+export function funilDePontaAPonta(painel: Pick<Painel, "funil">, conversao: { clicaram: number; compraram: number }): EtapaFunil[] {
+  const etapas: { rotulo: string; tipo: EtapaFunil["tipo"]; n: number }[] = [
+    ...painel.funil.map((p, i) => (i ? p : { ...p, rotulo: "Visitas" })),
+    { rotulo: "Foram ao checkout", tipo: "checkout", n: conversao.clicaram },
+    { rotulo: "Compraram", tipo: "compra", n: conversao.compraram },
+  ];
+  return etapas.map((e, i) => {
+    const saiu = i + 1 < etapas.length ? Math.max(0, e.n - etapas[i + 1].n) : 0;   // checkout e compra vêm das vendas: nunca "perda negativa"
+    return { ...e, saiu, saiuPct: porcento(saiu, e.n) };
+  });
+}
+
 /** "+120%", "-30%", "novo" (antes era zero) ou null (sem como comparar). */
 export function variacao(atual: number, anterior: number | undefined | null): { texto: string; sobe: boolean } | null {
   if (anterior == null) return null;
@@ -93,11 +107,11 @@ export const porcento = (a: number, b: number) => (b ? Math.round((a / b) * 100)
 
 /** A recomendação para a tela que mais perde gente. */
 export function insightDoPior(painel: Painel): string | null {
-  if (painel.pior < 1) return null;
-  const passo = painel.funil[painel.pior];
-  const perdeu = painel.funil[painel.pior - 1].n - passo.n;
-  if (!perdeu) return null;
-  const pc = porcento(perdeu, painel.funil[painel.pior - 1].n);
+  const passo = painel.funil[painel.pior], depois = painel.funil[painel.pior + 1];
+  if (!passo || !depois) return null;
+  const perdeu = passo.n - depois.n;
+  if (perdeu <= 0) return null;
+  const pc = porcento(perdeu, passo.n);
   if (passo.tipo === "tela") return `A tela de respiro concentra o maior abandono (${pc}% saem aqui). Experimente deixá-la mais curta e com um CTA claro para a próxima etapa.`;
   if (passo.tipo === "captura") return `O pedido de contato perde ${pc}% de quem chega nele. Peça só o WhatsApp, explique para que serve ou mova para depois de uma tela de resultado parcial.`;
   if (passo.tipo === "pergunta") return `Esta pergunta perde ${pc}% de quem chega nela. Simplifique o texto, reduza as opções ou troque a ordem.`;

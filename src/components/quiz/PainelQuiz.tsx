@@ -1,6 +1,6 @@
 import { JornadaLead } from "./JornadaLead";
 import { origemDoLead } from "@/lib/quiz/origem";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, X as FecharIcone } from "lucide-react";
 import { isDesktop } from "@/lib/platform";
@@ -25,13 +25,16 @@ import { VendasUtm } from "./VendasUtm";
 import { AfiliadosQuiz } from "./AfiliadosQuiz";
 import { RenomearLink } from "./RenomearLink";
 import { PixelsQuiz } from "./PixelsQuiz";
+import { separarRobos } from "@/lib/quiz/robos";
 import { Funil } from "./FunilConversao";
 import { LeadsKanban } from "./LeadsKanban";
+import { ChamarLead, abrirNoAparelho } from "./ChamarLead";
+import { EVENTO_SAIR_DA_FRENTE, chamarContato, temNumeroProprio } from "@/lib/whatsapp/chamar";
 import { AoVivoQuiz } from "./AoVivoQuiz";
 import type { VendaUtm as VendaCompleta } from "@/lib/quiz/vendasUtm";
 import { codigoCurto, enderecoCurto, linkRastreado, normalizarUtm, slugValido, type LinkQuiz } from "@/lib/quiz/utm";
 import {
-  agruparRespostas, calcularPainel, estadoDosLeads, estatisticaDoLink, etapaDoLead, insightDoPior, leadsParaCsv, origens, porcento, resumoConversao, variacao, vendasDoLink,
+  agruparRespostas, calcularPainel, estadoDosLeads, estatisticaDoLink, etapaDoLead, funilDePontaAPonta, insightDoPior, leadsParaCsv, origens, porcento, resumoConversao, variacao, vendasDoLink,
   type EstadoCompra, type EventoQuiz, type LeadQuiz, type PassoInfo, type ResumoConversao, type StatusLead, type VendaPlataforma,
 } from "@/lib/quiz/painel";
 import { paginar } from "@/lib/quiz/paginar";
@@ -65,7 +68,10 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
     void db.from("quiz_alteracoes").select("em, resumo").eq("quiz_id", quiz.id).order("em", { ascending: true }).limit(2000).then(({ data }) => { if (vivo) setAlteracoes((data ?? []) as { em: string; resumo: string }[]); });
     return () => { vivo = false; };
   }, [quiz.id]);
-  const [eventos, setEventos] = useState<EventoQuiz[] | null>(null);
+  const [eventosTodos, setEventos] = useState<EventoQuiz[] | null>(null);
+  const [contarRobos, setContarRobos] = useState(false);   // robôs da Meta ficam fora das contas (lib/quiz/robos.ts)
+  const filtrado = useMemo(() => (eventosTodos ? separarRobos(eventosTodos) : null), [eventosTodos]);
+  const eventos = contarRobos ? eventosTodos : filtrado?.limpos ?? null;
   const [leads, setLeads] = useState<LeadQuiz[] | null>(null);
   const [vendas, setVendas] = useState<VendaCompleta[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -78,7 +84,8 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
   useEffect(() => {
     void db.from("quiz_afiliados").select("codigo, nome").eq("quiz_id", raizId).then(({ data }) => setNomesAfiliados(new Map(((data ?? []) as { codigo: string; nome: string }[]).map((a) => [a.codigo.toLowerCase(), a.nome]))));
   }, [raizId]);
-  const [familia, setFamilia] = useState<{ eventos: EventoQuiz[]; leads: LeadQuiz[] } | null>(null);
+  const [familiaToda, setFamilia] = useState<{ eventos: EventoQuiz[]; leads: LeadQuiz[] } | null>(null);
+  const familia = useMemo(() => (familiaToda && !contarRobos ? { ...familiaToda, eventos: separarRobos(familiaToda.eventos).limpos } : familiaToda), [familiaToda, contarRobos]);
   useEffect(() => {
     if (aba !== "afiliados" && aba !== "links") return;
     let vivo = true;
@@ -144,6 +151,25 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
     setAlvoCheia((dlg) => { if (dlg) dlg.style.overflow = overflowAntes.current; return null; });
     setX1Cheia(false);
   }, []);
+  useEffect(() => {
+    window.addEventListener(EVENTO_SAIR_DA_FRENTE, fecharCheia);
+    return () => window.removeEventListener(EVENTO_SAIR_DA_FRENTE, fecharCheia);
+  }, [fecharCheia]);
+  // Projeto com número próprio (Instalingo/Mariah): o telefone do lead abre a conversa dentro do Hub (30/11).
+  const [donoDoZap, setDonoDoZap] = useState<{ clienteId: string; conta: string | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setDonoDoZap(null);
+    void db.from("quizzes").select("cliente_id, clientes(whatsapp_conta)").eq("id", quiz.id).maybeSingle().then(({ data }) => {
+      const d = data as unknown as { cliente_id: string; clientes: { whatsapp_conta: string | null } | null } | null;
+      if (vivo && d) setDonoDoZap({ clienteId: d.cliente_id, conta: d.clientes?.whatsapp_conta ?? null });
+    });
+    return () => { vivo = false; };
+  }, [quiz.id]);
+  const chamarLead = useCallback((telefone: string, nome?: string | null) => {
+    if (donoDoZap && temNumeroProprio(donoDoZap.conta)) chamarContato({ clienteId: donoDoZap.clienteId, telefone, nome });
+    else abrirNoAparelho(telefone);
+  }, [donoDoZap]);
   // As telas e as respostas dos leads vêm da versão PUBLICADA (é a que as pessoas veem); o rascunho pode ter outra ordem e desalinhar a jornada.
   const estrutura = ((quiz.status === "publicado" && quiz.estrutura_publicada) || quiz.estrutura) as EstruturaQuiz | null;
   const passos = useMemo<PassoInfo[]>(() => {
@@ -188,6 +214,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
   if (!painel || !leads || !conversao) return <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
   return (
+    <ChamarLead.Provider value={chamarLead}>
     <div className={cn("dark space-y-4 rounded-2xl bg-[#060a12] px-3 pb-1 pt-3 text-foreground sm:px-4 sm:pt-4", preencher && "flex h-full min-h-0 flex-col")}>
       <span ref={ancora} hidden />
       <div className="flex flex-wrap items-center gap-2">
@@ -217,6 +244,16 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
 
       {quiz.status !== "publicado" && <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">O quiz ainda não está publicado: os números começam a contar quando as pessoas abrirem o link. Seus testes aqui não entram.</p>}
 
+      {(aba === "metricas" || aba === "funil") && !!filtrado?.robos.length && (() => {
+        const de = janela ? janela.de : (dias ? Date.now() - dias * DIA_MS : 0);
+        const n = filtrado.robos.filter((r) => r.t >= de && (!janela || r.t < janela.ate)).length;
+        return n === 0 ? null : (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0a1520] px-3 py-2 text-xs text-white/60">
+            <span className="flex-1">🤖 {n} {n === 1 ? "visita" : "visitas"} com cara de robô da Meta neste período {contarRobos ? "estão entrando nas contas." : "ficaram fora das contas."} Chegam com “+” no nome da campanha e não passam da 1ª tela.</span>
+            <button type="button" onClick={() => setContarRobos((v) => !v)} className="rounded-full border border-white/15 px-3 py-1 text-white/80 hover:bg-white/5">{contarRobos ? "Tirar os robôs" : "Contar mesmo assim"}</button>
+          </div>
+        );
+      })()}
       {aba === "metricas" && <Metricas janela={janela} alteracoes={alteracoes} onDia={(d) => { setPeriodo({ de: d, ate: d }); setEscolhendoDatas(true); }} painel={painel} leads={leads} dias={dias} perguntas={perguntas} conversao={conversao} onFunil={() => setAba("funil")} onLeads={() => setAba("leads")} onQuentes={() => setAba("x1")} onStatus={mudarStatus} />}
       {aba === "aovivo" && <AoVivoQuiz quizId={quiz.id} passos={passos} leads={leads} estados={estados} nomesAfiliados={nomesAfiliados} />}
       {aba === "leads" && <Leads nomesAfiliados={nomesAfiliados} leads={leads} estados={estados} perguntas={perguntas} eventos={eventos ?? []} passos={passos} perfis={estrutura.perfis.map((p) => ({ id: p.id, nome: p.nome }))} onStatus={mudarStatus} onApagar={apagarLeads} />}
@@ -255,6 +292,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
       {aba === "links" && <Links quizId={raizId} slug={slugRaiz || slug} onSlug={quiz.variante_de ? setSlugRaiz : setSlug} eventos={familia?.eventos ?? eventos ?? []} leads={familia?.leads ?? leads} />}
       {aba === "config" && <Config quiz={{ ...quiz, slug }} total={leads.length} />}
     </div>
+    </ChamarLead.Provider>
   );
 }
 
@@ -279,8 +317,8 @@ export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, pergu
   const porDiaAlteracao = new Map<string, string[]>();
   for (const al of alteracoes) { const d = diaLocal(Date.parse(al.em)); porDiaAlteracao.set(d, [...(porDiaAlteracao.get(d) ?? []), al.resumo]); }
   const comEmail = leadsPeriodo.filter((l) => l.email).length, comZap = leadsPeriodo.filter((l) => l.whatsapp).length;
-  const pior = painel.pior > 0 ? painel.funil[painel.pior] : null;
-  const perdeu = pior ? painel.funil[painel.pior - 1].n - pior.n : 0;
+  const pior = painel.pior >= 0 ? painel.funil[painel.pior] : null;
+  const perdeu = pior ? pior.n - painel.funil[painel.pior + 1].n : 0;
   const insight = insightDoPior(painel);
   const lista = todas ? painel.funil : painel.funil.slice(0, 9);
   const vs = janela ? `vs. ${Math.round(dias)} ${Math.round(dias) === 1 ? "dia" : "dias"} antes` : dias > 0 && dias < 1 ? "vs. ontem até esta hora" : dias ? `vs. ${dias} dias anteriores` : "desde o início";
@@ -306,7 +344,7 @@ export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, pergu
         ))}
       </div>
 
-      <ConversaCard conversao={conversao} visitas={a.visitas} onQuentes={onQuentes} />
+      <ConversaCard conversao={conversao} painel={painel} onQuentes={onQuentes} />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={cartao}>
@@ -345,7 +383,7 @@ export function Metricas({ janela, alteracoes, onDia, painel, leads, dias, pergu
         <div className="space-y-4">
           <button type="button" onClick={onFunil} className="block w-full rounded-2xl border border-rose-400/40 bg-gradient-to-br from-[#3a1119] to-[#1e0b11] p-4 text-left">
             <p className="flex items-center gap-2 text-base font-bold text-rose-200"><AlertTriangle className="h-5 w-5" />Maior abandono</p>
-            {pior ? <><p className="mt-1 text-xl font-bold text-white">{pior.rotulo}</p><p className="text-sm text-rose-200/80">{porcento(perdeu, painel.funil[painel.pior - 1].n)}% das pessoas param aqui ({perdeu} de {painel.funil[painel.pior - 1].n}).</p></>
+            {pior ? <><p className="mt-1 text-xl font-bold text-white">{pior.rotulo}</p><p className="text-sm text-rose-200/80">{porcento(perdeu, pior.n)}% das pessoas param aqui ({perdeu} de {pior.n}).</p></>
               : <p className="mt-1 text-sm text-white/60">Ainda sem visitas suficientes para ver onde as pessoas saem.</p>}
           </button>
           <div className={cartao}>
@@ -416,18 +454,19 @@ function SeletorStatus({ l, onStatus }: { l: LeadQuiz; onStatus: (l: LeadQuiz, s
 function LinhaLead({ l, perguntas, onStatus }: { l: LeadQuiz; perguntas: string[]; onStatus: (l: LeadQuiz, s: StatusLead) => void }) {
   const [menu, setMenu] = useState(false);
   const zap = l.whatsapp?.replace(/\D/g, "");
+  const chamar = useContext(ChamarLead);
   return (
     <tr className="border-t border-white/5">
       <td className="py-2"><span className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/25 text-xs font-bold text-cyan-100">{(l.nome || "?").slice(0, 1).toUpperCase()}</span><span className="font-medium text-white">{l.nome || "Sem nome"}</span></span></td>
       <td className="text-white/70">{l.email || "—"}</td>
-      <td>{zap ? <button type="button" onClick={() => void abrirLinkExterno(`https://wa.me/${zap.length <= 11 ? `55${zap}` : zap}`)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : <span className="text-white/40">—</span>}</td>
+      <td>{zap ? <button type="button" onClick={() => chamar(zap, l.nome)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : <span className="text-white/40">—</span>}</td>
       <td className="max-w-[170px] truncate text-white/70" title={etapaDoLead(l, perguntas)}>{etapaDoLead(l, perguntas)}</td>
       <td><SeletorStatus l={l} onStatus={onStatus} /></td>
       <td className="relative w-8">
         <button type="button" onClick={() => setMenu((v) => !v)} className="rounded p-1 text-white/50 hover:bg-white/10"><MoreHorizontal className="h-4 w-4" /></button>
         {menu && (
           <div className="absolute right-0 top-full z-20 w-44 rounded-lg border border-white/10 bg-[#0b1220] p-1 text-xs text-white shadow-xl" onMouseLeave={() => setMenu(false)}>
-            {zap && <button type="button" className="block w-full rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={() => { setMenu(false); void abrirLinkExterno(`https://wa.me/${zap.length <= 11 ? `55${zap}` : zap}`); }}>Chamar no WhatsApp</button>}
+            {zap && <button type="button" className="block w-full rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={() => { setMenu(false); chamar(zap, l.nome); }}>Chamar no WhatsApp</button>}
             {l.email && <button type="button" className="block w-full rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={() => { setMenu(false); void navigator.clipboard.writeText(l.email!); toast.success("E-mail copiado"); }}>Copiar e-mail</button>}
             {(Object.keys(STATUS) as StatusLead[]).filter((s) => s !== l.status).map((s) => <button key={s} type="button" className="block w-full rounded px-2 py-1.5 text-left hover:bg-white/10" onClick={() => { setMenu(false); onStatus(l, s); }}>Marcar como {STATUS[s].rotulo.toLowerCase()}</button>)}
           </div>
@@ -440,6 +479,7 @@ function LinhaLead({ l, perguntas, onStatus }: { l: LeadQuiz; perguntas: string[
 // ---------------------------------------------------------------- Leads
 
 export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onApagar, onStatus, nomesAfiliados = new Map() }: { nomesAfiliados?: Map<string, string>; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; perguntas: string[]; eventos: EventoQuiz[]; passos: PassoInfo[]; perfis: { id: string; nome: string }[]; onApagar: (ids: string[]) => Promise<void>; onStatus: (l: LeadQuiz, s: StatusLead) => void }) {
+  const chamar = useContext(ChamarLead);
   const [busca, setBusca] = useState("");
   const [status, setStatus] = useState<"" | StatusLead>("");
   const [perfil, setPerfil] = useState("");
@@ -495,7 +535,7 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
                       <td className="whitespace-nowrap py-2 text-xs text-white/55">{format(new Date(l.criada_em), "d MMM HH:mm", { locale: ptBR })}</td>
                       <td className="font-medium text-white">{l.nome || "Sem nome"}</td>
                       <td className="text-white/70">{l.email || "—"}</td>
-                      <td onClick={(e) => e.stopPropagation()}>{zap ? <button type="button" onClick={() => void abrirLinkExterno(`https://wa.me/${zap.length <= 11 ? `55${zap}` : zap}`)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : "—"}</td>
+                      <td onClick={(e) => e.stopPropagation()}>{zap ? <button type="button" onClick={() => chamar(zap, l.nome)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : "—"}</td>
                       <td className="text-white/70">{nomePerfil(l.perfil)}</td>
                       <td className="max-w-[180px] truncate text-white/70">{etapaDoLead(l, perguntas)}</td>
                       <td className="max-w-[200px]">{(() => {
@@ -564,18 +604,17 @@ export function FunilCompleto({ painel }: { painel: ReturnType<typeof calcularPa
   return (
     <section className={cartao}>
       <h3 className="text-lg font-bold text-white">Funil completo</h3>
-      <p className="text-xs text-white/55">Cada tela do quiz, quantas pessoas chegaram e quantas saíram em relação à tela anterior.</p>
+      <p className="text-xs text-white/55">Cada tela do quiz, quantas pessoas chegaram e quantas pararam nela (não passaram para a seguinte).</p>
       <div className="mt-3 space-y-1.5">
         {painel.funil.map((p, i) => {
-          const antes = i ? painel.funil[i - 1].n : p.n;
-          const saiu = antes - p.n;
+          const saiu = i + 1 < painel.funil.length ? p.n - painel.funil[i + 1].n : 0;
           const ruim = i === painel.pior;
           return (
             <div key={i} className={cn("grid grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)_5.5rem_6rem] items-center gap-2 rounded-lg px-2 py-1 text-sm", ruim && "bg-rose-500/15")}>
               <span className={cn("truncate", ruim ? "text-rose-300" : "text-white/80")} title={p.rotulo}>{i + 1}. {p.rotulo}</span>
               <span className="h-4 overflow-hidden rounded-md bg-white/5"><span className={cn("mx-auto block h-full rounded-md", ruim ? "bg-rose-500" : "bg-cyan-400/80")} style={{ width: `${Math.max(porcento(p.n, topo), p.n ? 2 : 0)}%` }} /></span>
               <span className="text-right tabular-nums text-white/80">{p.n} <span className="text-white/45">{porcento(p.n, topo)}%</span></span>
-              <span className={cn("text-right text-xs tabular-nums", saiu > 0 ? "text-rose-300" : "text-white/35")}>{i && saiu > 0 ? `−${saiu} (${porcento(saiu, antes)}%)` : "—"}</span>
+              <span className={cn("text-right text-xs tabular-nums", saiu > 0 ? "text-rose-300" : "text-white/35")}>{saiu > 0 ? `−${saiu} (${porcento(saiu, p.n)}%)` : "—"}</span>
             </div>
           );
         })}
@@ -927,7 +966,11 @@ export function BadgeCompra({ estado }: { estado: EstadoCompra | undefined }) {
   return <span className="text-white/35">—</span>;
 }
 
-function ConversaCard({ conversao: c, visitas, onQuentes }: { conversao: ResumoConversao; visitas: number; onQuentes: () => void }) {
+const ICONE_ETAPA = { intro: Eye, pergunta: ListChecks, tela: Play, nome: Users, captura: Mail, fim: CheckCircle2, checkout: MousePointerClick, compra: ShoppingCart };
+
+function ConversaCard({ conversao: c, painel, onQuentes }: { conversao: ResumoConversao; painel: ReturnType<typeof calcularPainel>; onQuentes: () => void }) {
+  const visitas = painel.atual.visitas;
+  const etapas = funilDePontaAPonta(painel, c).map((e, i) => ({ ...e, Icone: i ? ICONE_ETAPA[e.tipo] : Eye, furo: i === painel.pior && e.saiu > 0 }));
   const caixa = (titulo: string, valor: string, sub: string, cor: string, Icone: typeof Users) => (
     <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 p-3">
       <p className="flex items-center gap-1.5 text-xs font-medium text-white/60"><Icone className={cn("h-3.5 w-3.5", cor)} />{titulo}</p>
@@ -946,17 +989,15 @@ function ConversaCard({ conversao: c, visitas, onQuentes }: { conversao: ResumoC
           </button>
         )}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Funil etapas={[
-          { rotulo: "Visitas", n: visitas, Icone: Eye }, { rotulo: "Leads", n: c.leads, Icone: Users },
-          { rotulo: "Foram ao checkout", n: c.clicaram, Icone: MousePointerClick }, { rotulo: "Compraram", n: c.compraram, Icone: ShoppingCart },
-        ]} />
-        <div className="grid grid-cols-2 content-center gap-2 lg:grid-cols-1">
+      <p className="!mt-1 text-xs text-white/55">Todas as telas do quiz, em ordem. Embaixo de cada uma: quem chegou nela e não passou para a seguinte. Em vermelho, a tela do quiz que mais perde gente. Arraste para o lado para ver até a compra.</p>
+      <div className="space-y-3">
+        <Funil etapas={etapas} />
+        <div className="grid grid-cols-2 gap-2">
           {caixa("Receita do quiz", moeda(c.receita), c.compraram ? `${moeda(c.receita / c.compraram)} por compra` : "nenhuma compra ainda", "text-emerald-300", TrendingUp)}
           {caixa("Conversão em compra", `${porcento(c.compraram, c.leads)}%`, `${c.compraram} de ${c.leads} leads · ${porcento(c.compraram, visitas)}% das visitas`, "text-cyan-300", Percent)}
         </div>
       </div>
-      <p className="text-[11px] text-white/40">A compra é ligada ao lead pelo <b>e-mail</b> que ele deixou no quiz (vendas da Eduzz, Kiwify ou Hotmart do projeto; reembolso não conta). “Foi ao checkout” = clicou no botão de comprar do quiz.</p>
+      <p className="text-[11px] text-white/40">A compra é ligada ao lead pelo <b>e-mail</b> que ele deixou no quiz (vendas da Eduzz, Kiwify ou Hotmart do projeto; reembolso não conta). “Foi ao checkout” = clicou no botão de comprar do quiz. As telas contam visitas do período; checkout e compra contam os leads do período.</p>
     </section>
   );
 }

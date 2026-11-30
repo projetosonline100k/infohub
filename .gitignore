@@ -41,3 +41,6 @@ src-tauri/gen/
 
 # Assets gratuitos da LimeZu (licença NÃO comercial): só para o protótipo local, nunca no git/deploy
 public/escritorio-pixel/
+
+# Sons copiados de apps instalados no Mac (ex.: o toque do WhatsApp, que é da Meta): só valem aqui, não vão para o site.
+public/sons/local/

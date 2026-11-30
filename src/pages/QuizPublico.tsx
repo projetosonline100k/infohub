@@ -6,7 +6,7 @@ import { QuizPlayer } from "@/components/quiz/QuizPlayer";
 import type { EstruturaQuiz } from "@/lib/quiz/quiz";
 import type { FimDoQuiz } from "@/components/quiz/QuizPlayer";
 import { textoDoNumero } from "@/lib/quiz/numeros";
-import { propagarUtm, utmDaUrl, type Utm } from "@/lib/quiz/utm";
+import { propagarUtm, comMarca, utmDaUrl, type Utm } from "@/lib/quiz/utm";
 import { configurarServidor, eventoPixel, iniciarPixels, type EventoPixel } from "@/lib/quiz/pixels";
 
 // /quiz/:slug — o quiz publicado, aberto pra qualquer pessoa (sem login).
@@ -85,7 +85,7 @@ export default function QuizPublico({ previa = false }: { previa?: boolean }) {
 }
 
 function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }) {
-  const [quiz, setQuiz] = useState<{ titulo: string; estrutura: EstruturaQuiz; pixels?: unknown } | null>(null);
+  const [quiz, setQuiz] = useState<{ titulo: string; estrutura: EstruturaQuiz; pixels?: unknown; marca?: string | null } | null>(null);
   const [carregando, setCarregando] = useState(true);
   const rolagem = useRef<HTMLDivElement>(null);
   const escuro = !quiz || quiz.estrutura.tema === "escuro";
@@ -155,7 +155,11 @@ function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }
       return valido(sessionStorage.getItem(chave));
     } catch { return null; }
   })());
-  const estrutura = useMemo(() => (quiz ? propagarUtm(quiz.estrutura, utm.current) : null), [quiz]);
+  const estrutura = useMemo(() => {
+    if (!quiz) return null;
+    utm.current = comMarca(utm.current, quiz.marca);
+    return propagarUtm(quiz.estrutura, utm.current);
+  }, [quiz]);
   // Pixels (Meta/TikTok/Google): só no quiz publicado de verdade, nunca na prévia nem nos testes.
   const pixels = quiz?.pixels;
   const contatoRef = useRef<{ nome?: string | null; email?: string | null; whatsapp?: string | null } | undefined>(undefined);

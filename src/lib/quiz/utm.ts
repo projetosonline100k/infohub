@@ -26,6 +26,15 @@ export function utmDaUrl(busca: string): Utm {
   return r;
 }
 
+/** Quiz de um embaixador: a marca dele vai em tudo (inclusive no botão de compra); o utm_content do anúncio, se houver, passa para utm_term. */
+export function comMarca(utm: Utm, marca: string | null | undefined): Utm {
+  if (!marca || !/^aff_[a-z0-9]{3,24}$/.test(marca) || utm.utm_content === marca) return utm;
+  const r: Utm = { ...utm, utm_content: marca };
+  if (utm.utm_content && !utm.utm_term) r.utm_term = utm.utm_content;
+  r.utm_source ??= "embaixador";
+  return r;
+}
+
 /** Põe na URL as UTM que faltam (não troca as que já estão lá). Só mexe em http(s). */
 export function comUtm(url: string, utm: Utm): string {
   if (!/^https?:\/\//i.test(url) || !Object.keys(utm).length) return url;

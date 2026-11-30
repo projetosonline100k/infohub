@@ -8,6 +8,7 @@ import { paginar } from "@/lib/quiz/paginar";
 import { origemDoLead } from "@/lib/quiz/origem";
 import { haQuanto, juntarEventos, visitantes, type EventoAoVivo, type Visitante } from "@/lib/quiz/aoVivo";
 import type { EstadoCompra, LeadQuiz, PassoInfo } from "@/lib/quiz/painel";
+import { separarRobos } from "@/lib/quiz/robos";
 
 const db = supabase as unknown as SupabaseClient;
 const DE_QUANTO_EM_QUANTO = 3_000;
@@ -54,7 +55,7 @@ export function AoVivoQuiz({ quizId, passos, leads, estados, nomesAfiliados }: {
 
   useEffect(() => { const t = window.setInterval(() => setAgora(Date.now()), 1000); return () => window.clearInterval(t); }, []);
 
-  const lista = useMemo(() => (eventos ? visitantes(eventos, hoje, agora) : null), [eventos, hoje, agora]);
+  const lista = useMemo(() => (eventos ? visitantes(separarRobos(eventos).limpos, hoje, agora) : null), [eventos, hoje, agora]);
   const compraram = useMemo(() => new Set(leads.filter((l) => l.sessao && estados.get(l.id)?.compra).map((l) => l.sessao as string)), [leads, estados]);
   if (!lista) return <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>;
   return (

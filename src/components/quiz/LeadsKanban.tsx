@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Mail, MessageCircle, X } from "lucide-react";
-import { abrirLinkExterno } from "@/lib/abrirLink";
+import { ChamarLead } from "./ChamarLead";
 import { cn } from "@/lib/utils";
 import { colunaDoLead, type EstadoCompra, type LeadQuiz, type StatusLead } from "@/lib/quiz/painel";
 
@@ -16,6 +16,7 @@ export function LeadsKanban({ leads, estados, colunas, marcados, onMarcar, abert
   onStatus: (l: LeadQuiz, s: StatusLead) => void;
   etapa: (l: LeadQuiz) => string; perfil: (l: LeadQuiz) => string; origem: (l: LeadQuiz) => string; selo: (l: LeadQuiz) => ReactNode; detalhe: (l: LeadQuiz) => ReactNode;
 }) {
+  const chamar = useContext(ChamarLead);
   const comprou = (l: LeadQuiz) => !!estados.get(l.id)?.compra;
   const arrastou = ({ destination, draggableId }: DropResult) => {
     const l = leads.find((x) => x.id === draggableId);
@@ -55,7 +56,7 @@ export function LeadsKanban({ leads, estados, colunas, marcados, onMarcar, abert
                                 </div>
                                 <p className="mt-0.5 text-[11px] text-white/45">{format(new Date(l.criada_em), "d MMM HH:mm", { locale: ptBR })} · {perfil(l)}</p>
                                 {l.email && <p className="mt-1.5 flex items-center gap-1.5"><Mail className="h-3 w-3 shrink-0 text-white/40" /><span className="truncate" title={l.email}>{l.email}</span></p>}
-                                {zap && <button type="button" onClick={(e) => { e.stopPropagation(); void abrirLinkExterno(`https://wa.me/${zap.length <= 11 ? `55${zap}` : zap}`); }} className="mt-1 flex items-center gap-1.5 text-emerald-300 hover:underline"><MessageCircle className="h-3 w-3" />{l.whatsapp}</button>}
+                                {zap && <button type="button" onClick={(e) => { e.stopPropagation(); chamar(zap, l.nome); }} className="mt-1 flex items-center gap-1.5 text-emerald-300 hover:underline"><MessageCircle className="h-3 w-3" />{l.whatsapp}</button>}
                                 <p className="mt-1.5 truncate text-[11px] text-white/45" title={`${etapa(l)} · ${origem(l)}`}>Quiz: {etapa(l)} · {origem(l)}</p>
                                 {(estados.get(l.id)?.compra || estados.get(l.id)?.clicouCheckout) && <div className="mt-1.5">{selo(l)}</div>}
                               </div>

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import { estadoDosLeads, type EventoQuiz, type LeadQuiz, type VendaPlataforma } from "@/lib/quiz/painel";
 import { paginar } from "@/lib/quiz/paginar";
+import { separarRobos } from "@/lib/quiz/robos";
 
 const db = supabase as unknown as SupabaseClient;
 export interface VersaoQuiz { id: string; versao: number; slug: string; status: string; ab_ativo: boolean }
@@ -21,11 +22,11 @@ export function ComparativoVersoes({ aberto, onFechar, clienteId, versoes }: { a
     void (async () => {
       const ids = versoes.map((v) => v.id);
       const [e, l] = await Promise.all([
-        paginar<EventoQuiz & { quiz_id: string }>((de, ate) => db.from("quiz_eventos").select("quiz_id, sessao, tipo, passo, criado_em").in("quiz_id", ids).order("criado_em").order("id").range(de, ate)),
+        paginar<EventoQuiz & { quiz_id: string }>((de, ate) => db.from("quiz_eventos").select("quiz_id, sessao, tipo, passo, criado_em, utm").in("quiz_id", ids).order("criado_em").order("id").range(de, ate)),
         paginar<any>((de, ate) => db.from("quiz_respostas").select("quiz_id, id, email, whatsapp, criada_em, sessao").in("quiz_id", ids).order("criada_em").order("id").range(de, ate)),
       ]);
       const por: Record<string, { eventos: EventoQuiz[]; leads: LeadQuiz[] }> = Object.fromEntries(ids.map((i) => [i, { eventos: [], leads: [] }]));
-      for (const x of (e.data ?? []) as (EventoQuiz & { quiz_id: string })[]) por[x.quiz_id]?.eventos.push(x);
+      for (const x of separarRobos((e.data ?? []) as (EventoQuiz & { quiz_id: string })[]).limpos) por[x.quiz_id]?.eventos.push(x);
       for (const x of (l.data ?? []) as (LeadQuiz & { quiz_id: string })[]) por[x.quiz_id]?.leads.push(x);
       const { data: ps } = await db.from("produtos_cliente").select("id").eq("cliente_id", clienteId);
       const pids = ((ps ?? []) as { id: string }[]).map((x) => x.id);

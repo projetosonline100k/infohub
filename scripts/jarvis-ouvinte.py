@@ -59,6 +59,7 @@ import clone_roteiros  # roteiros do Instalivros → vídeos no Core Clone (17/1
 import kdu  # Kdu (gestor de tráfego IA, 17/11): lê o Gerenciador de Anúncios pelo Chrome do Davi; só no Mac
 import treino  # modo treino do Atlas (16/11): grava o que o Davi faz no Mac e repete depois; só no Mac
 import entrega_acesso  # noqa: E402  (compra → acesso no WhatsApp, 28/11; no servidor)
+import whatsapp_web
 import fluxo_whatsapp  # noqa: E402  (fluxos de mensagem no WhatsApp, 15/11; só no Mac, onde está o WAHA)
 import agente_x1  # noqa: E402  (agente automático do X1: aborda e responde os leads pelo WhatsApp do projeto, 13/11; só no Mac, onde está o WAHA)
 import chatbot_assistente  # noqa: E402  (assistente do Chatbot: pedido do app → Claude do Davi, 10/11)
@@ -345,6 +346,10 @@ def atender_fluxo_whatsapp():
 
 def atender_entrega_acesso():
     entrega_acesso.passada(log)
+
+
+def atender_whatsapp_web():
+    whatsapp_web.passada(log)
 
 
 def atender_agente_x1():
@@ -1114,6 +1119,7 @@ if __name__ == "__main__":
         threading.Thread(target=laco, args=("estilo-vivo", atender_estilo_vivo, 2), daemon=True).start()   # produção dos vídeos do Lauro (Chrome do servidor, ChatGPT logado)
         threading.Thread(target=laco, args=("fluxo-whatsapp", atender_fluxo_whatsapp, 5), daemon=True).start()
         threading.Thread(target=laco, args=("entrega-acesso", atender_entrega_acesso, 5), daemon=True).start()   # compra → acesso no WhatsApp (28/11)
+        threading.Thread(target=laco, args=("whatsapp-web", atender_whatsapp_web, 1), daemon=True).start()   # responder pelo navegador (30/11)
     threading.Thread(target=laco, args=("execucao", atender_execucao, 10), daemon=True).start()
     if not SEM_CODIGO:
         threading.Thread(target=laco, args=("melhorias", atender_melhorias, 20), daemon=True).start()

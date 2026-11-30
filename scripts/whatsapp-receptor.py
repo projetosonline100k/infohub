@@ -193,14 +193,14 @@ def guardar(p):
         q.execute(
             """INSERT INTO public.whatsapp_mensagens
                  (id, user_id, chat_id, chat_nome, eh_grupo, autor_id, autor_nome, de_mim, tipo, texto,
-                  midia_tipo, transcricao_status, responde_a, enviada_em, conta)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, to_timestamp(%s), %s)
+                  midia_tipo, transcricao_status, responde_a, enviada_em, conta, ack)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, to_timestamp(%s), %s, %s)
                ON CONFLICT (id) DO NOTHING""",
             (mid, dono(), chat_id, nome_do_chat(chat_id), eh_grupo, autor, autor_nome, de_mim, tipo,
              p.get("body") or None, media.get("mimetype"),
              # Áudio antigo do histórico vem sem arquivo: fica sem transcrição.
              "pendente" if tipo == "audio" and media.get("url") else None,
-             ((p.get("replyTo") or {}).get("id")), ts, CONTA),
+             ((p.get("replyTo") or {}).get("id")), ts, CONTA, p.get("ack") if de_mim and isinstance(p.get("ack"), int) else None),
         )
         nova = q.rowcount == 1
         c.commit()
@@ -249,7 +249,9 @@ def foto_do_chat(chat_id):
                 return arq if arq.is_file() else None
             # O Python do Mac não acha os certificados sozinho: usa o certifi do projeto.
             import ssl
-            ctx = ssl.create_default_context(cafile=str(Path.home() / ".infopro-hub/py/certifi/cacert.pem"))
+            # No servidor (VPS) esse arquivo não existe e o sistema já tem os certificados (30/11: nenhuma foto nova baixava).
+            certs = Path.home() / ".infopro-hub/py/certifi/cacert.pem"
+            ctx = ssl.create_default_context(cafile=str(certs) if certs.is_file() else None)
             with urllib.request.urlopen(url, timeout=30, context=ctx) as r:
                 arq.write_bytes(r.read())
             sem.unlink(missing_ok=True)

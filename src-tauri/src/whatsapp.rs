@@ -152,6 +152,31 @@ pub async fn whatsapp_qr(conta: Option<String>) -> Result<serde_json::Value, Str
     pedir_waha(&cfg, "GET", &format!("/api/{sessao}/auth/qr"), serde_json::json!({})).await
 }
 
+/// Perfil do número (30/11, "Configurações do número"): nome e foto atuais.
+#[tauri::command]
+pub async fn whatsapp_perfil(conta: Option<String>) -> Result<serde_json::Value, String> {
+    let cfg = config(conta.as_deref())?;
+    let sessao = cfg["sessao"].as_str().unwrap_or("default").to_string();
+    pedir_waha(&cfg, "GET", &format!("/api/{sessao}/profile"), serde_json::json!({})).await
+}
+
+/// Troca nome, recado ou foto (JPEG em base64). Só roda quando o Davi confirma na tela.
+#[tauri::command]
+pub async fn whatsapp_perfil_mudar(campo: String, valor: String, conta: Option<String>) -> Result<serde_json::Value, String> {
+    let valor = valor.trim().to_string();
+    if valor.is_empty() { return Err("Nada para trocar".into()); }
+    let (rota, corpo) = match campo.as_str() {
+        "nome" => ("name", serde_json::json!({ "name": valor })),
+        "recado" => ("status", serde_json::json!({ "status": valor })),
+        "foto" => ("picture", serde_json::json!({ "file": { "mimetype": "image/jpeg", "data": valor, "filename": "perfil.jpg" } })),
+        _ => return Err("Campo desconhecido".into()),
+    };
+    let cfg = config(conta.as_deref())?;
+    let sessao = cfg["sessao"].as_str().unwrap_or("default").to_string();
+    registrar(&format!("perfil: trocar {campo} conta={}", conta.as_deref().unwrap_or("principal")));
+    pedir_waha(&cfg, "PUT", &format!("/api/{sessao}/profile/{rota}"), corpo).await
+}
+
 /// Foto, vídeo ou arquivo arrastado/colado na conversa (26/10, Davi: "arrastar imagens no WhatsApp para
 /// enviar"). Foto → sendImage, vídeo → sendVideo, o resto → sendFile; a legenda vai junto.
 #[tauri::command]

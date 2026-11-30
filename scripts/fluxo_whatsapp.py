@@ -515,7 +515,12 @@ def _tratar(c, q, id_, log, enviar):
     q.execute("SELECT config FROM public.agentes_whatsapp WHERE cliente_id = %s", (ex["cliente_id"],))
     comportamento = ((q.fetchone() or [{}])[0] or {}).get("comportamento")
     q.execute("SELECT whatsapp_conta FROM public.clientes WHERE id = %s", (ex["cliente_id"],))
-    conta = (q.fetchone() or [None])[0] or ex["conta"] or "principal"
+    conta_do_projeto = (q.fetchone() or [None])[0]
+    # Fluxo já começado continua no número em que começou (29/11: o Instalingo trocou de número; as respostas chegam na conversa antiga).
+    if ex["estado"] != "iniciar" and ex["conta"]:
+        conta = ex["conta"]
+    else:
+        conta = conta_do_projeto or ex["conta"] or "principal"
     historico = list(ex["historico"] or [])
     agora = lambda: datetime.now(timezone.utc)  # noqa: E731
     recentes = list(ex["enviados_recentes"] or [])

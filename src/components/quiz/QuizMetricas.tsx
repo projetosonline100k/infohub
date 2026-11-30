@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { EVENTO_SAIR_DA_FRENTE } from "@/lib/whatsapp/chamar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type QuizResumo } from "@/lib/quiz/quiz";
 import { PainelQuiz } from "./PainelQuiz";
@@ -9,6 +11,11 @@ import { PainelQuiz } from "./PainelQuiz";
 export function QuizMetricas({ quiz, respostas, onFechar }: {
   quiz: QuizResumo | null; respostas?: { perfil: string | null }[]; onFechar: () => void;
 }) {
+  useEffect(() => {   // clicou no telefone de um lead: a janela sai da frente para o WhatsApp aparecer
+    if (!quiz) return;
+    window.addEventListener(EVENTO_SAIR_DA_FRENTE, onFechar);
+    return () => window.removeEventListener(EVENTO_SAIR_DA_FRENTE, onFechar);
+  }, [quiz, onFechar]);
   return (
     <Dialog open={!!quiz} onOpenChange={(a) => { if (!a) onFechar(); }}>
       <DialogContent className="max-h-[94vh] w-[96vw] max-w-[1200px] overflow-y-auto">

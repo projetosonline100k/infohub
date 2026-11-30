@@ -19,6 +19,7 @@ import { PainelResultados } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, nf, painel, pct } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
+import { separarRobos } from "@/lib/quiz/robos";
 
 const db = supabase as unknown as SupabaseClient;
 interface Status { conectado: boolean; nome: string | null; expira_em: string | null; configurado: boolean }
@@ -114,7 +115,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
       conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura })),
-      insights, vendas: (vs.data ?? []) as EventoVenda[], eventos: (ev.data ?? []) as EventoSimples[], leads: (ld.data ?? []) as LeadSimples[],
+      insights, vendas: (vs.data ?? []) as EventoVenda[], eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     });

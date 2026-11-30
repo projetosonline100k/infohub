@@ -372,7 +372,7 @@ export function FilaPessoa({ clienteId, membro, setorNome, onFechar, onMudou, on
             {ehPedro && <QuadroPedro clienteId={clienteId} />}
             {ehCs && (
               <section className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{contaWhatsapp === "principal" ? "WhatsApp dos clientes" : "Seu WhatsApp pessoal"}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{contaWhatsapp === "principal" ? "WhatsApp dos clientes" : contaWhatsapp === "pessoal" ? "Seu WhatsApp pessoal" : "WhatsApp do projeto"}</p>
                 <div className="h-[80vh] overflow-hidden rounded-xl border bg-card p-4">
                   <div className="h-full overflow-y-auto"><AssistantWhatsappTab key={contaWhatsapp} conta={contaWhatsapp} /></div>
                 </div>
