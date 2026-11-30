@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CheckCircle2, ChevronDown, Clapperboard, Clock, Film, Layers, LayoutGrid, List, Loader2, MessageCircle, Pencil, Search, UploadCloud, UserSearch } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, Clapperboard, Clock, Film, Layers, LayoutGrid, List, Loader2, MessageCircle, Pencil, Search, UploadCloud, UserSearch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ROTULO_DANILO, type EdicaoVideo, type EtapaDanilo } from "@/lib/empresa/dashDanilo";
@@ -10,7 +10,8 @@ import { etapaEsteira } from "@/lib/empresa/dashDark";
 import type { EdicaoResumo } from "./EditorVideo";
 import { ProgramacaoDalila } from "./ProgramacaoDalila";
 import { MolduraDash } from "./MolduraDash";
-import { RoteirosClone } from "./RoteirosClone";
+import { BlocoRoteiro, BotaoRoteiros, useRoteirosClone } from "./RoteirosClone";
+import { grupoDoRoteiro, roteirosNaGrade } from "@/lib/empresa/roteirosClone";
 import type { MembroResumo } from "@/lib/empresa/visaoGeral";
 import { cn } from "@/lib/utils";
 
@@ -29,18 +30,19 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
   membro: MembroResumo | null; aberto: boolean; onFechar: () => void; onConversar: () => void; escritorioId: string | null;
   onAbrirEdicao?: (e: EdicaoResumo) => void;
 }) {
-  const [aba, setAba] = useState<"edicao" | "programacao">("edicao");
+  const [modo, setModo] = useState<"grade" | "lista" | "calendario">("grade");
   const [edicoes, setEdicoes] = useState<(EdicaoVideo & { resumo: EdicaoResumo })[] | null>(null);
   const [erro, setErro] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [busca, setBusca] = useState("");
-  const [lista, setLista] = useState(false);
+  const comClone = aberto && escritorioId === INSTALIVROS;
+  const roteiros = useRoteirosClone(comClone ? INSTALIVROS : null);
   const [limite, setLimite] = useState(48);
 
   useEffect(() => {
     if (!aberto || !membro || !escritorioId) return;
     let vivo = true;
-    setEdicoes(null); setErro(false); setAba("edicao"); setFiltro("todos"); setBusca(""); setLimite(48);
+    setEdicoes(null); setErro(false); setModo("grade"); setFiltro("todos"); setBusca(""); setLimite(48);
     const ler = async () => {
       const { data, error } = await db.from("edicoes_video")
         .select("id, titulo, status, mensagem, versao, final_drive, duracao, formato, opcoes_formato, previa_url, projeto_em, cliente_id, criado_em, atualizado_em, video_vertical_id")
@@ -65,18 +67,25 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
 
   const hoje = hojeBrasilia();
   const itens = useMemo(() => (edicoes ?? []).map((e) => ({ ...e, etapa: etapaEsteira(e, hoje) as EtapaDanilo | "cancelado" })).filter((e): e is typeof e & { etapa: EtapaDanilo } => e.etapa !== "cancelado"), [edicoes, hoje]);
+  const blocos = useMemo(() => (edicoes ? roteirosNaGrade(roteiros.linhas, edicoes.map((e) => e.titulo)) : []), [roteiros.linhas, edicoes]);
   const conta = useMemo(() => {
     const c: Record<Exclude<Filtro, "todos">, number> = { fila: 0, edicao: 0, revisao: 0, concluido: 0 };
     for (const e of itens) c[GRUPO[e.etapa]]++;
+    for (const r of blocos) c[grupoDoRoteiro(r.status)]++;
     return c;
-  }, [itens]);
+  }, [itens, blocos]);
+  const blocosVisiveis = useMemo(() => {
+    const b = busca.trim().toLowerCase();
+    return blocos.filter((r) => (filtro === "todos" || grupoDoRoteiro(r.status) === filtro) && (!b || r.titulo.toLowerCase().includes(b)));
+  }, [blocos, filtro, busca]);
+  const total = itens.length + blocos.length;
   const visiveis = useMemo(() => {
     const b = busca.trim().toLowerCase();
     return itens.filter((e) => (filtro === "todos" || GRUPO[e.etapa] === filtro) && (!b || e.titulo.toLowerCase().includes(b)));
   }, [itens, filtro, busca]);
 
   const tile = (id: Filtro, Icone: typeof Layers, valor: number, rotulo: string, cor: string, fundo: string) => (
-    <button key={id} type="button" onClick={() => setFiltro(filtro === id ? "todos" : id)}
+    <button key={id} type="button" onClick={() => { setFiltro(filtro === id ? "todos" : id); if (modo === "calendario") setModo("grade"); }}
       className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors", filtro === id ? "border-violet-400/60 bg-violet-500/10" : "border-white/10 bg-[#0c1320] hover:bg-white/5")}>
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", fundo)}><Icone className={cn("h-5 w-5", cor)} /></span>
       <span><span className={cn("block text-2xl font-bold leading-none tabular-nums", id === "todos" ? "text-white" : cor)}>{valor}</span><span className="text-xs text-white/60">{rotulo}</span></span>
@@ -115,20 +124,15 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
                 <p className="mt-1 text-sm text-white/65">Coloque o bruto na pasta do Drive; o {membro?.nome} pega, edita e deixa em revisão aqui.</p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   <a href={PASTA_ENTRADA} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-400"><UploadCloud className="h-4 w-4" />Enviar vídeos</a>
-                  {escritorioId === INSTALIVROS && <RoteirosClone clienteId={INSTALIVROS} />}
+                  {comClone && <BotaoRoteiros clienteId={INSTALIVROS} acoes={roteiros} />}
                   <button type="button" onClick={onConversar} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-medium text-white/85 hover:bg-white/10"><MessageCircle className="h-4 w-4" />Conversar com o {membro?.nome}</button>
                 </div>
               </div>
               <span className="hidden h-24 w-24 items-center justify-center rounded-3xl bg-white/5 ring-1 ring-white/10 sm:flex"><Clapperboard className="h-12 w-12 text-violet-300" /></span>
             </div>
 
-            <div className="flex w-fit gap-1 rounded-2xl border border-white/10 bg-[#0c1320] p-1 text-sm">
-              {([["edicao", "Edição de vídeos"], ["programacao", "Programação (Dalila)"]] as const).map(([v, r]) => (
-                <button key={v} type="button" onClick={() => setAba(v)} className={cn("rounded-xl px-4 py-1.5", aba === v ? "bg-violet-500 font-bold text-white" : "text-white/65 hover:text-white")}>{r}</button>))}
-            </div>
-            {aba === "programacao" && escritorioId ? <ProgramacaoDalila clienteId={escritorioId} onAbrirEdicao={(e) => { onAbrirEdicao?.(e); }} /> : <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-              {tile("todos", Layers, itens.length, "Vídeos no projeto", "text-white", "bg-white/10")}
+              {tile("todos", Layers, total, "Vídeos no projeto", "text-white", "bg-white/10")}
               {tile("fila", Clock, conta.fila, "Na fila", "text-sky-300", "bg-sky-500/15")}
               {tile("edicao", Pencil, conta.edicao, "Em edição", "text-amber-300", "bg-amber-500/15")}
               {tile("revisao", UserSearch, conta.revisao, "Em revisão", "text-violet-300", "bg-violet-500/15")}
@@ -136,17 +140,21 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className="text-xl font-bold">Vídeos ({visiveis.length})</h3>
-              <div className="relative ml-auto w-full max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-white/40" /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar vídeos…" className="w-full rounded-xl border border-white/10 bg-[#0c1320] py-2 pl-9 pr-3 text-sm outline-none focus:border-violet-400/50" /></div>
-              <div className="flex rounded-xl border border-white/10 bg-[#0c1320] p-0.5">
-                <button type="button" title="Grade" onClick={() => setLista(false)} className={cn("rounded-lg p-2", !lista ? "bg-violet-500 text-white" : "text-white/55")}><LayoutGrid className="h-4 w-4" /></button>
-                <button type="button" title="Lista" onClick={() => setLista(true)} className={cn("rounded-lg p-2", lista ? "bg-violet-500 text-white" : "text-white/55")}><List className="h-4 w-4" /></button>
+              <h3 className="text-xl font-bold">{modo === "calendario" ? "Programação" : `Vídeos (${visiveis.length + blocosVisiveis.length})`}</h3>
+              {modo !== "calendario" && <div className="relative ml-auto w-full max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-white/40" /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar vídeos…" className="w-full rounded-xl border border-white/10 bg-[#0c1320] py-2 pl-9 pr-3 text-sm outline-none focus:border-violet-400/50" /></div>}
+              <div className={cn("flex rounded-xl border border-white/10 bg-[#0c1320] p-0.5", modo === "calendario" && "ml-auto")} role="group" aria-label="Modo de visualização">
+                {([["grade", "Grade", LayoutGrid], ["lista", "Lista", List], ["calendario", "Calendário", CalendarDays]] as const).map(([v, r, Icone]) => (
+                  <button key={v} type="button" title={r} aria-pressed={modo === v} onClick={() => setModo(v)} className={cn("flex items-center gap-1.5 rounded-lg p-2 text-xs font-semibold", modo === v ? "bg-violet-500 text-white" : "text-white/55 hover:text-white")}>
+                    <Icone className="h-4 w-4" />{v === "calendario" && <span className="pr-0.5">Calendário</span>}
+                  </button>))}
               </div>
             </div>
 
-            {visiveis.length === 0 ? <p className="rounded-2xl bg-white/5 p-10 text-center text-sm text-white/50">{itens.length === 0 ? "Nenhum vídeo ainda. Coloque um bruto na pasta do Drive e ele aparece aqui." : "Nenhum vídeo com esse filtro."}</p>
-              : lista ? (
+            {modo === "calendario" ? (escritorioId && <ProgramacaoDalila clienteId={escritorioId} />) : <>
+            {visiveis.length + blocosVisiveis.length === 0 ? <p className="rounded-2xl bg-white/5 p-10 text-center text-sm text-white/50">{total === 0 ? "Nenhum vídeo ainda. Coloque um bruto na pasta do Drive e ele aparece aqui." : "Nenhum vídeo com esse filtro."}</p>
+              : modo === "lista" ? (
                 <div className="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-[#0c1320]">
+                  {blocosVisiveis.map((r) => <BlocoRoteiro key={r.id} l={r} acoes={roteiros} emLista />)}
                   {visiveis.slice(0, limite).map((e) => (
                     <button key={e.id} type="button" onClick={() => abrir(e)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5">
                       <span className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg">{miniatura(e, "h-full w-full")}</span>
@@ -156,6 +164,7 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {blocosVisiveis.map((r) => <BlocoRoteiro key={r.id} l={r} acoes={roteiros} />)}
                   {visiveis.slice(0, limite).map((e) => (
                     <button key={e.id} type="button" onClick={() => abrir(e)} className="overflow-hidden rounded-2xl border border-white/10 bg-[#0c1320] text-left transition-colors hover:border-violet-400/40">
                       <div className="relative aspect-video w-full overflow-hidden">
