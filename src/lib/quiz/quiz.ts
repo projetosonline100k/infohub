@@ -91,7 +91,9 @@ export interface BarraFixa { rotulo: string; valor: number; legenda?: string; de
 export interface TelaQuiz {
   id: string;
   depois_de: string;   // "intro" ou o id da pergunta
-  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise";
+  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise" | "demo_app";
+  /** Tela "demo_app": treino de um trecho de Reel com as telas do app (ver demoApp.ts). */
+  demo?: import("./demoApp").ConfigDemoApp;
   carrossel?: import("./modeloPlano").ConfigCarrossel; analise?: import("./modeloPlano").ConfigAnalise;
   /** Respiro que muda conforme a resposta (ver espelho.ts); sem resposta, vale o conteúdo comum da tela. */
   espelho?: import("./espelho").ConfigEspelho;
@@ -156,6 +158,8 @@ export interface OfertaQuiz {
   objecao?: { titulo: string; texto?: string; passos?: string[]; garantia?: string };
   /** Página de venda do visual "plano" (ver modeloPlano.ts). `virada_de` = antes e depois conforme uma resposta. */
   plano?: import("./modeloPlano").PlanoPagina & { virada_de?: import("./espelho").ConfigEspelho };
+  /** Oferta em vitrine: app no celular, recursos em cartões e barra de compra (ver vitrine.ts). */
+  vitrine?: import("./vitrine").ConfigVitrine;
   parcelas?: { n: number; valor: string };   // "12x de R$ …" no lugar do preço cheio (Davi, 11/11: o preço cheio a pessoa descobre no checkout)
   video?: { url: string; poster?: string; titulo?: string };   // vídeo no fim da oferta (arquivo leve, só carrega quando a pessoa aperta o play)
   /** Prints de depoimentos (WhatsApp, direct…), logo depois do bloco da oferta. A imagem aparece inteira; `legenda` diz de quem é. */

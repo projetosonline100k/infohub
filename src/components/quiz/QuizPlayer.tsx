@@ -15,6 +15,9 @@ import { faixaDoNumero, limitesDoNumero, listaEmTexto, livrosEm12Meses, resumosP
 import { comDadosDoLead } from "@/lib/quiz/utm";
 import { comCupom } from "@/lib/quiz/saida";
 import { AnalisePlano, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
+import { DemoApp } from "./DemoApp";
+import { OfertaVitrine } from "./OfertaVitrine";
+import { preencherJornada } from "@/lib/quiz/demoApp";
 import { versaoDoEspelho, type ConfigEspelho, type VersaoEspelho } from "@/lib/quiz/espelho";
 import { linkWhatsapp } from "@/lib/quiz/whatsapp";
 import { tocarSomDeAcerto } from "@/lib/quiz/somAcerto";
@@ -1592,6 +1595,11 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             if (t.tipo === "amostra") return <AmostraLivro key={t.id} teste={teste} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} onEvento={(d) => evento.current?.("amostra", undefined, d)} pular={!editar && !travado} chaveQuiz={titulo} cheia={amostraCheia} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />;
             if (t.tipo === "resultado") return <Resultado e={e} t={t} base={base} perfil={perfil} iPerfil={iPerfil} escolhas={escolhas} nome={contato.nome} f={f} onSeguir={avancar} suave={suave} />;
             if (modeloPlano && t.tipo === "especialista") return <EspecialistaPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
+            if (t.tipo === "demo_app" && t.demo) {
+              // No editor e nas miniaturas não abre o app (ele cobriria a tela do Hub).
+              if (editar || travado) return <div key={t.id} className="space-y-4 py-2 text-center"><Txt caminho={`${base}.titulo`} valor={t.titulo || "Demonstração do app"} as="h2" className="block text-2xl font-bold" /><p className={cn("text-sm", suave)}>Aqui abre o treino dentro do app. Use “Testar” para experimentar.</p></div>;
+              return <DemoApp key={t.id} c={t.demo.jornada ? { ...t.demo, jornada: preencherJornada(t.demo.jornada, escolhas, f) } : t.demo} telaCheia={telaCheia} onFim={avancar} onEtapa={(d) => evento.current?.("amostra", undefined, `demo:${d}`)} />;
+            }
             if (t.tipo === "carrossel") return <CarrosselPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
             if (t.tipo === "analise" && t.analise) {
               const nota = perguntas.reduce((s, x) => s + (x.opcoes[escolhas[x.id]]?.nota ?? 0), 0);
@@ -1742,6 +1750,10 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
                     botao={<Botao href={e.oferta.cta_url}>{e.oferta.plano.botao}</Botao>}
                     video={e.oferta.video?.url ? <div className="mt-6 space-y-3"><h3 className="text-lg font-extrabold">{e.oferta.video.titulo ?? "Veja por dentro do app"}</h3><VideoVsl url={e.oferta.video.url} poster={e.oferta.video.poster} /></div> : undefined}
                     virada={(() => { const t = telas.find((x) => x.espelho?.pergunta === "trava"); return versaoDoEspelho(t?.espelho, escolhas)?.v ?? (e.oferta.plano.virada_de ? versaoDoEspelho(e.oferta.plano.virada_de, escolhas)?.v : undefined); })()}
+                    whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
+                : e.oferta?.vitrine ? <OfertaVitrine e={e} T={Txt} editar={editar}
+                    botao={(rotulo) => <Botao href={e.oferta!.cta_url}>{rotulo || e.oferta!.cta_texto}</Botao>}
+                    depoimentos={<PrintsDepoimentos o={e.oferta!} />}
                     whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
                 : ofertaMensalUnica(e) ? <OfertaMensal e={e} f={f} suave={suave} semVideo={laminaVideo && !editar} />
                 : e.oferta ? <Oferta e={e} perfil={perfil} iPerfil={iPerfil} f={f} suave={suave} />
