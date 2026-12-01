@@ -38,7 +38,7 @@
 .qs-plano .qp-especialista h3 { margin-top: 12px; font-size: 18px; font-weight: 900; }
 .qs-plano .qp-especialista p { margin-top: 8px; font-size: 15px; line-height: 1.45; white-space: pre-line; }
 .qs-plano .qp-galeria { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
-.qs-plano .qp-galeria figure { flex: 0 0 68%; scroll-snap-align: center; margin: 0; }
+.qs-plano .qp-galeria figure { flex: 0 0 56%; scroll-snap-align: center; margin: 0; }
 .qs-plano .qp-galeria img { width: 100%; border-radius: 10px; border: 1px solid #e5e7eb; }
 .qs-plano .qp-galeria figcaption { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--cinza); }
 .qs-plano .qp-caixa-rosa { border: 1px solid rgba(236,72,153,.35); border-radius: 8px; background: rgba(236,72,153,.1); padding: 12px; color: #be185d; }

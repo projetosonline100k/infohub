@@ -17,6 +17,7 @@ import { comCupom } from "@/lib/quiz/saida";
 import { AnalisePlano, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
 import { DemoApp } from "./DemoApp";
 import { OfertaVitrine } from "./OfertaVitrine";
+import { FundoDaPagina } from "./fundoDaPagina";
 import { preencherJornada } from "@/lib/quiz/demoApp";
 import { versaoDoEspelho, type ConfigEspelho, type VersaoEspelho } from "@/lib/quiz/espelho";
 import { linkWhatsapp } from "@/lib/quiz/whatsapp";
@@ -967,8 +968,11 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   respostas?: Record<string, number>;
 }) {
   const e = estrutura;
-  const v = e.visual;
-  useFontesDoVisual(v?.fontes_url);
+  // A oferta em vitrine pode ter visual próprio (`vitrine.visual`): ele vale só na tela da oferta.
+  const [naOferta, setNaOferta] = useState(false);
+  const v = (naOferta ? e.oferta?.vitrine?.visual : undefined) ?? e.visual;
+  useFontesDoVisual(e.visual?.fontes_url);
+  useFontesDoVisual(e.oferta?.vitrine?.visual?.fontes_url);
   const skin = !!v?.cartao;
   const cor = corDoQuiz(e);
   const escuro = e.tema === "escuro" || !!v;
@@ -999,6 +1003,15 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   const [enviando, setEnviando] = useState(false);
   const enviado = useRef(false);   // captura no meio do quiz: a resposta já foi gravada ali
   const passo = passos[Math.min(pos, passos.length - 1)];
+  const chegouNaOferta = passo.tipo === "fim";
+  if (naOferta !== chegouNaOferta) setNaOferta(chegouNaOferta);
+  const visualAtual = chegouNaOferta ? e.oferta?.vitrine?.visual : undefined;
+  const trocarFundo = useContext(FundoDaPagina);
+  useEffect(() => {   // a página (e a moldura do celular) troca o fundo junto
+    if (!visualAtual) return;
+    trocarFundo(visualAtual);
+    return () => trocarFundo(undefined);
+  }, [visualAtual, trocarFundo]);
   const [perfilSalto, setPerfilSalto] = useState<string | null>(null);   // perfil do resultado escolhido no mapa (modo teste)
   const perfil = useMemo(() => (perfilFixo ? e.perfis.find((p) => p.id === perfilFixo) ?? null : (perfilSalto && e.perfis.find((p) => p.id === perfilSalto)) || calcularPerfil(e, escolhas)), [e, escolhas, perfilFixo, perfilSalto]);
   const iPerfil = perfil ? e.perfis.findIndex((p) => p.id === perfil.id) : -1;
@@ -1175,13 +1188,16 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
     if (c === "nome") return nomeCompleto(v);
     return v.length >= 2;
   });
-  // Visual cartão: contato opcional. Campo vazio passa; o que foi preenchido precisa estar certo, e a mensagem diz qual (nunca fica mudo).
+  // Visual cartão: contato opcional (a não ser com `captura.obrigatoria`). Campo vazio passa; o que foi preenchido precisa estar certo, e a mensagem diz qual (nunca fica mudo).
   const [erroContato, setErroContato] = useState("");
   const [campoErro, setCampoErro] = useState<CampoCaptura | null>(null);
   const conferirContato = (): { campo: CampoCaptura; msg: string } | null => {
     for (const c of pedir) {
       const v = (contato[c] ?? "").trim();
-      if (!v) continue;
+      if (!v) {
+        if (e.captura?.obrigatoria) return { campo: c, msg: c === "nome" ? "Preencha seu nome e sobrenome." : c === "email" ? "Preencha seu e-mail." : "Preencha seu WhatsApp com DDD." };
+        continue;
+      }
       if (c === "nome" && !nomeCompleto(v)) return { campo: c, msg: v.includes(" ") ? "Confira o nome completo." : "Falta o sobrenome: precisamos do nome e sobrenome." };
       if (c === "email" && !/^\S+@\S+\.\S+$/.test(v)) return { campo: c, msg: "Confira o e-mail: parece que falta alguma parte." };
       if (c === "whatsapp" && !foneValido(v)) return { campo: c, msg: "Confira o WhatsApp: digite o DDD e o número." };

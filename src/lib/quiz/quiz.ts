@@ -226,6 +226,8 @@ export interface CapturaQuiz {
   ativa?: boolean; titulo?: string; texto?: string; nota?: string; botao?: string;
   /** Link sublinhado embaixo do botão que segue para o resultado sem enviar nada (V3). */
   pular?: string;
+  /** No visual cartão o contato é opcional; com isto, todos os campos pedidos precisam estar preenchidos para seguir. */
+  obrigatoria?: boolean;
   /** Selo pequeno em cima do título (padrão "QUIZ COMPLETO" quando o quiz tem `indice`). */
   selo?: string;
   pedir?: CampoCaptura[]; rotulos?: Partial<Record<CampoCaptura, string>>; depois_de?: string;

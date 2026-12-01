@@ -3,7 +3,8 @@ import { useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { QuizPlayer } from "@/components/quiz/QuizPlayer";
-import type { EstruturaQuiz } from "@/lib/quiz/quiz";
+import type { EstruturaQuiz, VisualQuiz } from "@/lib/quiz/quiz";
+import { FundoDaPagina } from "@/components/quiz/fundoDaPagina";
 import type { FimDoQuiz } from "@/components/quiz/QuizPlayer";
 import { textoDoNumero } from "@/lib/quiz/numeros";
 import { propagarUtm, comMarca, utmDaUrl, type Utm } from "@/lib/quiz/utm";
@@ -89,7 +90,8 @@ function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }
   const [carregando, setCarregando] = useState(true);
   const rolagem = useRef<HTMLDivElement>(null);
   const escuro = !quiz || quiz.estrutura.tema === "escuro";
-  const visual = quiz?.estrutura.visual;
+  const [visualDaTela, setVisualDaTela] = useState<VisualQuiz>();
+  const visual = visualDaTela ?? quiz?.estrutura.visual;
   const fundo = visual?.base ?? (escuro ? FUNDO_ESCURO : FUNDO_CLARO);
   const barra = visual?.barra ?? fundo;
   const imagemDeFundo = visual?.fundo_css;
@@ -196,6 +198,7 @@ function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }
         ) : !quiz ? (
           <p className="my-auto text-center opacity-70">Este quiz não está disponível.</p>
         ) : (
+          <FundoDaPagina.Provider value={setVisualDaTela}>
           <QuizPlayer telaCheia onTrocarTela={voltarAoTopo} onEvento={registrar} titulo={quiz.titulo} estrutura={estrutura ?? quiz.estrutura}
             onAtualizar={async (r) => {
               if (previa) return;
@@ -214,6 +217,7 @@ function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }
             } as never);
             registrar("fim");
           }} />
+          </FundoDaPagina.Provider>
         )}
       </div>
     </div>

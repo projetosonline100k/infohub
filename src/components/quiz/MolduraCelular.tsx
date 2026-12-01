@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import type { VisualQuiz } from "@/lib/quiz/quiz";
+import { FundoDaPagina } from "./fundoDaPagina";
 
 // Prévia de celular de verdade (25/10, Davi: "não aparece dessa forma no celular"). O conteúdo é desenhado
 // dentro de um iframe de 375 px (mesma página, via portal), então os tamanhos de tela (sm:, md:, dvh) valem
@@ -11,9 +12,11 @@ import type { VisualQuiz } from "@/lib/quiz/quiz";
 export function MolduraCelular({ escuro, visual, children }: { escuro: boolean; visual?: VisualQuiz; children: ReactNode }) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [corpo, setCorpo] = useState<HTMLElement | null>(null);
-  const fundo = visual?.base ?? (escuro ? "#0a0a0a" : "#ffffff");
-  const imagem = visual?.fundo_css;
-  const escuroTela = escuro || !!visual;
+  const [daTela, setDaTela] = useState<VisualQuiz>();   // visual próprio da tela atual (ex.: a oferta)
+  const vale = daTela ?? visual;
+  const fundo = vale?.base ?? (escuro ? "#0a0a0a" : "#ffffff");
+  const imagem = vale?.fundo_css;
+  const escuroTela = escuro || !!vale;
 
   useEffect(() => {
     const doc = iframe.current?.contentDocument;
@@ -49,7 +52,7 @@ export function MolduraCelular({ escuro, visual, children }: { escuro: boolean; 
       <div className="pointer-events-none absolute left-1/2 top-[10px] z-10 h-5 w-24 -translate-x-1/2 rounded-b-2xl bg-neutral-900" />
       <iframe ref={iframe} title="Prévia no celular" className="min-h-0 w-full flex-1 rounded-[2rem]" style={{ background: imagem ?? fundo, backgroundColor: fundo }} />
       {corpo && createPortal(
-        <div className="flex min-h-screen flex-col px-5 pb-6 pt-7">{children}</div>,
+        <FundoDaPagina.Provider value={setDaTela}><div className="flex min-h-screen flex-col px-5 pb-6 pt-7">{children}</div></FundoDaPagina.Provider>,
         corpo,
       )}
     </div>

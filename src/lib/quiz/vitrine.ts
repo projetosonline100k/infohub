@@ -1,7 +1,10 @@
+import type { VisualQuiz } from "./quiz";
+
 /** Textos e imagens próprios da oferta em vitrine; o resto vem dos campos normais da oferta. */
 export interface ConfigVitrine {
   selo?: string; /** Trecho do título que ganha o degradê. */ destaque?: string; chamada?: string; preco_titulo?: string; botao_curto?: string;
   telas: { url: string; legenda?: string }[];
+  /** Identidade visual só da oferta (ex.: oferta escura num quiz claro). */ visual?: VisualQuiz;
   /** `foco` = que altura da imagem mostrar no recorte, de 0 (topo) a 100. */
   recursos: { icone?: string; titulo: string; texto?: string; imagem?: string; foco?: number }[];
 }
