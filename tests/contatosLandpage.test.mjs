@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resumoDosContatos, filtrarContatos, contatosParaPlanilha, numeroParaWhatsapp, origemDoContato } from "../src/lib/landpage/contatos.ts";
+import { resumoDosContatos, filtrarContatos, contatosParaPlanilha, numeroParaWhatsapp, origemDoContato, agruparPorPessoa, idsDeConversa, achaNoCrm } from "../src/lib/landpage/contatos.ts";
 
 const agora = new Date(2026, 11, 1, 15);
 const lista = [
@@ -25,4 +25,26 @@ test("origem e número do WhatsApp", () => {
   assert.equal(origemDoContato(lista[1]), "sem origem no link");
   assert.equal(numeroParaWhatsapp("11988887777"), "5511988887777");
   assert.equal(numeroParaWhatsapp("5511988887777"), "5511988887777");
+});
+
+test("mesma pessoa preenchendo de novo vira uma só, sem perder o plano clicado", () => {
+  const base = { nome: "Ana", email: "ana@example.com", utm: null };
+  const r = agruparPorPessoa([
+    { ...base, id: "a", whatsapp: "5511988887777", plano: "Anual", criado_em: "2026-12-01T10:00:00Z" },
+    { ...base, id: "b", whatsapp: "(11) 98888-7777", plano: null, criado_em: "2026-12-01T11:00:00Z" },
+  ]);
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].id, r[0].plano, r[0].vezes], ["b", "Anual", 2]);
+});
+test("conversa com e sem o nono dígito; telefone incompleto não abre", () => {
+  assert.deepEqual(idsDeConversa("11 98888-7777"), ["5511988887777@c.us", "551188887777@c.us"]);
+  assert.deepEqual(idsDeConversa("556781527108"), ["556781527108@c.us", "5567981527108@c.us"]);
+  assert.deepEqual(idsDeConversa("1234"), []);
+});
+test("acha a pessoa no CRM pelo telefone ou, sem ele, pelo e-mail", () => {
+  const c = { id: "1", nome: "Ana", email: "ana@example.com", whatsapp: "11988887777", plano: null, utm: null, criado_em: "2026-12-01T10:00:00Z" };
+  const crm = [{ id: "e", etapa_id: null, email: "ana@example.com", telefone: null }, { id: "t", etapa_id: null, email: null, telefone: "5511988887777" }];
+  assert.equal(achaNoCrm(c, crm).id, "t");
+  assert.equal(achaNoCrm(c, [crm[0]]).id, "e");
+  assert.equal(achaNoCrm(c, []), undefined);
 });

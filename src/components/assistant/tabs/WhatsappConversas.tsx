@@ -25,6 +25,7 @@ import {
   DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useOrganizacaoWhatsapp } from "@/hooks/useOrganizacaoWhatsapp";
+import { idsDeConversa } from "@/lib/landpage/contatos";
 import { confirmar, pedirTexto } from "@/components/DialogosGlobais";
 
 // Guia WhatsApp → "Conversas": o WhatsApp ao vivo dentro do Atlas. As
@@ -441,6 +442,44 @@ function paraODavi(c: ConversaResumo, ehEquipe?: (nome: string | null) => boolea
 
 export function WhatsappConversas(props: PropsConversas = {}) {
   return <ContaWhatsapp.Provider value={props.conta ?? "principal"}><ListaConversas {...props} /></ContaWhatsapp.Provider>;
+}
+
+/** Uma conversa só, fora da lista (contatos da land page, 01/12/2026): tem tudo da conversa, sem mostrar as outras do número. */
+export function ConversaAvulsa({ conta, telefone, nome, onFechar }: { conta: string; telefone: string; nome: string; onFechar: () => void }) {
+  const [conversa, setConversa] = useState<Conversa | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [novidade, setNovidade] = useState<Mensagem[]>([]);
+  useEffect(() => {
+    let cancelado = false;
+    setConversa(null); setFalhou(false);
+    const ids = idsDeConversa(telefone);
+    void (supabase as unknown as SupabaseClient).from("whatsapp_mensagens").select("chat_id").eq("conta", conta).in("chat_id", ids).order("enviada_em", { ascending: false }).limit(1)
+      .then(({ data, error }) => {
+        if (cancelado) return;
+        if (error || !ids.length) { setFalhou(true); return; }   // sem saber se já existe conversa, não abre como nova
+        const existe = (data as { chat_id: string }[] | null)?.[0]?.chat_id;
+        setConversa({ chat_id: existe ?? ids[0], chat_nome: nome, eh_grupo: false, ultima_em: new Date().toISOString(), ultima_de_mim: false, ultima_tipo: "texto", ultima_texto: null, ultima_autor: null, total: existe ? 1 : 0 });
+      });
+    return () => { cancelado = true; };
+  }, [conta, telefone, nome]);
+  useEffect(() => {
+    const canal = supabase.channel(`whatsapp-avulsa-${conta}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "whatsapp_mensagens" }, (ev) => {
+        const m = ev.new as Mensagem & { conta?: string };
+        if (m?.id && m.conta === conta) setNovidade((l) => [...l.slice(-49), m]);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(canal); };
+  }, [conta]);
+  const vista = useCallback(() => undefined, []);
+  if (falhou) return <p className="p-4 text-sm text-muted-foreground">Não consegui abrir essa conversa. Confira o telefone e a internet.</p>;
+  if (!conversa) return <div className="flex justify-center py-8"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>;
+  return (
+    <ContaWhatsapp.Provider value={conta}>
+      <Conversa key={conversa.chat_id} conversa={conversa} novidade={novidade} onVoltar={onFechar} onVista={vista}
+        onPrimeiraMensagem={(id) => setConversa({ ...conversa, chat_id: id, total: 1 })} />
+    </ContaWhatsapp.Provider>
+  );
 }
 
 function ListaConversas({ pedido, info, etiquetas, ehEquipe, tela }: PropsConversas) {

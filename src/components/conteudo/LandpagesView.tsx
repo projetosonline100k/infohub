@@ -49,9 +49,9 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
     void carregar();
   };
 
-  if (contatosDe) return <ContatosLandpage key={contatosDe.id} landpageId={contatosDe.id} nome={contatosDe.nome} onVoltar={() => setContatosDe(null)} />;
+  if (contatosDe) return <ContatosLandpage key={contatosDe.id} landpageId={contatosDe.id} clienteId={clienteId} nome={contatosDe.nome} onVoltar={() => setContatosDe(null)} />;
   const atual = lista.find((l) => l.id === aberta);
-  if (atual) return <EditorLandpage key={atual.id} lp={atual} onVoltar={() => { setAberta(null); void carregar(); }} />;
+  if (atual) return <EditorLandpage key={atual.id} lp={atual} onContatos={() => { setAberta(null); setContatosDe(atual); void carregar(); }} onVoltar={() => { setAberta(null); void carregar(); }} />;
 
   return (
     <div className="space-y-2">
@@ -77,7 +77,7 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
 
 interface Metricas { visitas: number; plays: number; metades: number; fins: number; cliques: number }
 
-function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => void }) {
+function EditorLandpage({ lp, onVoltar, onContatos }: { lp: LandpageResumo; onVoltar: () => void; onContatos: () => void }) {
   const [nome, setNome] = useState(lp.nome);
   const [config, setConfig] = useState<ConfigLandpage>(lp.config);
   const [status, setStatus] = useState(lp.status);
@@ -136,6 +136,7 @@ function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => 
         <span className="text-xs text-muted-foreground">{salvando ? "Salvando…" : "Salvo"}</span>
         <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", status === "publicado" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-zinc-500/15")}>{status === "publicado" ? "No ar" : status === "pausado" ? "Pausada" : "Rascunho"}</span>
         <div className="ml-auto flex flex-wrap gap-2">
+          <Button size="sm" className="gap-1.5" onClick={onContatos}><Users className="h-4 w-4" />Contatos</Button>
           {status === "publicado" && <>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Link copiado"); }}><Copy className="h-4 w-4" />Copiar link</Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void abrirLinkExterno(link)}><ExternalLink className="h-4 w-4" />Abrir</Button>
