@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Bold, Highlighter, ArrowDown, ArrowLeft, ArrowUp, Copy, ExternalLink, FileText, Loader2, Pause, Play, Plus, Rocket, Trash2, Type } from "lucide-react";
+import { Bold, Highlighter, ArrowDown, ArrowLeft, ArrowUp, Copy, ExternalLink, FileText, Loader2, Pause, Play, Plus, Rocket, Trash2, Type, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { confirmar } from "@/components/DialogosGlobais";
 import { LandpageRender } from "@/components/landpage/LandpageRender";
+import { ContatosLandpage } from "@/components/landpage/ContatosLandpage";
 import { aplicarMarca, type Marca } from "@/lib/landpage/formato";
 import { abrirLinkExterno } from "@/lib/abrirLink";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
   const [lista, setLista] = useState<LandpageResumo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [aberta, setAberta] = useState<string | null>(null);
+  const [contatosDe, setContatosDe] = useState<LandpageResumo | null>(null);
 
   const carregar = useCallback(async () => {
     const { data } = await db.from("landpages").select("id, nome, slug, status, config, publicada, publicado_em, criado_em").eq("cliente_id", clienteId).order("criado_em", { ascending: false });
@@ -47,6 +49,7 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
     void carregar();
   };
 
+  if (contatosDe) return <ContatosLandpage key={contatosDe.id} landpageId={contatosDe.id} nome={contatosDe.nome} onVoltar={() => setContatosDe(null)} />;
   const atual = lista.find((l) => l.id === aberta);
   if (atual) return <EditorLandpage key={atual.id} lp={atual} onVoltar={() => { setAberta(null); void carregar(); }} />;
 
@@ -63,28 +66,12 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
                 <span>{l.config.blocos?.length ?? 0} blocos</span>
               </p>
             </button>
+            <Button size="sm" className="h-8 gap-1.5" onClick={() => setContatosDe(l)}><Users className="h-4 w-4" />Contatos</Button>
             <Button size="sm" variant="outline" className="h-8" onClick={() => setAberta(l.id)}>Editar</Button>
             <button type="button" title="Excluir" onClick={() => void excluir(l)} className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-rose-500/10 hover:text-rose-600 group-hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
           </div>
         ))}
     </div>
-  );
-}
-
-/** Quem preencheu o "Ver planos" (também entra no CRM do projeto). */
-function ContatosDaPagina({ landpageId }: { landpageId: string }) {
-  const [lista, setLista] = useState<{ id: string; nome: string; whatsapp: string; email: string; plano: string | null; criado_em: string }[]>([]);
-  useEffect(() => {
-    void db.from("landpage_leads").select("id, nome, whatsapp, email, plano, criado_em").eq("landpage_id", landpageId).order("criado_em", { ascending: false }).limit(500).then(({ data }) => setLista(data ?? []));
-  }, [landpageId]);
-  if (!lista.length) return null;
-  return (
-    <details className="rounded-lg border bg-card px-3 py-2 text-sm">
-      <summary className="cursor-pointer font-medium">{lista.length} contatos</summary>
-      <ul className="mt-2 max-h-72 divide-y overflow-y-auto">
-        {lista.map((l) => <li key={l.id} className="flex flex-wrap gap-x-3 py-1.5"><b>{l.nome}</b><span>{l.whatsapp}</span><span>{l.email}</span><span className="text-muted-foreground">{l.plano ? `escolheu ${l.plano}` : "não escolheu plano"} · {new Date(l.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span></li>)}
-      </ul>
-    </details>
   );
 }
 
@@ -163,8 +150,6 @@ function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => 
           <span><b>{metricas.visitas}</b> visitas</span><span><b>{metricas.plays}</b> deram play</span><span><b>{metricas.metades}</b> viram metade</span><span><b>{metricas.fins}</b> viram até o fim</span><span><b>{metricas.cliques}</b> cliques no botão ({taxa}%)</span>
         </p>
       )}
-
-      <ContatosDaPagina landpageId={lp.id} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,440px)_1fr]">
         <div className="space-y-2">

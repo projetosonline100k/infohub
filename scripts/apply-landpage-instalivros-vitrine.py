@@ -93,6 +93,7 @@ oferta = {
         'botao_curto': 'Desbloquear 🔓',
         'barra_rotulo': 'Acesso completo',
         'botao_planos': 'Quero ter acesso ao Instalivros',
+        'usuarios': '+ de 36 mil usuários',
         'depois_dos_planos': {
             'garantia': {'titulo': '30 dias de garantia para testar sem risco',
                          'texto': 'Entre, escolha seus livros, ouça e leia. Se em até 30 dias você achar que não é para você, peça o reembolso e devolvemos o seu dinheiro.'},

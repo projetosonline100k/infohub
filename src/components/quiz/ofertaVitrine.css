@@ -76,3 +76,4 @@
 /* Land page com planos: só o botão na página. */
 .quiz-skin .ov .ov-preco.ov-so-botao { border: 0; background: none; box-shadow: none; padding: 0; }
 .quiz-skin .ov .ov-barra.ov-barra-so-botao { grid-template-columns: 1fr; }
+.quiz-skin .ov .ov-usuarios { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 12px; font-size: 15px; font-weight: 800; color: rgb(var(--ov-c)); } .quiz-skin .ov .ov-usuarios svg { width: 19px; height: 19px; flex: none; }

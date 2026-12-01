@@ -1,7 +1,7 @@
 // Pop-up do "Ver planos": contato → boas-vindas → planos. O contato é gravado já no primeiro passo; o plano escolhido completa a linha.
 import { useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowRight, ArrowUp, Check, ChevronDown, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ShieldCheck, Users, X } from "lucide-react";
 import { comDadosDoComprador, compararPlanos, erroDoContato, variaveisDaVitrine, type ConfigVitrine, type ContatoVitrine, type PlanoVitrine } from "@/lib/quiz/vitrine";
 import "./popupPlanos.css";
 
@@ -64,6 +64,7 @@ export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, rotulo, 
             <div>
               {rotulo && <p className="pp-rotulo">{rotulo}</p>}
               <Dialog.Title>Escolha o seu plano</Dialog.Title>
+              {vitrine.usuarios && <p className="pp-usuarios"><Users aria-hidden />{vitrine.usuarios}</p>}
               {chamada && <p className="pp-sub">{chamada}</p>}
               {vitrine.faixa && (
                 <div className="pp-faixa">

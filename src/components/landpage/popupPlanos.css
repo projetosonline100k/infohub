@@ -51,3 +51,5 @@
 .pp-bloco summary svg { width: 18px; height: 18px; flex: none; color: rgb(var(--ov-c, 244,103,157)); }
 .pp-bloco details[open] summary svg { transform: rotate(180deg); }
 .pp-bloco details p { margin-top: 8px; font-size: 13.5px; line-height: 1.55; color: rgba(255,255,255,.74); }
+.pp-usuarios { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 9px; font-size: 15px; font-weight: 800; color: rgb(var(--ov-c, 244,103,157)); }
+.pp-usuarios svg { width: 19px; height: 19px; flex: none; }

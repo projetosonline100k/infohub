@@ -8,6 +8,7 @@ export interface ConfigVitrine {
   /** Cores de outra marca. `a`, `b` e `claro` são "r,g,b". Sem isso, vale o degradê do Instagram. */
   cores?: { degrade?: string; a?: string; b?: string; claro?: string; forte?: string; painel?: string; barra?: string };
   /** Linha pequena da barra de compra, acima do preço. */ barra_rotulo?: string;
+  /** Prova de quantidade (ex.: "+ de 36 mil usuários"): no topo da página e na tela dos planos. */ usuarios?: string;
   /** Abaixo dos planos, no pop-up: garantia em destaque, depoimentos e dúvidas. */
   depois_dos_planos?: {
     garantia?: { titulo: string; texto: string };
