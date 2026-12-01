@@ -1,5 +1,6 @@
 import type { VisualQuiz } from "./quiz";
 
+export interface SecaoExplicada { titulo: string; abertura?: string; itens: { icone?: string; titulo: string; texto: string }[]; fecho?: string }
 /** Textos e imagens próprios da oferta em vitrine; o resto vem dos campos normais da oferta. */
 export interface ConfigVitrine {
   selo?: string; /** Trecho do título que ganha o degradê. */ destaque?: string; chamada?: string; preco_titulo?: string; botao_curto?: string;
@@ -13,7 +14,8 @@ export interface ConfigVitrine {
   faixa?: { titulo?: string; nome: string; selo?: string };
   /** Identidade visual só da oferta (ex.: oferta escura num quiz claro). */ visual?: VisualQuiz;
   /** Seção "por que funciona", entre o vídeo e os recursos. `abertura` e `fecho` aceitam **negrito**. */
-  porque?: { titulo: string; abertura?: string; itens: { icone?: string; titulo: string; texto: string }[]; fecho?: string };
+  porque?: SecaoExplicada;
+  /** "Como funciona o produto": mesmo formato do "por que funciona", e vem antes dele. */ como?: SecaoExplicada;
   /** `foco` = que altura da imagem mostrar no recorte, de 0 (topo) a 100. */
   recursos: { icone?: string; titulo: string; texto?: string; imagem?: string; foco?: number }[];
 }

@@ -103,6 +103,16 @@ oferta = {
             {'url': f'{APP}/app-livro.jpg', 'legenda': 'Leia ou dê o play'},
             {'url': f'{APP}/app-ouvir.jpg', 'legenda': 'Ouça onde estiver'},
         ],
+        'como': {
+            'titulo': 'Como funciona o Instalivros',
+            'abertura': 'Cada resumo é feito com base na **neurociência do aprendizado**, para as melhores ideias do livro **grudarem na sua mente igual chiclete.** 🧠',
+            'itens': [
+                {'icone': '🔍', 'titulo': 'As melhores ideias são extraídas', 'texto': 'Do livro, fica o que mais importa: as ideias que valem levar com você.'},
+                {'icone': '🧩', 'titulo': 'Tudo é organizado para o cérebro', 'texto': 'Seguindo a neurociência do aprendizado, as ideias são colocadas em uma ordem fácil de acompanhar e de entender.'},
+                {'icone': '🍬', 'titulo': 'Feito para grudar igual chiclete', 'texto': 'A ideia é você terminar o resumo e continuar lembrando do que aprendeu.'},
+                {'icone': '🎧', 'titulo': 'Você ouve ou lê', 'texto': 'Dê o play ou leia o texto, do jeito que combinar com o seu momento.'},
+            ],
+        },
         'porque': {
             'titulo': 'Por que aprender com resumos funciona?',
             'abertura': 'Pensa em quantas vezes você disse que ia ler. **O difícil quase sempre é começar.**',

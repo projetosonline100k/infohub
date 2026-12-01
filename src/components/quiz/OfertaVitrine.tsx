@@ -88,24 +88,29 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         </section>
       )}
 
-      {v.porque && (
-        <section className="ov-porque">
-          <T caminho={`${b}.porque.titulo`} valor={v.porque.titulo} as="h2" />
-          {(v.porque.abertura || editar) && <p className="ov-porque-abre">{editar ? <T caminho={`${b}.porque.abertura`} valor={v.porque.abertura} /> : rico(v.porque.abertura)}</p>}
-          <ul>
-            {v.porque.itens.map((x, k) => (
-              <li key={k}>
-                <i aria-hidden>{x.icone}</i>
-                <div>
-                  <T caminho={`${b}.porque.itens.${k}.titulo`} valor={x.titulo} as="h3" />
-                  <T caminho={`${b}.porque.itens.${k}.texto`} valor={x.texto} as="p" />
-                </div>
-              </li>
-            ))}
-          </ul>
-          {(v.porque.fecho || editar) && <p className="ov-porque-fecho">{editar ? <T caminho={`${b}.porque.fecho`} valor={v.porque.fecho} /> : rico(v.porque.fecho)}</p>}
-        </section>
-      )}
+      {(["como", "porque"] as const).map((chave) => {
+        const x = v[chave];
+        if (!x) return null;
+        const c = `${b}.${chave}`;
+        return (
+          <section key={chave} className="ov-porque">
+            <T caminho={`${c}.titulo`} valor={x.titulo} as="h2" />
+            {(x.abertura || editar) && <p className="ov-porque-abre">{editar ? <T caminho={`${c}.abertura`} valor={x.abertura} /> : rico(x.abertura)}</p>}
+            <ul>
+              {x.itens.map((item, k) => (
+                <li key={k}>
+                  <i aria-hidden>{item.icone}</i>
+                  <div>
+                    <T caminho={`${c}.itens.${k}.titulo`} valor={item.titulo} as="h3" />
+                    <T caminho={`${c}.itens.${k}.texto`} valor={item.texto} as="p" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {(x.fecho || editar) && <p className="ov-porque-fecho">{editar ? <T caminho={`${c}.fecho`} valor={x.fecho} /> : rico(x.fecho)}</p>}
+          </section>
+        );
+      })}
 
       <section>
         <T caminho="oferta.recebe_titulo" valor={o.recebe_titulo} as="h2" />
