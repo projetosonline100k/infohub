@@ -5,18 +5,20 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Mail, MessageCircle, X } from "lucide-react";
 import { ChamarLead } from "./ChamarLead";
+import { DonoDoLead, SeloDoLead } from "./SeloDoLead";
 import { cn } from "@/lib/utils";
 import { colunaDoLead, type EstadoCompra, type LeadQuiz, type StatusLead } from "@/lib/quiz/painel";
 
 // Leads em kanban (25/11/2026, Davi: "quero estilo kanban, assim eu sei em que etapa elas estão"). Uma coluna por status; arrastar o cartão muda o
 // status. Quem comprou aparece em "Convertido" sozinho e não sai de lá (a compra é um fato, não uma marcação).
-export function LeadsKanban({ leads, estados, colunas, marcados, onMarcar, aberto, onAbrir, onStatus, etapa, perfil, origem, selo, detalhe }: {
-  leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; colunas: Record<StatusLead, { rotulo: string; cor: string }>;
+export function LeadsKanban({ semMarcar, leads, estados, colunas, marcados, onMarcar, aberto, onAbrir, onStatus, etapa, perfil, origem, selo, detalhe }: {
+  semMarcar?: boolean; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; colunas: Record<StatusLead, { rotulo: string; cor: string }>;
   marcados: Set<string>; onMarcar: (id: string) => void; aberto: string | null; onAbrir: (id: string | null) => void;
   onStatus: (l: LeadQuiz, s: StatusLead) => void;
   etapa: (l: LeadQuiz) => string; perfil: (l: LeadQuiz) => string; origem: (l: LeadQuiz) => string; selo: (l: LeadQuiz) => ReactNode; detalhe: (l: LeadQuiz) => ReactNode;
 }) {
   const chamar = useContext(ChamarLead);
+  const donos = useContext(DonoDoLead);   // o cartão arrastado vai para fora da árvore: leva o contexto junto
   const comprou = (l: LeadQuiz) => !!estados.get(l.id)?.compra;
   const arrastou = ({ destination, draggableId }: DropResult) => {
     const l = leads.find((x) => x.id === draggableId);
@@ -52,9 +54,10 @@ export function LeadsKanban({ leads, estados, colunas, marcados, onMarcar, abert
                                   aberto === l.id && "border-cyan-400/60", marcados.has(l.id) && "border-rose-400/60", estado.isDragging && "border-cyan-300 shadow-2xl")}>
                                 <div className="flex items-start gap-2">
                                   <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={l.nome ?? undefined}>{l.nome || "Sem nome"}</p>
-                                  <input type="checkbox" aria-label={`Marcar ${l.nome || "lead sem nome"}`} checked={marcados.has(l.id)} onClick={(e) => e.stopPropagation()} onChange={() => onMarcar(l.id)} />
+                                  {!semMarcar && <input type="checkbox" aria-label={`Marcar ${l.nome || "lead sem nome"}`} checked={marcados.has(l.id)} onClick={(e) => e.stopPropagation()} onChange={() => onMarcar(l.id)} />}
                                 </div>
                                 <p className="mt-0.5 text-[11px] text-white/45">{format(new Date(l.criada_em), "d MMM HH:mm", { locale: ptBR })} · {perfil(l)}</p>
+                                <SeloDoLead lead={l} className="mt-1.5" />
                                 {l.email && <p className="mt-1.5 flex items-center gap-1.5"><Mail className="h-3 w-3 shrink-0 text-white/40" /><span className="truncate" title={l.email}>{l.email}</span></p>}
                                 {zap && <button type="button" onClick={(e) => { e.stopPropagation(); chamar(zap, l.nome); }} className="mt-1 flex items-center gap-1.5 text-emerald-300 hover:underline"><MessageCircle className="h-3 w-3" />{l.whatsapp}</button>}
                                 <p className="mt-1.5 truncate text-[11px] text-white/45" title={`${etapa(l)} · ${origem(l)}`}>Quiz: {etapa(l)} · {origem(l)}</p>
@@ -62,7 +65,7 @@ export function LeadsKanban({ leads, estados, colunas, marcados, onMarcar, abert
                               </div>
                             );
                             // Arrastando, o cartão vai para o body: dentro de uma janela de diálogo (que usa transform) ele sairia deslocado do mouse.
-                            return estado.isDragging ? createPortal(<div className="dark">{cartao}</div>, document.body) : cartao;
+                            return estado.isDragging ? createPortal(<DonoDoLead.Provider value={donos}><div className="dark">{cartao}</div></DonoDoLead.Provider>, document.body) : cartao;
                           }}
                         </Draggable>
                       ))}

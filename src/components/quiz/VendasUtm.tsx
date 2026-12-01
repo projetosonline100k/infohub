@@ -15,18 +15,22 @@ const cartao = "rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-[#0
 const moeda = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 const COR_PAGAMENTO: Record<Pagamento, string> = { Pix: "#22d3ee", Cartão: "#3b82f6", Boleto: "#facc15", Outros: "#f87171", "Não informado": "#64748b" };
 
-export function VendasUtm({ quizId, eventos, leads, vendas, dias }: { quizId: string; eventos: EventoQuiz[]; leads: LeadQuiz[]; vendas: VendaUtm[]; dias: number }) {
+/** Para quem não lê as tabelas (embaixador): o investimento vem de funções do banco. */
+export interface FonteInvestimento { ler: () => Promise<{ chave: string; valor: number }[]>; salvar: (chave: string, valor: number) => Promise<boolean> }
+
+export function VendasUtm({ quizId, eventos, leads, vendas, dias, fonte }: { fonte?: FonteInvestimento; quizId: string; eventos: EventoQuiz[]; leads: LeadQuiz[]; vendas: VendaUtm[]; dias: number }) {
   const [origem, setOrigem] = useState("");
   const [soComOrigem, setSoComOrigem] = useState(false);
   const [invest, setInvest] = useState<Map<string, number>>(new Map());
   const [clienteId, setClienteId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
+    if (fonte) { setInvest(new Map((await fonte.ler()).map((x) => [x.chave, Number(x.valor)]))); return; }
     const { data: q } = await db.from("quizzes").select("cliente_id").eq("id", quizId).maybeSingle();
     setClienteId((q as { cliente_id: string } | null)?.cliente_id ?? null);
     const { data } = await db.from("quiz_investimentos").select("chave, valor").eq("quiz_id", quizId);
     setInvest(new Map(((data ?? []) as { chave: string; valor: number }[]).map((x) => [x.chave, Number(x.valor)])));
-  }, [quizId]);
+  }, [quizId, fonte]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const desde = dias ? Date.now() - dias * 86_400_000 : 0;
@@ -47,6 +51,11 @@ export function VendasUtm({ quizId, eventos, leads, vendas, dias }: { quizId: st
   const semana = useMemo(() => resumoVendas(liquidas.map((v) => ({ ...v })), 0).porDiaSemana, [liquidas]);
 
   const salvarInvestimento = async (chave: string, valor: number) => {
+    if (fonte) {
+      if (!(await fonte.salvar(chave, valor))) { toast.error("Não consegui salvar o investimento"); return; }
+      setInvest((m) => new Map(m).set(chave, valor));
+      return;
+    }
     if (!clienteId) return;
     const { error } = await db.from("quiz_investimentos").upsert({ quiz_id: quizId, cliente_id: clienteId, chave, valor, atualizado_em: new Date().toISOString() }, { onConflict: "quiz_id,chave" });
     if (error) { toast.error("Não consegui salvar o investimento"); return; }

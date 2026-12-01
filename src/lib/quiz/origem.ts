@@ -10,7 +10,7 @@ export function origemDoLead(utm: UtmLida | undefined, afiliados: Map<string, st
   const codigo = codigoDaMarca(u.utm_content);
   if (codigo) {
     const nome = afiliados.get(codigo);
-    return { tipo: "afiliado", rotulo: `Afiliado: ${nome ?? codigo}`, detalhe: [u.utm_medium && u.utm_medium !== "link" ? u.utm_medium : "", nome ? "" : "código sem afiliado cadastrado"].filter(Boolean).join(" · ") };
+    return { tipo: "afiliado", /* embaixador não é chamado de afiliado: o nome dele já vem com o 🤝 */ rotulo: nome?.startsWith("🤝") ? nome : `Afiliado: ${nome ?? codigo}`, detalhe: [u.utm_medium && u.utm_medium !== "link" ? u.utm_medium : "", nome ? "" : "código sem afiliado cadastrado"].filter(Boolean).join(" · ") };
   }
   const partes = [u.utm_source, u.utm_medium, u.utm_campaign].filter((x): x is string => !!x);
   if (!partes.length) return { tipo: "direto", rotulo: "Direto", detalhe: "abriu o endereço puro, sem link rastreado" };

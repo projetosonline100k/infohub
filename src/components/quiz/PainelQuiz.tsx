@@ -29,6 +29,7 @@ import { separarRobos } from "@/lib/quiz/robos";
 import { Funil } from "./FunilConversao";
 import { LeadsKanban } from "./LeadsKanban";
 import { ChamarLead, abrirNoAparelho } from "./ChamarLead";
+import { DonoDoLead, SeloDoLead } from "./SeloDoLead";
 import { EVENTO_SAIR_DA_FRENTE, chamarContato, temNumeroProprio } from "@/lib/whatsapp/chamar";
 import { AoVivoQuiz } from "./AoVivoQuiz";
 import type { VendaUtm as VendaCompleta } from "@/lib/quiz/vendasUtm";
@@ -84,6 +85,20 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
   useEffect(() => {
     void db.from("quiz_afiliados").select("codigo, nome").eq("quiz_id", raizId).then(({ data }) => setNomesAfiliados(new Map(((data ?? []) as { codigo: string; nome: string }[]).map((a) => [a.codigo.toLowerCase(), a.nome]))));
   }, [raizId]);
+  // Leads de embaixador aparecem marcados com o nome dele.
+  const [embaixadores, setEmbaixadores] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let vivo = true;
+    void db.from("quizzes").select("cliente_id").eq("id", quiz.id).maybeSingle().then(async ({ data }) => {
+      const cid = (data as { cliente_id: string } | null)?.cliente_id;
+      if (!cid) return;
+      const r = await db.from("embaixadores").select("codigo, nome").eq("cliente_id", cid);
+      if (vivo) setEmbaixadores(new Map(((r.data ?? []) as { codigo: string; nome: string }[]).map((e) => [e.codigo.toLowerCase(), e.nome])));
+    });
+    return () => { vivo = false; };
+  }, [quiz.id]);
+  const donos = useMemo(() => ({ nomes: embaixadores }), [embaixadores]);
+  const nomesDeOrigem = useMemo(() => new Map([...nomesAfiliados, ...[...embaixadores].map(([c, n]) => [c, `🤝 ${n}`] as [string, string])]), [nomesAfiliados, embaixadores]);
   const [familiaToda, setFamilia] = useState<{ eventos: EventoQuiz[]; leads: LeadQuiz[] } | null>(null);
   const familia = useMemo(() => (familiaToda && !contarRobos ? { ...familiaToda, eventos: separarRobos(familiaToda.eventos).limpos } : familiaToda), [familiaToda, contarRobos]);
   useEffect(() => {
@@ -214,6 +229,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
   if (!painel || !leads || !conversao) return <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
   return (
+    <DonoDoLead.Provider value={donos}>
     <ChamarLead.Provider value={chamarLead}>
     <div className={cn("dark space-y-4 rounded-2xl bg-[#060a12] px-3 pb-1 pt-3 text-foreground sm:px-4 sm:pt-4", preencher && "flex h-full min-h-0 flex-col")}>
       <span ref={ancora} hidden />
@@ -255,8 +271,8 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
         );
       })()}
       {aba === "metricas" && <Metricas janela={janela} alteracoes={alteracoes} onDia={(d) => { setPeriodo({ de: d, ate: d }); setEscolhendoDatas(true); }} painel={painel} leads={leads} dias={dias} perguntas={perguntas} conversao={conversao} onFunil={() => setAba("funil")} onLeads={() => setAba("leads")} onQuentes={() => setAba("x1")} onStatus={mudarStatus} />}
-      {aba === "aovivo" && <AoVivoQuiz quizId={quiz.id} passos={passos} leads={leads} estados={estados} nomesAfiliados={nomesAfiliados} />}
-      {aba === "leads" && <Leads nomesAfiliados={nomesAfiliados} leads={leads} estados={estados} perguntas={perguntas} eventos={eventos ?? []} passos={passos} perfis={estrutura.perfis.map((p) => ({ id: p.id, nome: p.nome }))} onStatus={mudarStatus} onApagar={apagarLeads} />}
+      {aba === "aovivo" && <AoVivoQuiz quizId={quiz.id} passos={passos} leads={leads} estados={estados} nomesAfiliados={nomesDeOrigem} />}
+      {aba === "leads" && <Leads nomesAfiliados={nomesDeOrigem} leads={leads} estados={estados} perguntas={perguntas} eventos={eventos ?? []} passos={passos} perfis={estrutura.perfis.map((p) => ({ id: p.id, nome: p.nome }))} onStatus={mudarStatus} onApagar={apagarLeads} />}
       {aba === "x1" && (
         <div className={cn("space-y-3", preencher && "flex min-h-0 flex-1 flex-col")}>
           <div className="flex w-fit gap-1 rounded-2xl border border-white/10 bg-[#0a1520] p-1 text-sm">
@@ -293,6 +309,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
       {aba === "config" && <Config quiz={{ ...quiz, slug }} total={leads.length} />}
     </div>
     </ChamarLead.Provider>
+    </DonoDoLead.Provider>
   );
 }
 
@@ -459,7 +476,7 @@ function LinhaLead({ l, perguntas, onStatus }: { l: LeadQuiz; perguntas: string[
   const chamar = useContext(ChamarLead);
   return (
     <tr className="border-t border-white/5">
-      <td className="py-2"><span className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/25 text-xs font-bold text-cyan-100">{(l.nome || "?").slice(0, 1).toUpperCase()}</span><span className="font-medium text-white">{l.nome || "Sem nome"}</span></span></td>
+      <td className="py-2"><span className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/25 text-xs font-bold text-cyan-100">{(l.nome || "?").slice(0, 1).toUpperCase()}</span><span className="font-medium text-white">{l.nome || "Sem nome"}</span><SeloDoLead lead={l} /></span></td>
       <td className="text-white/70">{l.email || "—"}</td>
       <td>{zap ? <button type="button" onClick={() => chamar(zap, l.nome)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : <span className="text-white/40">—</span>}</td>
       <td className="max-w-[170px] truncate text-white/70" title={etapaDoLead(l, perguntas)}>{etapaDoLead(l, perguntas)}</td>
@@ -480,7 +497,7 @@ function LinhaLead({ l, perguntas, onStatus }: { l: LeadQuiz; perguntas: string[
 
 // ---------------------------------------------------------------- Leads
 
-export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onApagar, onStatus, nomesAfiliados = new Map() }: { nomesAfiliados?: Map<string, string>; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; perguntas: string[]; eventos: EventoQuiz[]; passos: PassoInfo[]; perfis: { id: string; nome: string }[]; onApagar: (ids: string[]) => Promise<void>; onStatus: (l: LeadQuiz, s: StatusLead) => void }) {
+export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onApagar, onStatus, nomesAfiliados = new Map() }: { nomesAfiliados?: Map<string, string>; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; perguntas: string[]; eventos: EventoQuiz[]; passos: PassoInfo[]; perfis: { id: string; nome: string }[]; /** Sem onApagar (embaixador), somem o botão de apagar e as marcações. */ onApagar?: (ids: string[]) => Promise<void>; onStatus: (l: LeadQuiz, s: StatusLead) => void }) {
   const chamar = useContext(ChamarLead);
   const [busca, setBusca] = useState("");
   const [status, setStatus] = useState<"" | StatusLead>("");
@@ -514,28 +531,28 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
         {perfis.length > 0 && <select value={perfil} onChange={(e) => setPerfil(e.target.value)} className={campo}><option value="">Todos os perfis</option>{perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>}
         <button type="button" onClick={() => { void navigator.clipboard.writeText(leadsParaCsv(filtrados, perguntas)); toast.success(`${filtrados.length} leads copiados: cole numa planilha`); }}
           className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-white/80 hover:bg-white/5"><Copy className="h-4 w-4" />Copiar planilha</button>
-        <button type="button" disabled={!marcadosValidos.length} onClick={() => void onApagar(marcadosValidos).then(() => setMarcados(new Set()))}
-          className="flex items-center gap-1.5 rounded-lg border border-rose-400/40 px-3 py-1.5 text-sm text-rose-300 hover:bg-rose-500/10 disabled:opacity-30"><Trash2 className="h-4 w-4" />Apagar{marcadosValidos.length ? ` (${marcadosValidos.length})` : ""}</button>
+        {onApagar && <button type="button" disabled={!marcadosValidos.length} onClick={() => void onApagar(marcadosValidos).then(() => setMarcados(new Set()))}
+          className="flex items-center gap-1.5 rounded-lg border border-rose-400/40 px-3 py-1.5 text-sm text-rose-300 hover:bg-rose-500/10 disabled:opacity-30"><Trash2 className="h-4 w-4" />Apagar{marcadosValidos.length ? ` (${marcadosValidos.length})` : ""}</button>}
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/50">{filtrados.length} de {leads.length} leads{marcadosValidos.length > 0 && <span className="text-rose-300">· {marcadosValidos.length} marcado{marcadosValidos.length > 1 ? "s" : ""}</span>}
-        {filtrados.length > 0 && <button type="button" onClick={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} className="text-cyan-300 hover:underline">{todosMarcados ? "Desmarcar todos" : `Marcar todos${filtrados.length !== leads.length ? " do filtro" : ""} (${filtrados.length})`}</button>}</p>
+        {onApagar && filtrados.length > 0 && <button type="button" onClick={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} className="text-cyan-300 hover:underline">{todosMarcados ? "Desmarcar todos" : `Marcar todos${filtrados.length !== leads.length ? " do filtro" : ""} (${filtrados.length})`}</button>}</p>
       {filtrados.length === 0 ? <p className="py-10 text-center text-sm text-white/45">Nenhum lead com esse filtro.</p> : vista === "kanban" ? (
-        <LeadsKanban leads={filtrados} estados={estados} colunas={STATUS} marcados={marcados} onMarcar={alternar} aberto={aberto} onAbrir={setAberto} onStatus={onStatus}
+        <LeadsKanban semMarcar={!onApagar} leads={filtrados} estados={estados} colunas={STATUS} marcados={marcados} onMarcar={alternar} aberto={aberto} onAbrir={setAberto} onStatus={onStatus}
           etapa={(l) => etapaDoLead(l, perguntas)} perfil={(l) => nomePerfil(l.perfil)} origem={(l) => origemDoLead(l.utm, nomesAfiliados).rotulo}
           selo={(l) => <BadgeCompra estado={estados.get(l.id)} />} detalhe={(l) => <DetalheLead l={l} eventos={eventos} passos={passos} />} />
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="text-left text-xs text-white/50"><tr><th className="w-8 py-1.5"><input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} title="Marcar todos" /></th><th className="py-1.5 font-medium">Quando</th><th className="font-medium">Nome</th><th className="font-medium">E-mail</th><th className="font-medium">WhatsApp</th><th className="font-medium">Perfil</th><th className="font-medium">Etapa</th><th className="font-medium">Origem</th><th className="font-medium">Compra</th><th className="font-medium">Status</th></tr></thead>
+            <thead className="text-left text-xs text-white/50"><tr><th className={cn("w-8 py-1.5", !onApagar && "hidden")}><input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(idsFiltrados))} title="Marcar todos" /></th><th className="py-1.5 font-medium">Quando</th><th className="font-medium">Nome</th><th className="font-medium">E-mail</th><th className="font-medium">WhatsApp</th><th className="font-medium">Perfil</th><th className="font-medium">Etapa</th><th className="font-medium">Origem</th><th className="font-medium">Compra</th><th className="font-medium">Status</th></tr></thead>
             <tbody>
               {filtrados.map((l) => {
                 const zap = l.whatsapp?.replace(/\D/g, "");
                 return (
                   <>
                     <tr key={l.id} className={cn("cursor-pointer border-t border-white/5 hover:bg-white/[0.03]", marcados.has(l.id) && "bg-rose-500/[0.06]")} onClick={() => setAberto(aberto === l.id ? null : l.id)}>
-                      <td className="w-8 py-2" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={marcados.has(l.id)} onChange={() => alternar(l.id)} /></td>
+                      <td className={cn("w-8 py-2", !onApagar && "hidden")} onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={marcados.has(l.id)} onChange={() => alternar(l.id)} /></td>
                       <td className="whitespace-nowrap py-2 text-xs text-white/55">{format(new Date(l.criada_em), "d MMM HH:mm", { locale: ptBR })}</td>
-                      <td className="font-medium text-white">{l.nome || "Sem nome"}</td>
+                      <td className="font-medium text-white">{l.nome || "Sem nome"} <SeloDoLead lead={l} /></td>
                       <td className="text-white/70">{l.email || "—"}</td>
                       <td onClick={(e) => e.stopPropagation()}>{zap ? <button type="button" onClick={() => chamar(zap, l.nome)} className="flex items-center gap-1 text-emerald-300 hover:underline"><MessageCircle className="h-3.5 w-3.5" />{l.whatsapp}</button> : "—"}</td>
                       <td className="text-white/70">{nomePerfil(l.perfil)}</td>

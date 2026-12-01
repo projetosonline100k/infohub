@@ -45,7 +45,8 @@ export function WhatsappDoParceiro({ abrir }: { abrir?: string | null }) {
   }, []);
   const carregarMensagens = useCallback(async (chave: string) => {
     const { data, error } = await db.rpc("embaixador_wa_mensagens", { p_chave: chave });
-    if (!error && abertaAgora.current === chave) setDados({ chave, ...(data as { mensagens: Msg[]; na_fila: NaFila[] }) });
+    const d = data as { mensagens?: Msg[]; na_fila?: NaFila[] } | null;
+    if (!error && abertaAgora.current === chave) setDados({ chave, mensagens: d?.mensagens ?? [], na_fila: d?.na_fila ?? [] });
   }, []);
   useEffect(() => { void carregarLista(); const t = setInterval(() => void carregarLista(), 10_000); return () => clearInterval(t); }, [carregarLista]);
   useEffect(() => {

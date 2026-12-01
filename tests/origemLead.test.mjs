@@ -26,3 +26,7 @@ test('sem UTM: direto', () => {
   assert.equal(m.origemDoLead(null, nomes).tipo, 'direto');
   assert.equal(m.origemDoLead({}, nomes).rotulo, 'Direto');
 });
+
+test('embaixador: aparece pelo nome (já com o 🤝), nunca como afiliado', () => {
+  assert.equal(m.origemDoLead({ utm_content: 'aff_joao' }, new Map([['joao', '🤝 João']])).rotulo, '🤝 João');
+});

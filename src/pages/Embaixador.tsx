@@ -2,7 +2,7 @@ import { FormEvent, Suspense, lazy, useCallback, useEffect, useMemo, useState } 
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BookOpen, ExternalLink, Play, X, Copy, Link2, Loader2, LogOut, ShoppingCart, Users, UserCheck, Eye, Coins, Check, Megaphone, Trash2, Rocket, Trophy, Target, Star } from "lucide-react";
+import { BookOpen, ExternalLink, Play, X, Copy, Link2, Loader2, LogOut, ShoppingCart, Users, UserCheck, Eye, Coins, Check, Megaphone, Trash2, Rocket, Trophy, Target, Star, Activity, BarChart3, DollarSign, ListChecks, Filter, MessageCircle, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/auth/AuthProvider";
@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { brl, driveEmbed, linkDoEmbaixador } from "@/lib/embaixador";
+import { AvisosDoParceiro } from "@/components/embaixador/AvisosDoParceiro";
+import type { AbaDoPainel } from "@/components/embaixador/FunilDoParceiro";
 import { LeadsDoParceiro } from "@/components/embaixador/LeadsDoParceiro";
 import { WhatsappDoParceiro } from "@/components/embaixador/WhatsappDoParceiro";
 import { LeitorBloco, SECOES, type Secao } from "@/components/embaixador/BlocosEmbaixador";
@@ -130,7 +132,12 @@ export function EmbaixadorConvite() {
   return <FormAcesso emailFixo={info.email} permiteCriar titulo={`Olá, ${info.nome.split(" ")[0]}!`} texto={`Você foi convidado(a) para ser embaixador(a) de ${info.projeto}. Crie sua senha para entrar na sua área.`} onEntrou={aceitar} />;
 }
 
-const ABAS = [["resumo", "Resumo"], ["aovivo", "Ao vivo"], ["funil", "Funil"], ["leads", "Leads"], ["whatsapp", "WhatsApp"], ["quiz", "Meu quiz"], ["vendas", "Vendas"], ["esteira", "Esteira"], ["aulas", "Aulas"], ["links", "Links"], ["creator", "Creator"], ["manyhub", "Many Hub"]] as const;
+// Mesma ordem, nomes e ícones do painel do quiz do dono; depois vêm as abas que só o embaixador tem.
+const ABAS = [["metricas", "Métricas", BarChart3], ["aovivo", "Ao vivo", Activity], ["leads", "Leads", Users], ["whatsapp", "X1", MessageCircle], ["vendas", "Vendas", DollarSign],
+  ["respostas", "Respostas", ListChecks], ["funil", "Funil", Filter], ["quiz", "Meu quiz", PenLine], ["links", "Links", Link2], ["resumo", "Comissão", Coins],
+  ["esteira", "Esteira", Rocket], ["aulas", "Aulas", BookOpen], ["creator", "Creator", Star], ["manyhub", "Many Hub", Megaphone]] as const;
+const DO_PAINEL = ["metricas", "aovivo", "leads", "vendas", "respostas", "funil"] as const;
+const ehDoPainel = (a: string): a is AbaDoPainel => (DO_PAINEL as readonly string[]).includes(a);
 
 /** /embaixador — login e a área do embaixador. */
 export default function Embaixador() {
@@ -193,11 +200,19 @@ function Vazio({ texto }: { texto: string }) { return <p className="rounded-2xl 
 /** previaId: o administrador vendo a área de um embaixador (só leitura, sem registrar nada). */
 export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: string; onFechar?: () => void }) {
   const alvo = useMemo(() => (previaId ? { p_embaixador: previaId } : {}), [previaId]);
-  const [aba, setAba] = useState<(typeof ABAS)[number][0]>("resumo");
+  // quem tem quiz próprio entra direto no painel, como o dono
+  const [aba, setAba] = useState<(typeof ABAS)[number][0]>(eu.pode_editar_quiz && !previaId ? "metricas" : "resumo");
   const [chamar, setChamar] = useState<string | null>(null);
   // As abas novas só existem quando o dono liga; na visão do administrador elas não abrem (são dados da conta do embaixador).
-  const abas = ABAS.filter(([id]) => (id !== "leads" && id !== "whatsapp" && id !== "quiz" && id !== "funil" && id !== "aovivo")
-    || (!previaId && !!{ leads: eu.pode_ver_contatos, whatsapp: eu.pode_whatsapp, quiz: eu.pode_editar_quiz, funil: eu.pode_editar_quiz, aovivo: eu.pode_editar_quiz }[id]));
+  const abas = ABAS.filter(([id]) => {
+    if (ehDoPainel(id) || id === "quiz" || id === "whatsapp") {
+      if (previaId) return false;
+      if (id === "whatsapp") return !!eu.pode_whatsapp;
+      if (id === "leads") return !!(eu.pode_editar_quiz || eu.pode_ver_contatos);
+      return !!eu.pode_editar_quiz;
+    }
+    return true;
+  });
   const dias = 30;
   const [painel, setPainel] = useState<Painel | null>(null);
   const [leads, setLeads] = useState<Lead[] | null>(null);
@@ -264,25 +279,28 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
   const copiar = async (id: string, url: string) => { await navigator.clipboard.writeText(url); setCopiado(id); toast.success("Link copiado"); setTimeout(() => setCopiado(""), 1500); };
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="dark min-h-screen bg-[#060a12] text-foreground">
       {previaId && <div className="bg-amber-500/15 px-4 py-2 text-center text-xs text-amber-700 dark:text-amber-400">Visão do administrador: é exatamente o que {eu.nome} vê (somente leitura).</div>}
-      <header className="bg-gradient-to-br from-[#12103a] via-[#1d1459] to-[#4c1d95] text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pb-5 pt-6">
+      <header className="border-b border-white/10 bg-[#060a12] text-white">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 pb-3 pt-5">
           <div className="flex items-center gap-3">
             <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15 text-lg font-semibold">{eu.nome.slice(0, 1).toUpperCase()}</div>
             <div><div className="text-xs uppercase tracking-wider text-white/60">Embaixador · {eu.projeto}</div><div className="text-xl font-semibold">Olá, {eu.nome.split(" ")[0]}</div></div>
           </div>
-          {previaId ? <Button variant="secondary" size="sm" onClick={onFechar}>Fechar visão</Button> : <Button variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white" onClick={() => void supabase.auth.signOut()}><LogOut className="mr-1.5 h-4 w-4" />Sair</Button>}
+          {previaId ? <Button variant="secondary" size="sm" onClick={onFechar}>Fechar visão</Button> : <div className="flex items-center gap-1"><AvisosDoParceiro temQuiz={!!eu.pode_editar_quiz} temWhatsapp={!!eu.pode_whatsapp} /><Button variant="ghost" size="sm" className="text-white hover:bg-white/10 hover:text-white" onClick={() => void supabase.auth.signOut()}><LogOut className="mr-1.5 h-4 w-4" />Sair</Button></div>}
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {abas.map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setChamar(null); setBlocoAberto(null); }} className={cn("whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition-colors", aba === id ? "bg-white font-medium text-slate-900" : "text-white/70 hover:bg-white/10")}>{nome}</button>)}
+        <nav className="mx-auto flex max-w-[1400px] px-4 pb-3">
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-[#0a1520] p-1 [scrollbar-width:none] md:flex-wrap [&::-webkit-scrollbar]:hidden">
+            {abas.map(([id, nome, Icone]) => <button key={id} onClick={() => { setAba(id); setChamar(null); setBlocoAberto(null); }} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3.5 py-1.5 text-sm", aba === id ? "border-cyan-400/50 bg-cyan-400/10 font-semibold text-cyan-200" : "text-white/60 hover:text-white")}><Icone className="h-4 w-4" />{nome}</button>)}
+          </div>
         </nav>
       </header>
 
-      <main className={cn("mx-auto space-y-4 px-4 py-6", aba === "quiz" || aba === "funil" || aba === "aovivo" ? "max-w-[1400px]" : "max-w-5xl")}>
-        {previaId && (eu.pode_ver_contatos || eu.pode_whatsapp || eu.pode_editar_quiz) && <p className="text-xs text-muted-foreground">As abas Ao vivo, Funil, Leads, WhatsApp e Meu quiz aparecem só na conta de {eu.nome.split(" ")[0]}.</p>}
-        {(aba === "funil" || aba === "aovivo") && <Suspense fallback={<Carregar />}><FunilDoParceiro key={aba} aoVivo={aba === "aovivo"} codigo={eu.codigo} nome={eu.nome} onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} /></Suspense>}
-        {aba === "leads" && <LeadsDoParceiro onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} />}
+      <main className={cn("mx-auto space-y-4 px-4 py-6", ehDoPainel(aba) || aba === "quiz" || aba === "whatsapp" ? "max-w-[1400px]" : "max-w-5xl")}>
+        {previaId && (eu.pode_ver_contatos || eu.pode_whatsapp || eu.pode_editar_quiz) && <p className="text-xs text-muted-foreground">As abas do painel, o X1 e o Meu quiz aparecem só na conta de {eu.nome.split(" ")[0]}.</p>}
+        {/* uma instância só para as abas do painel: o período escolhido continua ao trocar de aba */}
+        {ehDoPainel(aba) && eu.pode_editar_quiz && <Suspense fallback={<Carregar />}><FunilDoParceiro aba={aba} irPara={setAba} codigo={eu.codigo} nome={eu.nome} onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} /></Suspense>}
+        {aba === "leads" && !eu.pode_editar_quiz && <LeadsDoParceiro onChamar={eu.pode_whatsapp ? (c) => { setChamar(c); setAba("whatsapp"); } : undefined} />}
         {aba === "whatsapp" && <WhatsappDoParceiro key={chamar ?? ""} abrir={chamar} />}
         {aba === "quiz" && <Suspense fallback={<Carregar />}><QuizDoParceiro codigo={eu.codigo} /></Suspense>}
         {aba === "resumo" && (
@@ -344,7 +362,7 @@ export function AreaEmbaixador({ eu, previaId, onFechar }: { eu: Eu; previaId?: 
           </>
         )}
 
-        {aba === "vendas" && (!vendas ? <Carregar /> : !vendas.length ? <Vazio texto="Suas vendas aparecem aqui assim que a primeira acontecer." /> : (
+        {(aba === "resumo" || (aba === ("vendas" as string) && !eu.pode_editar_quiz)) && (!vendas ? <Carregar /> : !vendas.length ? <Vazio texto="Suas vendas aparecem aqui assim que a primeira acontecer." /> : (
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full text-sm"><thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-4 py-2 font-medium">Data</th><th className="px-4 py-2 font-medium">Cliente</th><th className="px-4 py-2 font-medium">Produto</th><th className="px-4 py-2 text-right font-medium">Valor</th><th className="px-4 py-2 text-right font-medium">Sua comissão</th></tr></thead>
               <tbody>{vendas.map((v, i) => <tr key={i} className="border-t border-border"><td className="px-4 py-2 text-muted-foreground">{dia(v.data)}</td><td className="px-4 py-2">{v.comprador}{v.tipo === "reembolso" && <span className="ml-2 rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">reembolso</span>}</td><td className="px-4 py-2">{v.produto}</td><td className="px-4 py-2 text-right tabular-nums">{brl(v.valor)}</td><td className="px-4 py-2 text-right tabular-nums">{brl(v.comissao)}</td></tr>)}</tbody></table>
