@@ -36,6 +36,13 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
   }, []);
   const parcela = o.parcelas ? `${o.parcelas.n}x de ${o.parcelas.valor}` : o.preco;
   const preco = () => (
+    <>
+    {v.faixa && (
+      <div className="ov-faixa">
+        <T caminho={`${b}.faixa.titulo`} valor={v.faixa.titulo} as="p" />
+        <div><Check strokeWidth={3} /><T caminho={`${b}.faixa.nome`} valor={v.faixa.nome} as="b" /><T caminho={`${b}.faixa.selo`} valor={v.faixa.selo} className="ov-faixa-selo" /></div>
+      </div>
+    )}
     <div className="ov-preco">
       <T caminho="oferta.preco_rotulo" valor={o.preco_rotulo} as="span" className="ov-preco-selo" />
       {o.parcelas && <small>{o.parcelas.n}x de</small>}
@@ -44,6 +51,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       {botao()}
       {!!o.selos?.length && <ul>{o.selos.map((s, k) => <li key={k}><Check strokeWidth={3} /><T caminho={`oferta.selos.${k}`} valor={s} /></li>)}</ul>}
     </div>
+    </>
   );
   return (
     <div className="ov">
@@ -75,6 +83,25 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         <section className="ov-video">
           <T caminho="oferta.video.titulo" valor={o.video?.titulo ?? "Veja o app por dentro"} as="h2" />
           {video}
+        </section>
+      )}
+
+      {v.porque && (
+        <section className="ov-porque">
+          <T caminho={`${b}.porque.titulo`} valor={v.porque.titulo} as="h2" />
+          {(v.porque.abertura || editar) && <p className="ov-porque-abre">{editar ? <T caminho={`${b}.porque.abertura`} valor={v.porque.abertura} /> : rico(v.porque.abertura)}</p>}
+          <ul>
+            {v.porque.itens.map((x, k) => (
+              <li key={k}>
+                <i aria-hidden>{x.icone}</i>
+                <div>
+                  <T caminho={`${b}.porque.itens.${k}.titulo`} valor={x.titulo} as="h3" />
+                  <T caminho={`${b}.porque.itens.${k}.texto`} valor={x.texto} as="p" />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {(v.porque.fecho || editar) && <p className="ov-porque-fecho">{editar ? <T caminho={`${b}.porque.fecho`} valor={v.porque.fecho} /> : rico(v.porque.fecho)}</p>}
         </section>
       )}
 

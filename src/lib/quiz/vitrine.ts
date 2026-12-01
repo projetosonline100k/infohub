@@ -4,7 +4,11 @@ import type { VisualQuiz } from "./quiz";
 export interface ConfigVitrine {
   selo?: string; /** Trecho do título que ganha o degradê. */ destaque?: string; chamada?: string; preco_titulo?: string; botao_curto?: string;
   telas: { url: string; legenda?: string }[];
+  /** Quadro de campanha logo acima de cada cartão de preço, no formato do "cupom aplicado": frase, nome da oferta e selo. */
+  faixa?: { titulo?: string; nome: string; selo?: string };
   /** Identidade visual só da oferta (ex.: oferta escura num quiz claro). */ visual?: VisualQuiz;
+  /** Seção "por que funciona", entre o vídeo e os recursos. `abertura` e `fecho` aceitam **negrito**. */
+  porque?: { titulo: string; abertura?: string; itens: { icone?: string; titulo: string; texto: string }[]; fecho?: string };
   /** `foco` = que altura da imagem mostrar no recorte, de 0 (topo) a 100. */
   recursos: { icone?: string; titulo: string; texto?: string; imagem?: string; foco?: number }[];
 }

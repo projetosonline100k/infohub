@@ -58,3 +58,17 @@
 /* barra fixa: o botão curto fica em uma linha só, mesmo em tela estreita */
 .quiz-skin .ov .ov-barra .qs-cta { white-space: nowrap; overflow: hidden; padding-left: 12px; padding-right: 12px; font-size: 14.5px; }
 .quiz-skin .ov .ov-barra > :last-child { min-width: 0; }
+.quiz-skin .ov .ov-faixa { margin-bottom: 28px; }
+.quiz-skin .ov .ov-faixa > p { margin-bottom: 8px; font-size: 14.5px; font-weight: 700; color: #3ddc97; }
+.quiz-skin .ov .ov-faixa > div { display: flex; align-items: center; gap: 7px; border-radius: 12px; border: 1px solid rgba(61,220,151,.45); background: rgba(61,220,151,.09); padding: 11px 12px; text-align: left; }
+.quiz-skin .ov .ov-faixa svg { width: 17px; height: 17px; flex: none; color: #3ddc97; }
+.quiz-skin .ov .ov-faixa b { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.25; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
+.quiz-skin .ov .ov-faixa-selo { flex: none; border-radius: 7px; background: #3ddc97; color: #06210f; font-size: 11.5px; font-weight: 800; padding: 4px 8px; text-transform: uppercase; }
+.quiz-skin .ov .ov-porque-abre { margin: -4px 0 16px; font-size: 16px; line-height: 1.55; color: rgba(255,255,255,.78); } .quiz-skin .ov .ov-porque strong { color: #fff; font-weight: 800; }
+.quiz-skin .ov .ov-porque ul { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; text-align: left; }
+.quiz-skin .ov .ov-porque li { display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: start; border-radius: 18px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); padding: 14px; }
+.quiz-skin .ov .ov-porque li > i { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: rgba(221,42,123,.18); font-style: normal; font-size: 21px; }
+.quiz-skin .ov .ov-porque h3 { font-family: var(--qv-fonte-titulo); font-size: 16.5px; line-height: 1.25; font-weight: 800; } .quiz-skin .ov .ov-porque li p { margin-top: 5px; font-size: 14.5px; line-height: 1.5; color: rgba(255,255,255,.72); }
+.quiz-skin .ov .ov-porque-fecho { margin-top: 14px; border-radius: 18px; border: 2px solid transparent; background: linear-gradient(#15111d, #15111d) padding-box, var(--ig) border-box; padding: 16px 14px; font-size: 15.5px; line-height: 1.5; color: rgba(255,255,255,.82); }
+/* ícone e título na mesma linha; o texto usa a largura toda do cartão */
+.quiz-skin .ov .ov-porque li { align-items: center; row-gap: 8px; } .quiz-skin .ov .ov-porque li > div { display: contents; } .quiz-skin .ov .ov-porque li p { grid-column: 1 / -1; margin-top: 0; }
