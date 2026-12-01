@@ -54,11 +54,12 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
       const { data: vid } = ids.length ? await db.from("videos_vertical").select("id, status, data_postagem").in("id", ids) : { data: [] };
       if (!vivo) return;
       const videos = new Map(((vid || []) as { id: string; status: string; data_postagem: string | null }[]).map((v) => [v.id, v]));
-      setEdicoes(lista.map((e) => {
+      const nova = lista.map((e) => {
         const v = e.video_vertical_id ? videos.get(e.video_vertical_id) : undefined;
         return { id: e.id, titulo: e.titulo, status: e.status, cliente_id: e.cliente_id, criado_em: e.criado_em, atualizado_em: e.atualizado_em, formato: e.formato ?? null,
           video_status: v?.status ?? null, data_postagem: v?.data_postagem ?? null, resumo: e };
-      }));
+      });
+      setEdicoes((antes) => (antes && JSON.stringify(antes) === JSON.stringify(nova) ? antes : nova));   // igual ao que já está: não redesenha
     };
     void ler();
     const t = window.setInterval(() => { if (!document.hidden) void ler(); }, 15000);   // o progresso das que estão renderizando anda sozinho

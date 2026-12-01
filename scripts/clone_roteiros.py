@@ -192,7 +192,35 @@ def enviar(rodar_claude, log):
     return True
 
 
-def _baixar_e_marcar(id_, titulo, url, log):
+PALAVRAS_POR_SEGUNDO_MAX = 4.0    # fala normal do Core Clone fica perto de 2,9 palavras/s; acima de 4 o vídeo foi cortado
+
+
+def duracao_minima(roteiro):
+    """Segundos que um vídeo inteiro deste roteiro precisa ter pelo menos (01/12: um roteiro de 486 palavras voltou com 33 s)."""
+    return len((roteiro or "").split()) / PALAVRAS_POR_SEGUNDO_MAX
+
+
+def duracao_do_video(url):
+    """Duração em segundos lida direto do link (sem baixar tudo); None se não deu para medir (então não bloqueia)."""
+    import subprocess
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", url], capture_output=True, text=True, timeout=60)
+        return float(r.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def video_curto_demais(roteiro, duracao):
+    return duracao is not None and duracao < duracao_minima(roteiro)
+
+
+def _baixar_e_marcar(id_, titulo, url, log, roteiro=None):
+    dur = duracao_do_video(url) if roteiro else None
+    if video_curto_demais(roteiro, dur):
+        n = len(roteiro.split())
+        log(f"clone: vídeo curto demais ({dur:.0f} s para {n} palavras): {titulo[:50]}")
+        _marcar([id_], "erro", f"O Core Clone cortou o vídeo: ficou com {dur:.0f} s e o roteiro ({n} palavras) pede uns {int(n / 2.9)} s. Não mandei para o Danilo. Mande o roteiro de novo (se for muito comprido, divida em dois).", video_url=url)
+        return
     _marcar([id_], "baixando", "Baixando o vídeo…", video_url=url)
     try:
         nome = nome_do_arquivo(id_, titulo)
@@ -217,13 +245,19 @@ def acompanhar(rodar_claude, log):
     sem_link = []
     for g in gerando:
         if url_valida(g[5]):
-            _baixar_e_marcar(g[0], g[1], g[5], log)
+            _baixar_e_marcar(g[0], g[1], g[5], log, g[2])
         else:
             sem_link.append(g)
     gerando = sem_link
     if not gerando:
         return True
+    # 01/12: o mesmo roteiro reenviado tem o mesmo título; o conferidor pegava o card VELHO (mesmo mp4 de 33 s três vezes). Links de vídeos
+    # que outro roteiro já usou nunca valem de novo, e entre cards iguais vale o mais recente.
+    usados = [r[0] for r in _db("SELECT DISTINCT video_url FROM public.clone_roteiros WHERE video_url IS NOT NULL AND id <> ALL(%s::uuid[])", ([str(g[0]) for g in gerando],))]
     itens = "\n".join(f"{i}. começo do roteiro: \"{' '.join(g[2].split())[:90]}\" (enviado há {int(g[4] or 0)} min)" for i, g in enumerate(gerando, 1))
+    if usados:
+        itens += ("\n\nCARDS JÁ USADOS (outros roteiros iguais, mais antigos): se o link de Baixar vídeo for um destes, é o card velho: NÃO use, procure outro card de mesmo título "
+                  "(o MAIS RECENTE, criado depois do envio) ou responda nao_achei:\n" + "\n".join(f"- {u}" for u in usados))
     ok, texto = rodar_claude(PROMPT_CHECAGEM.format(navegadores=NAVEGADORES, site=SITE, itens=itens), minutos=15, chrome=True, turnos=70, ferramentas=FERRAMENTAS)
     d = extrair_json(texto) if ok else None
     ids = [g[0] for g in gerando]
@@ -237,11 +271,14 @@ def acompanhar(rodar_claude, log):
         return True
     por_n = {int(v.get("n", 0)): v for v in d.get("videos") or [] if str(v.get("n", "")).isdigit()}
     for i, g in enumerate(gerando, 1):
-        id_, titulo, minutos = g[0], g[1], float(g[4] or 0)
+        id_, titulo, minutos, roteiro = g[0], g[1], float(g[4] or 0), g[2]
         v = por_n.get(i) or {}
         st = v.get("status")
-        if st == "pronto" and url_valida(v.get("url")):
-            _baixar_e_marcar(id_, titulo, v["url"], log)
+        if st == "pronto" and v.get("url") in usados:
+            log("clone: card velho (link já usado por outro roteiro):", titulo[:40])
+            _marcar([id_], "gerando", "O card achado é de um vídeo antigo com o mesmo título; procuro o novo de novo.")
+        elif st == "pronto" and url_valida(v.get("url")):
+            _baixar_e_marcar(id_, titulo, v["url"], log, roteiro)
         elif st == "falhou":
             _marcar([id_], "erro", "O Core Clone marcou este vídeo como falhou. Confira lá e mande o roteiro de novo.")
         elif st == "nao_achei":
@@ -273,6 +310,8 @@ def _teste():
     assert not url_valida("https://evil.com/x.mp4") and not url_valida("http://pub-1.r2.dev/x.mp4") and not url_valida(None)
     assert extrair_json('texto ```json\n{"ok": true, "enviados": 2}\n``` fim') == {"ok": True, "enviados": 2}
     assert extrair_json("sem json") is None
+    assert video_curto_demais(" ".join(["a"] * 486), 33.6) and not video_curto_demais(" ".join(["a"] * 331), 114.9)
+    assert not video_curto_demais("um dois", None) and not video_curto_demais(" ".join(["a"] * 250), 80)
     print("clone_roteiros: ok")
 
 

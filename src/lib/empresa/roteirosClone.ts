@@ -1,6 +1,7 @@
 // Roteiro enviado ao Core Clone dentro da grade de vídeos do Danilo (30/11, Davi: "aparecer como os blocos ali embaixo, não precisa
 // ter em dois lugares"). Sem React: testável.
-export interface RoteiroClone { id: string; titulo: string; status: string; mensagem: string | null; criado_em: string; lote_id: string; video_url: string | null }
+export interface RoteiroClone { id: string; titulo: string; status: string; mensagem: string | null; criado_em: string; lote_id: string; video_url: string | null
+  enviado_em?: string | null; baixado_em?: string | null; atualizado_em?: string | null; arquivo?: string | null; palavras?: number }
 
 /** Em qual número do topo o roteiro conta: esperando (ou parado com erro) é "fila"; sendo gerado ou baixado é "edicao". */
 export const grupoDoRoteiro = (status: string): "fila" | "edicao" => (["enviando", "gerando", "conferir", "baixando"].includes(status) ? "edicao" : "fila");
