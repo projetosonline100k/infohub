@@ -103,7 +103,6 @@ oferta = {
                 {'pergunta': 'Como funciona a garantia de 30 dias?', 'resposta': 'Você tem 30 dias para testar. Se não gostar, peça o reembolso pelo e-mail suporte@instalivros.com e devolvemos o seu dinheiro.'},
                 {'pergunta': 'Como recebo o acesso?', 'resposta': 'Depois que o pagamento é aprovado, você recebe por e-mail as informações para entrar no app. Use um e-mail que você acessa.'},
                 {'pergunta': 'Quais são as formas de pagamento?', 'resposta': 'Você paga no cartão ou no Pix, em um checkout seguro.'},
-                {'pergunta': 'Qual a diferença entre os planos?', 'resposta': 'O que muda é o período de acesso e o valor por mês. O anual é o mais vantajoso e é nele que vêm os 2 bônus.'},
                 {'pergunta': 'A assinatura renova?', 'resposta': 'Sim, ela renova ao fim de cada período. Se tiver dúvida sobre cancelamento, fale com a gente em suporte@instalivros.com.'},
                 {'pergunta': 'Dá para usar sem internet?', 'resposta': 'Sim. O app tem acesso offline para ler ou ouvir.'},
             ],
