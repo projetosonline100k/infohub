@@ -105,12 +105,11 @@ oferta = {
         ],
         'como': {
             'titulo': 'Como funciona o Instalivros',
-            'abertura': 'Cada resumo é feito com base na **neurociência do aprendizado**, para as melhores ideias do livro **grudarem na sua mente igual chiclete.** 🧠',
             'itens': [
-                {'icone': '🔍', 'titulo': 'As melhores ideias são extraídas', 'texto': 'Do livro, fica o que mais importa: as ideias que valem levar com você.'},
-                {'icone': '🧩', 'titulo': 'Tudo é organizado para o cérebro', 'texto': 'Seguindo a neurociência do aprendizado, as ideias são colocadas em uma ordem fácil de acompanhar e de entender.'},
-                {'icone': '🍬', 'titulo': 'Feito para grudar igual chiclete', 'texto': 'A ideia é você terminar o resumo e continuar lembrando do que aprendeu.'},
-                {'icone': '🎧', 'titulo': 'Você ouve ou lê', 'texto': 'Dê o play ou leia o texto, do jeito que combinar com o seu momento.'},
+                {'icone': '🎯', 'titulo': 'Você escolhe o que quer melhorar', 'texto': 'Marketing, negócios, o lado emocional, a mente: você seleciona o que quer melhorar na sua vida.'},
+                {'icone': '📚', 'titulo': 'Os melhores livros para você', 'texto': 'Com base na sua escolha, os melhores livros são selecionados para você.'},
+                {'icone': '🔍', 'titulo': 'Nossa equipe extrai as melhores ideias', 'texto': 'De cada livro, a equipe tira o que há de melhor, com base na neurociência do aprendizado.'},
+                {'icone': '🧠', 'titulo': 'Para você lembrar depois', 'texto': 'As informações são organizadas para você conseguir lembrar delas mesmo 3 meses depois.'},
             ],
         },
         'porque': {
