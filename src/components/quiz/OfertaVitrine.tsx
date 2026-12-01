@@ -35,8 +35,9 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     return () => { doTopo.disconnect(); doPreco.disconnect(); };
   }, []);
   const semPreco = !!v.planos?.length;
-  const parcela = semPreco ? `${v.planos!.length} planos` : o.parcelas ? `${o.parcelas.n}x de ${o.parcelas.valor}` : o.preco;
-  const preco = () => (
+  const parcela = o.parcelas ? `${o.parcelas.n}x de ${o.parcelas.valor}` : o.preco;
+  const rotuloPlanos = v.botao_planos ?? "Ver planos";
+  const preco = () => semPreco ? <div className="ov-preco ov-so-botao">{botao(rotuloPlanos)}</div> : (
     <>
     {v.faixa && (
       <div className="ov-faixa">
@@ -46,10 +47,10 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     )}
     <div className="ov-preco">
       <T caminho="oferta.preco_rotulo" valor={o.preco_rotulo} as="span" className="ov-preco-selo" />
-      {!semPreco && o.parcelas && <small>{o.parcelas.n}x de</small>}
-      {!semPreco && <div className="ov-preco-v"><T caminho={o.parcelas ? "oferta.parcelas.valor" : "oferta.preco"} valor={o.parcelas?.valor ?? o.preco} /></div>}
+      {o.parcelas && <small>{o.parcelas.n}x de</small>}
+      <div className="ov-preco-v"><T caminho={o.parcelas ? "oferta.parcelas.valor" : "oferta.preco"} valor={o.parcelas?.valor ?? o.preco} /></div>
       <T caminho="oferta.preco_sub" valor={o.preco_sub} as="p" />
-      {botao(semPreco ? v.botao_planos ?? "Ver planos" : undefined)}
+      {botao()}
       {!!o.selos?.length && <ul>{o.selos.map((s, k) => <li key={k}><Check strokeWidth={3} /><T caminho={`oferta.selos.${k}`} valor={s} /></li>)}</ul>}
     </div>
     </>
@@ -71,12 +72,12 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         )}
         {/* O botão do topo leva até a garantia (não ao checkout): a pessoa vê que não há risco antes de ver o preço.
             Por isso não conta como clique de compra. */}
-        <button type="button" className="qs-cta ov-rolar" onClick={(ev) => {
+        {semPreco ? <div className="ov-topo-botao">{botao(rotuloPlanos)}</div> : <button type="button" className="qs-cta ov-rolar" onClick={(ev) => {
           if (editar) return;
           const pagina = ev.currentTarget.closest(".ov");
           const alvo = pagina?.querySelector(".ov-objecao") ?? pagina?.querySelector(".ov-preco");
           alvo?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}><T caminho="oferta.cta_texto" valor={o.cta_texto} /></button>
+        }}><T caminho="oferta.cta_texto" valor={o.cta_texto} /></button>}
         <p className="ov-desce"><T caminho={`${b}.chamada`} valor={v.chamada} /><ChevronDown /></p>
       </header>
 
@@ -161,7 +162,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       )}
 
       <section>
-        <T caminho={`${b}.preco_titulo`} valor={v.preco_titulo} as="h2" />
+        {!semPreco && <T caminho={`${b}.preco_titulo`} valor={v.preco_titulo} as="h2" />}
         {preco()}
       </section>
       {depoimentos}
@@ -187,11 +188,11 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         <T caminho="oferta.fechamento_titulo" valor={o.fechamento_titulo} as="h2" />
         <T caminho="oferta.fechamento" valor={o.fechamento} as="p" />
         {preco()}
-        <T caminho="oferta.garantia" valor={o.garantia} as="p" className="ov-nota" />
+        {!semPreco && <T caminho="oferta.garantia" valor={o.garantia} as="p" className="ov-nota" />}
       </section>
       {whatsapp}
 
-      {!editar && <div className="ov-barra" data-on={barra}><div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>{botao(semPreco ? v.botao_planos ?? "Ver planos" : v.botao_curto)}</div>}
+      {!editar && <div className={semPreco ? "ov-barra ov-barra-so-botao" : "ov-barra"} data-on={barra}>{!semPreco && <div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>}{botao(semPreco ? rotuloPlanos : v.botao_curto)}</div>}
     </div>
   );
 }

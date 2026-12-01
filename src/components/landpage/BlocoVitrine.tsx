@@ -51,7 +51,7 @@ export function BlocoVitrine({ pagina, utm, onEvento, onLead }: { pagina: Pagina
       {v.marca && (v.marca.imagem
         ? <img src={v.marca.imagem} alt={`${v.marca.antes ?? ""}${v.marca.destaque ?? ""}`} draggable={false} className="mx-auto mb-5 h-9 w-auto" />
         : <p className="mb-5 text-center text-2xl font-extrabold">{v.marca.antes}<span style={{ color: v.destaque }}>{v.marca.destaque}</span></p>)}
-      {temPlanos && <PopupPlanos aberto={aberto} fechar={() => setAberto(false)} produto={produto} vitrine={o.vitrine!} estilo={variaveis(v)}
+      {temPlanos && <PopupPlanos aberto={aberto} fechar={() => setAberto(false)} produto={produto} vitrine={o.vitrine!} estilo={variaveis(v)} rotulo={o.preco_rotulo} chamada={o.preco_sub} selos={o.selos}
         contato={contato} mudarContato={setContato} passo={passo} irPara={setPasso} onLead={onLead} link={linkDoPlano}
         aoEscolher={(ev, plano, href) => { onLead?.({ ...contato, plano: plano.nome }); abrir(href)(ev); }} />}
       <OfertaVitrine e={{ oferta: o } as EstruturaQuiz} T={Texto} editar={false} botao={botao}

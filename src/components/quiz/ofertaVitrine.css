@@ -73,3 +73,6 @@
 .quiz-skin .ov .ov-porque-fecho { margin-top: 14px; border-radius: 18px; border: 2px solid transparent; background: linear-gradient(var(--ov-painel), var(--ov-painel)) padding-box, var(--ig) border-box; padding: 16px 14px; font-size: 15.5px; line-height: 1.5; color: rgba(255,255,255,.82); }
 /* ícone e título na mesma linha; o texto usa a largura toda do cartão */
 .quiz-skin .ov .ov-porque li { align-items: center; row-gap: 8px; } .quiz-skin .ov .ov-porque li > div { display: contents; } .quiz-skin .ov .ov-porque li p { grid-column: 1 / -1; margin-top: 0; }
+/* Land page com planos: só o botão na página. */
+.quiz-skin .ov .ov-preco.ov-so-botao { border: 0; background: none; box-shadow: none; padding: 0; }
+.quiz-skin .ov .ov-barra.ov-barra-so-botao { grid-template-columns: 1fr; }

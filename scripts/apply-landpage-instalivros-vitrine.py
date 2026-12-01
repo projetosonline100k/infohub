@@ -6,7 +6,7 @@ import json
 from migration_db import connect
 
 CLIENTE = 'e354f4be-8a8d-4c34-8f47-f85e5981b8d3'
-NOME = 'Instalivros · Oferta (vitrine)'
+NOME = 'Instalivros · Oferta'
 SLUG = 'instalivros-oferta'
 ARMAZEM = 'https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy'
 APP = '/quiz/instalivros'
@@ -38,7 +38,7 @@ def depoimentos(q):
 oferta = {
     'titulo': 'Desbloqueie o acesso completo ao Instalivros e termine 1 livro por dia, usando menos de 20 minutos por dia, onde você estiver.',
     'prova_social': 'Mais de 950 resumos em áudio e texto, direto no seu celular. 📲',
-    'cta_texto': 'Desbloquear meu acesso completo 🔓',
+    'cta_texto': 'Quero ter acesso ao Instalivros',
     'cta_url': 'https://pay.kiwify.com.br/8yXfEl7',   # cada plano tem o seu link; este é o do anual
     'video': {'titulo': 'Veja o Instalivros por dentro',
               'url': f'{ARMAZEM}/dccceb2d-e90d-4d86-be86-1aae7597de10/714e4b90-b5a5-47d4-a3cc-abff47b16e5c/oferta-nova.mp4',
@@ -73,7 +73,7 @@ oferta = {
         {'pergunta': 'O que eu recebo?', 'resposta': 'Acesso a mais de 950 resumos de livros no app, em áudio e em texto.'},
         {'pergunta': 'O resumo substitui o livro completo?', 'resposta': 'Não. Ele é para aproveitar o tempo livre e aprender as ideias principais. Se um livro te marcar, vale ler a versão completa.'},
         {'pergunta': 'Dá para usar sem internet?', 'resposta': 'Sim. Você tem acesso offline para ler ou ouvir.'},
-        {'pergunta': 'É mensalidade?', 'resposta': 'São 3 planos: trimestral, semestral e anual. Toque em “Ver planos” para conhecer os valores. A assinatura renova ao fim de cada período.'},
+        {'pergunta': 'É mensalidade?', 'resposta': 'A assinatura vale pelo período do plano escolhido e renova ao fim dele. Toque em “Quero ter acesso ao Instalivros” para ver as opções.'},
         {'pergunta': 'E se eu não gostar?', 'resposta': 'Você tem 30 dias de garantia.'},
         {'pergunta': 'Onde faço o pagamento?', 'resposta': 'Em um checkout seguro, que abre quando você escolhe o plano.'},
     ],
@@ -87,7 +87,7 @@ oferta = {
         'preco_titulo': 'Desbloqueie agora',
         'botao_curto': 'Desbloquear 🔓',
         'barra_rotulo': 'Acesso completo',
-        'botao_planos': 'Ver planos',
+        'botao_planos': 'Quero ter acesso ao Instalivros',
         # Valores conferidos nos checkouts em 01/12/2026. O Davi vai ajustar; valor aqui e no checkout têm que ser o mesmo.
         'planos': [
             {'id': 'trimestral', 'nome': 'Trimestral', 'meses': 3, 'preco': 'R$ 39,90', 'detalhe': 'ou 3x de R$ 14,24', 'cta_url': 'https://chk.eduzz.com/7WXGJPDG0A'},

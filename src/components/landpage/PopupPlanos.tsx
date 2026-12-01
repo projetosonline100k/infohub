@@ -11,11 +11,12 @@ export type PassoPlanos = "contato" | "boas_vindas" | "planos";
 interface Props {
   aberto: boolean; fechar: () => void; produto: string; vitrine: ConfigVitrine; estilo: CSSProperties;
   contato: ContatoVitrine; mudarContato: (c: ContatoVitrine) => void; passo: PassoPlanos; irPara: (p: PassoPlanos) => void;
+  /** O que aparece junto dos planos: etiqueta, frase e selos de confiança. */ rotulo?: string; chamada?: string; selos?: string[];
   /** Sem isso (prévia do editor) nada é gravado. */ onLead?: (l: LeadLandpage) => void;
   link: (url?: string) => string; aoEscolher: (ev: MouseEvent, plano: PlanoVitrine, href: string) => void;
 }
 
-export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, contato, mudarContato, passo, irPara, onLead, link, aoEscolher }: Props) {
+export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, rotulo, chamada, selos, contato, mudarContato, passo, irPara, onLead, link, aoEscolher }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const primeiroNome = contato.nome.trim().split(/\s+/)[0];
   const enviar = (ev: FormEvent) => {
@@ -39,7 +40,7 @@ export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, contato,
           <Dialog.Close className="pp-fechar" aria-label="Fechar"><X /></Dialog.Close>
           {passo === "contato" && (
             <form onSubmit={enviar} noValidate>
-              <Dialog.Title>Falta pouco para ver os planos</Dialog.Title>
+              <Dialog.Title>Falta pouco para ter acesso</Dialog.Title>
               <p className="pp-sub">Preencha seus dados para continuar.</p>
               {campo("nome", "Seu nome", "text", "name", "Como você se chama?")}
               {campo("whatsapp", "WhatsApp", "tel", "tel", "(11) 99999-9999")}
@@ -59,8 +60,15 @@ export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, contato,
           )}
           {passo === "planos" && (
             <div>
+              {rotulo && <p className="pp-rotulo">{rotulo}</p>}
               <Dialog.Title>Escolha o seu plano</Dialog.Title>
-              <p className="pp-sub">Todos liberam o app. O pagamento abre em uma página segura.</p>
+              {chamada && <p className="pp-sub">{chamada}</p>}
+              {vitrine.faixa && (
+                <div className="pp-faixa">
+                  {vitrine.faixa.titulo && <p>{vitrine.faixa.titulo}</p>}
+                  <div><Check strokeWidth={3} /><b>{vitrine.faixa.nome}</b>{vitrine.faixa.selo && <span>{vitrine.faixa.selo}</span>}</div>
+                </div>
+              )}
               <div className="pp-planos">
                 {planos.map((p) => {
                   const href = link(p.cta_url);
@@ -79,6 +87,7 @@ export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, contato,
                     : <a key={p.id} className="pp-plano" data-destaque={!!p.destaque} href={href} target="_blank" rel="noreferrer" onClick={(ev) => aoEscolher(ev, p, href)}>{miolo}</a>;
                 })}
               </div>
+              {!!selos?.length && <ul className="pp-selos">{selos.map((s) => <li key={s}><Check strokeWidth={3} />{s}</li>)}</ul>}
               <p className="pp-nota">A assinatura renova ao fim de cada período.</p>
             </div>
           )}
