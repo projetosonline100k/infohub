@@ -17,7 +17,7 @@ export function DemoApp({ c, telaCheia, onFim, onEtapa }: { c: ConfigDemoApp; te
   const video = useRef<HTMLVideoElement>(null);
   const parada = useRef<number | null>(null);
   const aoParar = useRef<(() => void) | null>(null);
-  const [etapa, setEtapa] = useState<Etapa>("diagnostico");
+  const [etapa, setEtapa] = useState<Etapa>(c.jornada.sem_diagnostico ? "trilha" : "diagnostico");
   const [modo, setModo] = useState<Modo>(c.modos_liberados?.[0] ?? "normal");
   const [tempo, setTempo] = useState(0);
   const [tocando, setTocando] = useState(false);
@@ -83,7 +83,7 @@ export function DemoApp({ c, telaCheia, onFim, onEtapa }: { c: ConfigDemoApp; te
           <span className="dm-chip dm-palavras"><BookOpen /><b>{palavras}</b> palavras</span>
         </div>
         <div className="dm-anel"><b>0</b><small>/10 min</small></div>
-        {etapa !== "diagnostico" && etapa !== "conquista" && etapa !== "trilha_feita" && <button type="button" className="dm-selo" onClick={onFim}>Demonstração · pular</button>}
+        {etapa !== "diagnostico" && etapa !== "conquista" && etapa !== "trilha_feita" && <button type="button" className="dm-selo" onClick={onFim}>{c.selo || "Demonstração · pular"}</button>}
 
         {linha && (
           <div className="dm-legenda">

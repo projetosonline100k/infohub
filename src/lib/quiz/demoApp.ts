@@ -14,6 +14,8 @@ export interface ConfigDemoApp {
   duracao_total: number;
   fim: { titulo: string; texto: string; botao: string };
   jornada: JornadaDemo;
+  /** Texto do selo no alto, que também sai da demonstração (padrão "Demonstração · pular"). */
+  selo?: string;
   /** Modos que a pessoa pode escolher; os outros aparecem com cadeado. Sem isso, todos. O primeiro já vem marcado. */
   modos_liberados?: Modo[];
   /** Aviso do próximo nível, mostrado depois do primeiro bloco. */
@@ -39,6 +41,8 @@ export const pecaCerta = (pecas: string[], jaPostas: number, tocada: string) => 
 
 /** Diagnóstico e trilha mostrados antes do Reel. Os textos aceitam {resposta:id} e {perfil}; `focos` segue a ordem das opções da pergunta `foco_de`. */
 export interface JornadaDemo {
+  /** Teste direto (sem quiz antes): começa na trilha, sem a tela de diagnóstico. */
+  sem_diagnostico?: boolean;
   foco_de?: string; focos?: string[];
   diagnostico: { titulo: string; nivel_rotulo?: string; nivel?: string; linhas: { icone: string; rotulo: string; texto: string }[]; foco?: string; botao: string };
   trilha: { titulo: string; texto: string; titulo_feito: string; texto_feito: string; botao: string; nos: { titulo: string; texto?: string; chegada?: boolean }[] };

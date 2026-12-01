@@ -8,7 +8,7 @@ import "./ofertaVitrine.css";
 
 type Texto = (p: { caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string }) => ReactNode;
 
-export function OfertaVitrine({ e, T, editar, botao, depoimentos, whatsapp }: { e: EstruturaQuiz; T: Texto; editar: boolean; botao: (rotulo?: string) => ReactNode; depoimentos?: ReactNode; whatsapp?: ReactNode }) {
+export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsapp }: { e: EstruturaQuiz; T: Texto; editar: boolean; botao: (rotulo?: string) => ReactNode; video?: ReactNode; depoimentos?: ReactNode; whatsapp?: ReactNode }) {
   const o = e.oferta!, v = o.vitrine!, b = "oferta.vitrine";
   const rico = (s?: string) => negritoEmPartes(s ?? "").map((p, i) => (p.forte ? <strong key={i}>{p.texto}</strong> : <span key={i}>{p.texto}</span>));
   const [antes, destaque, depois] = separarDestaque(o.titulo ?? "", v.destaque);
@@ -70,6 +70,13 @@ export function OfertaVitrine({ e, T, editar, botao, depoimentos, whatsapp }: { 
         }}><T caminho="oferta.cta_texto" valor={o.cta_texto} /></button>
         <p className="ov-desce"><T caminho={`${b}.chamada`} valor={v.chamada} /><ChevronDown /></p>
       </header>
+
+      {video && (
+        <section className="ov-video">
+          <T caminho="oferta.video.titulo" valor={o.video?.titulo ?? "Veja o app por dentro"} as="h2" />
+          {video}
+        </section>
+      )}
 
       <section>
         <T caminho="oferta.recebe_titulo" valor={o.recebe_titulo} as="h2" />

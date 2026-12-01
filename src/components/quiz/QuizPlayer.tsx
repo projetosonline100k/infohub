@@ -1753,6 +1753,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
                     whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
                 : e.oferta?.vitrine ? <OfertaVitrine e={e} T={Txt} editar={editar}
                     botao={(rotulo) => <Botao href={e.oferta!.cta_url}>{rotulo || e.oferta!.cta_texto}</Botao>}
+                    video={e.oferta.video?.url ? <VideoVsl url={e.oferta.video.url} poster={e.oferta.video.poster} /> : undefined}
                     depoimentos={<PrintsDepoimentos o={e.oferta!} />}
                     whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
                 : ofertaMensalUnica(e) ? <OfertaMensal e={e} f={f} suave={suave} semVideo={laminaVideo && !editar} />

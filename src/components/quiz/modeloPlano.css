@@ -99,3 +99,11 @@
 /* pop-up de saída no visual claro */
 .quiz-skin.qs-plano .qs-saida-caixa { background: #fff; color: var(--tinta); }
 .quiz-skin.qs-plano .qs-saida-caixa .qs-cta { background: #4caf50 !important; box-shadow: 0 4px 0 #2e7d32 !important; }
+/* carrossel de telas fora do visual "plano" (ex.: quiz escuro com skin) */
+.quiz-skin:not(.qs-plano) .qp-pergunta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; text-align: center; padding: 6px 0; }
+.quiz-skin:not(.qs-plano) .qp-titulo { font-family: var(--qv-fonte-titulo); font-size: 25px; line-height: 1.18; font-weight: 800; text-wrap: balance; }
+.quiz-skin:not(.qs-plano) .qp-sub { font-size: 14.5px; color: var(--qv-texto-2); }
+.quiz-skin:not(.qs-plano) .qp-galeria { display: flex; gap: 12px; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; }
+.quiz-skin:not(.qs-plano) .qp-galeria figure { flex: 0 0 66%; scroll-snap-align: center; margin: 0; }
+.quiz-skin:not(.qs-plano) .qp-galeria img { width: 100%; border-radius: 16px; border: 1px solid var(--qv-borda); box-shadow: 0 16px 34px rgba(0,0,0,.45); }
+.quiz-skin:not(.qs-plano) .qp-galeria figcaption { margin-top: 8px; font-size: 14px; font-weight: 700; }
