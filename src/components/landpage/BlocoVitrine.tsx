@@ -1,6 +1,7 @@
 // Oferta em vitrine dentro da land page: o mesmo componente (e CSS) da oferta do quiz, sem o quiz em volta.
-import { useEffect, type CSSProperties, type ElementType } from "react";
+import { useEffect, useState, type CSSProperties, type ElementType } from "react";
 import { MessageCircle } from "lucide-react";
+import { PopupPlanos, type LeadLandpage, type PassoPlanos } from "./PopupPlanos";
 import { OfertaVitrine } from "@/components/quiz/OfertaVitrine";
 import { VideoVsl } from "@/components/quiz/VideoVsl";
 import { isDesktop } from "@/lib/platform";
@@ -23,8 +24,13 @@ function Texto({ valor, mostrar, as: Tag = "span", className }: { caminho: strin
   return t ? <Tag className={className}>{t}</Tag> : null;
 }
 
-export function BlocoVitrine({ pagina, utm, onEvento }: { pagina: PaginaVitrine; utm: Utm; onEvento?: (tipo: "cta") => void }) {
+export function BlocoVitrine({ pagina, utm, onEvento, onLead }: { pagina: PaginaVitrine; utm: Utm; onEvento?: (tipo: "cta") => void; onLead?: (l: LeadLandpage) => void }) {
   const { visual: v, oferta: o } = pagina;
+  const temPlanos = !!o.vitrine?.planos?.length;
+  const produto = `${v.marca?.antes ?? ""}${v.marca?.destaque ?? ""}` || "produto";
+  const [aberto, setAberto] = useState(false);
+  const [passo, setPasso] = useState<PassoPlanos>("contato");
+  const [contato, setContato] = useState({ nome: "", email: "", whatsapp: "" });
   useEffect(() => {
     const url = v.fontes_url;
     if (!url || !/^https:\/\/fonts\.googleapis\.com\//.test(url) || document.head.querySelector(`link[href="${url}"]`)) return;
@@ -32,7 +38,10 @@ export function BlocoVitrine({ pagina, utm, onEvento }: { pagina: PaginaVitrine;
   }, [v.fontes_url]);
   const compra = linkSeguro(o.cta_url);
   const abrir = (url: string) => (ev: React.MouseEvent) => { if (isDesktop()) { ev.preventDefault(); void abrirLinkExterno(url); } };
+  const linkDoPlano = (url?: string) => { const u = linkSeguro(url); return u === "#" ? u : comUtm(u, utm); };
   const botao = (rotulo?: string) => {
+    // Quem já deixou o contato e reabre vai direto para os planos (o passo fica guardado).
+    if (temPlanos) return <button type="button" className="qs-cta flex w-full items-center justify-center border-0 text-center" onClick={() => { onEvento?.("cta"); if (passo === "boas_vindas") setPasso("planos"); setAberto(true); }}>{rotulo || o.vitrine?.botao_planos || "Ver planos"}</button>;
     const href = compra === "#" ? compra : comUtm(compra, utm);
     return <a className="qs-cta flex w-full items-center justify-center text-center" href={href} target="_blank" rel="noreferrer" onClick={(ev) => { onEvento?.("cta"); abrir(href)(ev); }}>{rotulo || o.cta_texto}</a>;
   };
@@ -42,6 +51,9 @@ export function BlocoVitrine({ pagina, utm, onEvento }: { pagina: PaginaVitrine;
       {v.marca && (v.marca.imagem
         ? <img src={v.marca.imagem} alt={`${v.marca.antes ?? ""}${v.marca.destaque ?? ""}`} draggable={false} className="mx-auto mb-5 h-9 w-auto" />
         : <p className="mb-5 text-center text-2xl font-extrabold">{v.marca.antes}<span style={{ color: v.destaque }}>{v.marca.destaque}</span></p>)}
+      {temPlanos && <PopupPlanos aberto={aberto} fechar={() => setAberto(false)} produto={produto} vitrine={o.vitrine!} estilo={variaveis(v)}
+        contato={contato} mudarContato={setContato} passo={passo} irPara={setPasso} onLead={onLead} link={linkDoPlano}
+        aoEscolher={(ev, plano, href) => { onLead?.({ ...contato, plano: plano.nome }); abrir(href)(ev); }} />}
       <OfertaVitrine e={{ oferta: o } as EstruturaQuiz} T={Texto} editar={false} botao={botao}
         video={o.video?.url ? <VideoVsl url={o.video.url} poster={o.video.poster} cor="rgba(0,102,230,.88)" /> : undefined}
         depoimentos={o.depoimentos?.length ? (

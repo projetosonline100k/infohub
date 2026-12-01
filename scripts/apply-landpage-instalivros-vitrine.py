@@ -36,15 +36,15 @@ def depoimentos(q):
 
 
 oferta = {
-    'titulo': 'Desbloqueie o acesso completo ao Instalivros e aprenda o essencial de um livro em cerca de 20 minutos, onde você estiver.',
+    'titulo': 'Desbloqueie o acesso completo ao Instalivros e termine 1 livro por dia, usando menos de 20 minutos por dia, onde você estiver.',
     'prova_social': 'Mais de 950 resumos em áudio e texto, direto no seu celular. 📲',
     'cta_texto': 'Desbloquear meu acesso completo 🔓',
-    'cta_url': 'https://pay.kiwify.com.br/8yXfEl7',
+    'cta_url': 'https://pay.kiwify.com.br/8yXfEl7',   # cada plano tem o seu link; este é o do anual
     'video': {'titulo': 'Veja o Instalivros por dentro',
               'url': f'{ARMAZEM}/dccceb2d-e90d-4d86-be86-1aae7597de10/714e4b90-b5a5-47d4-a3cc-abff47b16e5c/oferta-nova.mp4',
               'poster': f'{ARMAZEM}/dccceb2d-e90d-4d86-be86-1aae7597de10/54c24f6a-21ba-4976-85cf-0636a6149839/oferta-nova-capa.webp'},
     'recebe_titulo': 'Tudo o que você desbloqueia 🔓',
-    'bonus_titulo': 'E ainda leva 2 bônus 🎁',
+    'bonus_titulo': 'No plano anual, você leva 2 bônus 🎁',
     'bonus': [
         {'titulo': 'Leitura Express', 'texto': 'Aprenda leitura dinâmica na prática, para avançar mais rápido também nos livros que você ler inteiros.'},
         {'titulo': 'MindHacker', 'texto': 'Videoaulas com o método de aprendizado do Dr. Ângelo Thomaz para memorizar melhor o que você lê.'},
@@ -53,7 +53,7 @@ oferta = {
         'titulo': '“Tá, mas por que não ler o livro inteiro?”',
         'colunas': {'comum': 'Jeito comum', 'nosso': 'No Instalivros'},
         'linhas': [
-            {'comum': 'Semanas no mesmo livro', 'nosso': 'As ideias principais em cerca de 20 minutos'},
+            {'comum': 'Semanas no mesmo livro', 'nosso': '1 livro por dia em menos de 20 minutos'},
             {'comum': 'Precisa parar para ler', 'nosso': 'Ouve no trânsito ou no treino'},
             {'comum': 'Comprar sem saber se vale', 'nosso': 'Conhece antes de escolher o que ler inteiro'},
         ],
@@ -65,30 +65,36 @@ oferta = {
         'passos': ['Escolha um livro de um assunto que você precisa agora', 'Ouça ou leia o resumo', 'Em até 30 dias, decida se é pra você'],
         'garantia': '**Não gostou? Peça o reembolso** e devolvemos o seu dinheiro.',
     },
-    'preco_rotulo': 'ACESSO COMPLETO · 1 ANO',
-    'parcelas': {'n': 12, 'valor': 'R$ 10,03'},
-    'preco': 'R$ 97,00',
-    'preco_sub': 'ou R$ 97,00 à vista',
-    'selos': ['Pagamento seguro', '30 dias de garantia', '950+ livros', 'Acesso por 1 ano'],
+    'preco_rotulo': 'ACESSO COMPLETO',
+    'preco_sub': 'Escolha entre o trimestral, o semestral e o anual.',
+    'selos': ['Pagamento seguro', '30 dias de garantia', '950+ livros', 'Áudio e texto'],
     'depoimentos_titulo': 'Quem usa o Instalivros conta',
     'faq': [
         {'pergunta': 'O que eu recebo?', 'resposta': 'Acesso a mais de 950 resumos de livros no app, em áudio e em texto.'},
         {'pergunta': 'O resumo substitui o livro completo?', 'resposta': 'Não. Ele é para aproveitar o tempo livre e aprender as ideias principais. Se um livro te marcar, vale ler a versão completa.'},
         {'pergunta': 'Dá para usar sem internet?', 'resposta': 'Sim. Você tem acesso offline para ler ou ouvir.'},
-        {'pergunta': 'É mensalidade?', 'resposta': 'Não. É um plano anual: R$ 97,00 à vista, ou em 12x de R$ 10,03 no cartão, com acréscimo.'},
+        {'pergunta': 'É mensalidade?', 'resposta': 'São 3 planos: trimestral, semestral e anual. Toque em “Ver planos” para conhecer os valores. A assinatura renova ao fim de cada período.'},
         {'pergunta': 'E se eu não gostar?', 'resposta': 'Você tem 30 dias de garantia.'},
-        {'pergunta': 'Onde faço o pagamento?', 'resposta': 'No checkout da Kiwify, que abre ao tocar no botão de compra.'},
+        {'pergunta': 'Onde faço o pagamento?', 'resposta': 'Em um checkout seguro, que abre quando você escolhe o plano.'},
     ],
     'fechamento_titulo': 'Seu próximo livro está a um toque',
     'fechamento': 'Hoje você ainda vai ter um tempo parado. Desbloqueie o Instalivros e use parte dele para aprender.',
     'garantia': 'Garantia de 30 dias. Se não gostar, devolvemos o seu dinheiro.',
     'vitrine': {
         'selo': '🔓 Seu acesso ao Instalivros',
-        'destaque': 'o essencial de um livro em cerca de 20 minutos',
+        'destaque': 'termine 1 livro por dia, usando menos de 20 minutos por dia',
         'chamada': 'Veja tudo o que você desbloqueia',
         'preco_titulo': 'Desbloqueie agora',
         'botao_curto': 'Desbloquear 🔓',
-        'barra_rotulo': 'Acesso por 1 ano',
+        'barra_rotulo': 'Acesso completo',
+        'botao_planos': 'Ver planos',
+        # Valores conferidos nos checkouts em 01/12/2026. O Davi vai ajustar; valor aqui e no checkout têm que ser o mesmo.
+        'planos': [
+            {'id': 'trimestral', 'nome': 'Trimestral', 'meses': 3, 'preco': 'R$ 39,90', 'detalhe': 'ou 3x de R$ 14,24', 'cta_url': 'https://chk.eduzz.com/7WXGJPDG0A'},
+            {'id': 'semestral', 'nome': 'Semestral', 'meses': 6, 'preco': 'R$ 77,90', 'detalhe': 'ou 6x de R$ 14,61', 'cta_url': 'https://chk.eduzz.com/KW8ZR26K01'},
+            {'id': 'anual', 'nome': 'Anual', 'meses': 12, 'preco': 'R$ 97,00', 'detalhe': 'ou 12x de R$ 10,03', 'cta_url': 'https://pay.kiwify.com.br/8yXfEl7',
+             'destaque': True, 'selo': 'Mais vantajoso', 'extra': '🎁 Com os 2 bônus'},
+        ],
         'faixa': {'titulo': 'Sua condição especial foi aplicada!', 'nome': 'Condição especial Instalivros', 'selo': 'Ativa'},
         'cores': {'degrade': AZUL, 'a': '0,124,232', 'b': '0,71,194', 'claro': '77,179,255', 'forte': '#0062C4', 'painel': '#08142B', 'barra': 'rgba(6,16,36,.94)'},
         'telas': [
@@ -101,7 +107,7 @@ oferta = {
             'titulo': 'Por que aprender com resumos funciona?',
             'abertura': 'Pensa em quantas vezes você disse que ia ler. **O difícil quase sempre é começar.**',
             'itens': [
-                {'icone': '⏱️', 'titulo': 'Cabe no seu dia', 'texto': 'Cerca de 20 minutos entram numa ida ao trabalho, num treino ou antes de dormir.'},
+                {'icone': '⏱️', 'titulo': 'Cabe no seu dia', 'texto': 'Menos de 20 minutos cabem numa ida ao trabalho, num treino ou antes de dormir.'},
                 {'icone': '🎧', 'titulo': 'Dá para ouvir', 'texto': 'Com o áudio, você aprende mesmo com as mãos e os olhos ocupados.'},
                 {'icone': '🎯', 'titulo': 'Você vai direto ao que precisa', 'texto': 'Dinheiro, foco, hábitos, carreira: escolha o assunto que resolve a sua fase.'},
                 {'icone': '🔁', 'titulo': 'É curto para repetir', 'texto': 'Gostou de uma ideia? Ouça de novo quantas vezes quiser.'},

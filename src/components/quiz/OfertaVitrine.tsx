@@ -34,7 +34,8 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     el.parentElement?.querySelectorAll(".ov-preco").forEach((n) => doPreco.observe(n));
     return () => { doTopo.disconnect(); doPreco.disconnect(); };
   }, []);
-  const parcela = o.parcelas ? `${o.parcelas.n}x de ${o.parcelas.valor}` : o.preco;
+  const semPreco = !!v.planos?.length;
+  const parcela = semPreco ? `${v.planos!.length} planos` : o.parcelas ? `${o.parcelas.n}x de ${o.parcelas.valor}` : o.preco;
   const preco = () => (
     <>
     {v.faixa && (
@@ -45,10 +46,10 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     )}
     <div className="ov-preco">
       <T caminho="oferta.preco_rotulo" valor={o.preco_rotulo} as="span" className="ov-preco-selo" />
-      {o.parcelas && <small>{o.parcelas.n}x de</small>}
-      <div className="ov-preco-v"><T caminho={o.parcelas ? "oferta.parcelas.valor" : "oferta.preco"} valor={o.parcelas?.valor ?? o.preco} /></div>
+      {!semPreco && o.parcelas && <small>{o.parcelas.n}x de</small>}
+      {!semPreco && <div className="ov-preco-v"><T caminho={o.parcelas ? "oferta.parcelas.valor" : "oferta.preco"} valor={o.parcelas?.valor ?? o.preco} /></div>}
       <T caminho="oferta.preco_sub" valor={o.preco_sub} as="p" />
-      {botao()}
+      {botao(semPreco ? v.botao_planos ?? "Ver planos" : undefined)}
       {!!o.selos?.length && <ul>{o.selos.map((s, k) => <li key={k}><Check strokeWidth={3} /><T caminho={`oferta.selos.${k}`} valor={s} /></li>)}</ul>}
     </div>
     </>
@@ -190,7 +191,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       </section>
       {whatsapp}
 
-      {!editar && <div className="ov-barra" data-on={barra}><div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>{botao(v.botao_curto)}</div>}
+      {!editar && <div className="ov-barra" data-on={barra}><div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>{botao(semPreco ? v.botao_planos ?? "Ver planos" : v.botao_curto)}</div>}
     </div>
   );
 }

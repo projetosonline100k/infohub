@@ -7,6 +7,8 @@ export interface ConfigVitrine {
   /** Cores de outra marca. `a`, `b` e `claro` são "r,g,b". Sem isso, vale o degradê do Instagram. */
   cores?: { degrade?: string; a?: string; b?: string; claro?: string; forte?: string; painel?: string; barra?: string };
   /** Linha pequena da barra de compra, acima do preço. */ barra_rotulo?: string;
+  /** Com planos, a página não mostra preço: o botão abre o pop-up (contato → boas-vindas → planos). Só a land page usa. */
+  planos?: PlanoVitrine[]; /** Rótulo do botão que abre o pop-up. */ botao_planos?: string;
   /** Quadro de campanha logo acima de cada cartão de preço, no formato do "cupom aplicado": frase, nome da oferta e selo. */
   faixa?: { titulo?: string; nome: string; selo?: string };
   /** Identidade visual só da oferta (ex.: oferta escura num quiz claro). */ visual?: VisualQuiz;
@@ -14,6 +16,34 @@ export interface ConfigVitrine {
   porque?: { titulo: string; abertura?: string; itens: { icone?: string; titulo: string; texto: string }[]; fecho?: string };
   /** `foco` = que altura da imagem mostrar no recorte, de 0 (topo) a 100. */
   recursos: { icone?: string; titulo: string; texto?: string; imagem?: string; foco?: number }[];
+}
+export interface PlanoVitrine {
+  id: string; nome: string; /** Duração, para calcular o valor por mês. */ meses: number; /** Total do período, ex.: "R$ 97,00". */ preco: string;
+  cta_url?: string; /** Ex.: "ou 12x de R$ 10,03". */ detalhe?: string; destaque?: boolean; selo?: string; /** Frase extra (ex.: bônus). */ extra?: string;
+}
+/** "R$ 1.297,90" → 1297.9; o que não é preço vira null. */
+export function valorDoPreco(s: string): number | null {
+  const limpo = s.replace(/[^0-9,.]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const n = Number(limpo);
+  return limpo && Number.isFinite(n) && n > 0 ? n : null;
+}
+/** Valor por mês de cada plano e quanto ele economiza (%) contra o plano mais caro por mês. */
+export function compararPlanos(planos: PlanoVitrine[]) {
+  const porMes = planos.map((p) => { const v = valorDoPreco(p.preco); return v && p.meses > 0 ? v / p.meses : null; });
+  const maior = Math.max(0, ...porMes.map((v) => v ?? 0));
+  return planos.map((p, i) => {
+    const m = porMes[i];
+    return { ...p, porMes: m === null ? null : `R$ ${m.toFixed(2).replace(".", ",")}`, economia: m === null || !maior ? 0 : Math.round((1 - m / maior) * 100) };
+  });
+}
+export interface ContatoVitrine { nome: string; email: string; whatsapp: string }
+/** Primeiro problema do contato (mesmas regras do banco), ou null se está tudo certo. */
+export function erroDoContato(c: ContatoVitrine): string | null {
+  if (c.nome.trim().length < 2) return "Escreva o seu nome.";
+  const d = c.whatsapp.replace(/\D/g, "");
+  if (d.length < 10 || d.length > 15) return "Confira o WhatsApp, com DDD.";
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email.trim())) return "Confira o seu e-mail.";
+  return null;
 }
 /** `cores` → variáveis CSS da vitrine; só entra o que foi informado. */
 export const variaveisDaVitrine = (c: ConfigVitrine["cores"] = {}) => Object.fromEntries(

@@ -1,0 +1,89 @@
+// Pop-up do "Ver planos": contato → boas-vindas → planos. O contato é gravado já no primeiro passo; o plano escolhido completa a linha.
+import { useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowRight, Check, X } from "lucide-react";
+import { compararPlanos, erroDoContato, variaveisDaVitrine, type ConfigVitrine, type ContatoVitrine, type PlanoVitrine } from "@/lib/quiz/vitrine";
+import "./popupPlanos.css";
+
+export interface LeadLandpage extends ContatoVitrine { plano?: string }
+export type PassoPlanos = "contato" | "boas_vindas" | "planos";
+
+interface Props {
+  aberto: boolean; fechar: () => void; produto: string; vitrine: ConfigVitrine; estilo: CSSProperties;
+  contato: ContatoVitrine; mudarContato: (c: ContatoVitrine) => void; passo: PassoPlanos; irPara: (p: PassoPlanos) => void;
+  /** Sem isso (prévia do editor) nada é gravado. */ onLead?: (l: LeadLandpage) => void;
+  link: (url?: string) => string; aoEscolher: (ev: MouseEvent, plano: PlanoVitrine, href: string) => void;
+}
+
+export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, contato, mudarContato, passo, irPara, onLead, link, aoEscolher }: Props) {
+  const [erro, setErro] = useState<string | null>(null);
+  const primeiroNome = contato.nome.trim().split(/\s+/)[0];
+  const enviar = (ev: FormEvent) => {
+    ev.preventDefault();
+    const problema = erroDoContato(contato);
+    setErro(problema);
+    if (problema) return;
+    onLead?.(contato);
+    irPara("boas_vindas");
+  };
+  const campo = (k: keyof ContatoVitrine, rotulo: string, tipo: string, completar: string, exemplo: string) => (
+    <label>{rotulo}<input type={tipo} autoComplete={completar} placeholder={exemplo} value={contato[k]} onChange={(e) => mudarContato({ ...contato, [k]: e.target.value })} /></label>
+  );
+  // O anual (destaque) vem primeiro; depois, do período maior para o menor.
+  const planos = compararPlanos(vitrine.planos ?? []).sort((a, b) => Number(!!b.destaque) - Number(!!a.destaque) || b.meses - a.meses);
+  return (
+    <Dialog.Root open={aberto} onOpenChange={(a) => { if (!a) fechar(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="pp-fundo" />
+        <Dialog.Content className="pp" style={{ ...estilo, ...variaveisDaVitrine(vitrine.cores) } as CSSProperties} aria-describedby={undefined}>
+          <Dialog.Close className="pp-fechar" aria-label="Fechar"><X /></Dialog.Close>
+          {passo === "contato" && (
+            <form onSubmit={enviar} noValidate>
+              <Dialog.Title>Falta pouco para ver os planos</Dialog.Title>
+              <p className="pp-sub">Preencha seus dados para continuar.</p>
+              {campo("nome", "Seu nome", "text", "name", "Como você se chama?")}
+              {campo("whatsapp", "WhatsApp", "tel", "tel", "(11) 99999-9999")}
+              {campo("email", "E-mail", "email", "email", "voce@email.com")}
+              {erro && <p className="pp-erro" role="alert">{erro}</p>}
+              <button type="submit" className="pp-cta">Continuar<ArrowRight /></button>
+              <p className="pp-nota">Usamos seus dados para criar sua conta e falar com você sobre o {produto}.</p>
+            </form>
+          )}
+          {passo === "boas_vindas" && (
+            <div className="pp-ola">
+              <span aria-hidden><Check strokeWidth={3} /></span>
+              <Dialog.Title>Maravilha, {primeiroNome}! 🎉</Dialog.Title>
+              <p className="pp-sub">Vamos criar a sua conta no {produto}. Agora é só escolher o seu plano.</p>
+              <button type="button" className="pp-cta" onClick={() => irPara("planos")}>Escolher meu plano<ArrowRight /></button>
+            </div>
+          )}
+          {passo === "planos" && (
+            <div>
+              <Dialog.Title>Escolha o seu plano</Dialog.Title>
+              <p className="pp-sub">Todos liberam o app. O pagamento abre em uma página segura.</p>
+              <div className="pp-planos">
+                {planos.map((p) => {
+                  const href = link(p.cta_url);
+                  const miolo = (
+                    <>
+                      {p.selo && <span className="pp-selo">{p.selo}</span>}
+                      <span className="pp-linha"><b>{p.nome}</b>{p.economia >= 5 && <em>Economize {p.economia}%</em>}</span>
+                      <span className="pp-valor"><strong>{p.porMes ?? p.preco}</strong>{p.porMes && <small>/mês</small>}</span>
+                      <span className="pp-total">{p.preco} a cada {p.meses} meses{p.detalhe ? ` · ${p.detalhe}` : ""}</span>
+                      {p.extra && <span className="pp-extra">{p.extra}</span>}
+                      <span className="pp-escolher">{href === "#" ? "Link de compra ainda não definido" : `Quero o ${p.nome.toLowerCase()}`}</span>
+                    </>
+                  );
+                  return href === "#"
+                    ? <div key={p.id} className="pp-plano" data-destaque={!!p.destaque} data-sem-link="true">{miolo}</div>
+                    : <a key={p.id} className="pp-plano" data-destaque={!!p.destaque} href={href} target="_blank" rel="noreferrer" onClick={(ev) => aoEscolher(ev, p, href)}>{miolo}</a>;
+                })}
+              </div>
+              <p className="pp-nota">A assinatura renova ao fim de cada período.</p>
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

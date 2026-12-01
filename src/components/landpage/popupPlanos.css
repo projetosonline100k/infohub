@@ -1,0 +1,31 @@
+/* Pop-up dos planos. Usa as cores da vitrine (--ig, --ov-*) e as fontes do visual (--qv-*). */
+.pp-fundo { position: fixed; inset: 0; z-index: 80; background: rgba(2,6,16,.78); backdrop-filter: blur(4px); }
+.pp { position: fixed; z-index: 81; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border-radius: 24px; border: 1.5px solid rgba(var(--ov-c, 244,103,157), .35); background: var(--ov-painel, #15111d); color: #fff; padding: 26px 18px 18px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.65); }
+.pp:focus { outline: none; }
+.pp h2 { font-family: var(--qv-fonte-titulo); font-size: 23px; line-height: 1.2; font-weight: 800; padding: 0 26px; text-wrap: balance; }
+.pp-sub { margin-top: 8px; font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.74); }
+.pp-fechar { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: rgba(255,255,255,.08); color: #fff; border: 0; cursor: pointer; }
+.pp-fechar svg { width: 18px; height: 18px; }
+.pp label { display: block; margin-top: 14px; text-align: left; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.82); }
+.pp input { display: block; width: 100%; margin-top: 6px; height: 50px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; padding: 0 14px; font-size: 16px; font-weight: 400; font-family: inherit; }
+.pp input:focus { outline: none; border-color: rgb(var(--ov-c, 244,103,157)); }
+.pp input::placeholder { color: rgba(255,255,255,.38); }
+.pp-erro { margin-top: 10px; font-size: 14px; font-weight: 700; color: #ff8a8a; }
+.pp-cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 54px; margin-top: 18px; border: 0; border-radius: 15px; background: var(--ig, #db2777); color: #fff; font-family: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.pp-cta svg { width: 19px; height: 19px; }
+.pp-nota { margin-top: 12px; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.52); }
+.pp-ola { padding: 8px 0 0; }
+.pp-ola > span { display: grid; place-items: center; width: 62px; height: 62px; margin: 0 auto 14px; border-radius: 99px; background: #3ddc97; color: #06210f; }
+.pp-ola > span svg { width: 32px; height: 32px; }
+.pp-planos { display: grid; gap: 16px; margin-top: 22px; text-align: left; }
+.pp-plano { position: relative; display: grid; gap: 3px; border-radius: 18px; border: 1.5px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); padding: 16px 14px 12px; color: #fff; }
+.pp-plano[data-destaque="true"] { border: 2px solid transparent; background: linear-gradient(var(--ov-painel, #15111d), var(--ov-painel, #15111d)) padding-box, var(--ig, #db2777) border-box; box-shadow: 0 18px 44px -18px rgba(var(--ov-a, 221,42,123), .9); }
+.pp-selo { position: absolute; top: -11px; left: 14px; border-radius: 99px; background: var(--ig, #db2777); font-size: 11px; font-weight: 800; letter-spacing: .05em; padding: 4px 11px; text-transform: uppercase; }
+.pp-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+.pp-linha em { font-style: normal; border-radius: 7px; background: #3ddc97; color: #06210f; font-size: 11.5px; font-weight: 800; padding: 3px 8px; }
+.pp-valor strong { font-family: var(--qv-fonte-titulo); font-size: 30px; line-height: 1.15; font-weight: 800; } .pp-valor small { font-size: 14px; color: rgba(255,255,255,.65); }
+.pp-total { font-size: 13px; color: rgba(255,255,255,.66); }
+.pp-extra { margin-top: 4px; font-size: 13px; font-weight: 700; color: rgb(var(--ov-c, 244,103,157)); }
+.pp-escolher { margin-top: 10px; display: block; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.24); text-align: center; font-size: 15px; font-weight: 800; padding: 11px 10px; }
+.pp-plano[data-destaque="true"] .pp-escolher { border: 0; background: var(--ig, #db2777); }
+.pp-plano[data-sem-link="true"] .pp-escolher { opacity: .5; font-size: 13px; }

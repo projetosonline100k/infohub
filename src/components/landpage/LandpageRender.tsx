@@ -5,20 +5,21 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { cn } from "@/lib/utils";
 import { comUtm, type Utm } from "@/lib/quiz/utm";
 import { BlocoVitrine } from "./BlocoVitrine";
+import type { LeadLandpage } from "./PopupPlanos";
 import { formatar } from "@/lib/landpage/formato";
 import { linkSeguro, videoEmbutido, type Bloco, type ConfigLandpage } from "@/lib/landpage/landpage";
 
 export type EventoLandpage = "play" | "metade" | "fim_video" | "cta";
 
-interface Props { mostrarTudo?: boolean; config: ConfigLandpage; utm?: Utm; onEvento?: (tipo: EventoLandpage) => void; className?: string }
+interface Props { mostrarTudo?: boolean; config: ConfigLandpage; utm?: Utm; onEvento?: (tipo: EventoLandpage) => void; onLead?: (l: LeadLandpage) => void; className?: string }
 
 // A mesma página serve o editor (prévia) e o link público (/p/<slug>). No editor `onEvento` não existe: nada é gravado.
-export function LandpageRender({ config, utm = {}, onEvento, className, mostrarTudo }: Props) {
+export function LandpageRender({ config, utm = {}, onEvento, onLead, className, mostrarTudo }: Props) {
   const escuro = config.escuro !== false;
   const cor = config.cor || "#16a34a";
   return (
     <div className={cn("mx-auto w-full space-y-10 px-5 py-8", config.blocos[0]?.tipo === "vitrine" && "pt-5", !config.fundo && (escuro ? "bg-[#0b0b0f]" : "bg-white"), escuro ? "text-white" : "text-neutral-900", className)} style={{ ["--lp-cor" as string]: cor, ...(config.fundo ? { background: config.fundo } : {}) }}>
-      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} /></Temporizado>)}
+      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} onLead={onLead} /></Temporizado>)}
     </div>
   );
 }
@@ -102,7 +103,7 @@ function Vsl({ b, cor, grifoVsl, utm, onEvento }: { b: Bloco; cor: string; grifo
   );
 }
 
-function BlocoView({ b, escuro, cor, grifo, utm, onEvento }: { b: Bloco; escuro: boolean; cor: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"] }) {
+function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead }: { b: Bloco; escuro: boolean; cor: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"]; onLead?: Props["onLead"] }) {
   const F = (t?: string) => formatar(t, grifo);
   const suave = escuro ? "text-white/70" : "text-neutral-600";
   const cartao = escuro ? "border-white/15 bg-white/5" : "border-neutral-200 bg-neutral-50";
@@ -168,6 +169,6 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento }: { b: Bloco; escuro:
       </section>
     );
     case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} />;
-    case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} /> : null;
+    case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} /> : null;
   }
 }

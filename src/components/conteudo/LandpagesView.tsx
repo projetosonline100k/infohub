@@ -71,6 +71,23 @@ export function LandpagesView({ clienteId, sinalCriar }: { clienteId: string; si
   );
 }
 
+/** Quem preencheu o "Ver planos" (também entra no CRM do projeto). */
+function ContatosDaPagina({ landpageId }: { landpageId: string }) {
+  const [lista, setLista] = useState<{ id: string; nome: string; whatsapp: string; email: string; plano: string | null; criado_em: string }[]>([]);
+  useEffect(() => {
+    void db.from("landpage_leads").select("id, nome, whatsapp, email, plano, criado_em").eq("landpage_id", landpageId).order("criado_em", { ascending: false }).limit(500).then(({ data }) => setLista(data ?? []));
+  }, [landpageId]);
+  if (!lista.length) return null;
+  return (
+    <details className="rounded-lg border bg-card px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium">{lista.length} contatos</summary>
+      <ul className="mt-2 max-h-72 divide-y overflow-y-auto">
+        {lista.map((l) => <li key={l.id} className="flex flex-wrap gap-x-3 py-1.5"><b>{l.nome}</b><span>{l.whatsapp}</span><span>{l.email}</span><span className="text-muted-foreground">{l.plano ? `escolheu ${l.plano}` : "não escolheu plano"} · {new Date(l.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span></li>)}
+      </ul>
+    </details>
+  );
+}
+
 interface Metricas { visitas: number; plays: number; metades: number; fins: number; cliques: number }
 
 function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => void }) {
@@ -146,6 +163,8 @@ function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => 
           <span><b>{metricas.visitas}</b> visitas</span><span><b>{metricas.plays}</b> deram play</span><span><b>{metricas.metades}</b> viram metade</span><span><b>{metricas.fins}</b> viram até o fim</span><span><b>{metricas.cliques}</b> cliques no botão ({taxa}%)</span>
         </p>
       )}
+
+      <ContatosDaPagina landpageId={lp.id} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,440px)_1fr]">
         <div className="space-y-2">
@@ -266,11 +285,21 @@ function CamposBloco({ b, mudar }: { b: Bloco; mudar: (f: (b: Bloco) => void) =>
       const c = (r: string, valor: string | undefined, f: (oferta: typeof o, v: string) => void) => <Rotulo r={r}><input className={campo} value={valor ?? ""} onChange={(e) => mudar((x) => f(x.vitrine!.oferta, e.target.value))} /></Rotulo>;
       return <>
         {c("Título", o.titulo, (x, v) => { x.titulo = v; })}
-        {c("Link de compra", o.cta_url, (x, v) => { x.cta_url = v; })}
+        {!o.vitrine?.planos && c("Link de compra", o.cta_url, (x, v) => { x.cta_url = v; })}
         {c("Texto do botão", o.cta_texto, (x, v) => { x.cta_texto = v; })}
-        {o.parcelas && c(`Valor da parcela (${o.parcelas.n}x)`, o.parcelas.valor, (x, v) => { x.parcelas!.valor = v; })}
-        {c("Preço à vista (barra de compra)", o.preco, (x, v) => { x.preco = v; })}
-        {c("Linha abaixo do preço", o.preco_sub, (x, v) => { x.preco_sub = v; })}
+        {o.vitrine?.planos ? o.vitrine.planos.map((p, i) => (
+          <div key={p.id} className="space-y-1.5 rounded-md border p-2">
+            <p className="text-sm font-semibold">Plano {p.nome}{p.destaque ? " (destaque)" : ""}</p>
+            {c("Valor total do período", p.preco, (x, v) => { x.vitrine!.planos![i].preco = v; })}
+            {c("Linha extra (ex.: ou 12x de R$ 10,03)", p.detalhe, (x, v) => { x.vitrine!.planos![i].detalhe = v; })}
+            {c("Link de compra", p.cta_url, (x, v) => { x.vitrine!.planos![i].cta_url = v; })}
+          </div>
+        )) : <>
+          {o.parcelas && c(`Valor da parcela (${o.parcelas.n}x)`, o.parcelas.valor, (x, v) => { x.parcelas!.valor = v; })}
+          {c("Preço à vista (barra de compra)", o.preco, (x, v) => { x.preco = v; })}
+          {c("Linha abaixo do preço", o.preco_sub, (x, v) => { x.preco_sub = v; })}
+        </>}
+        {o.vitrine?.planos && <p className="text-xs font-medium text-amber-600">Mudar o valor aqui não muda o checkout: altere nos dois lugares.</p>}
         {c("Garantia (fim da página)", o.garantia, (x, v) => { x.garantia = v; })}
         <p className="text-xs text-muted-foreground">Os outros textos, as telas e os recursos desta página são ajustados pelo Claude: peça no chat.</p>
       </>;
