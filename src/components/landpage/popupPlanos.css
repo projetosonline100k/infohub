@@ -4,7 +4,7 @@
 .pp:focus { outline: none; }
 .pp h2 { font-family: var(--qv-fonte-titulo); font-size: 23px; line-height: 1.2; font-weight: 800; padding: 0 26px; text-wrap: balance; }
 .pp-sub { margin-top: 8px; font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.74); }
-.pp-fechar { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: rgba(255,255,255,.08); color: #fff; border: 0; cursor: pointer; }
+.pp-fechar { position: sticky; z-index: 5; top: 0; float: right; margin: -14px -6px 0 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: rgba(40,52,78,.96); color: #fff; border: 0; cursor: pointer; }
 .pp-fechar svg { width: 18px; height: 18px; }
 .pp label { display: block; margin-top: 14px; text-align: left; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.82); }
 .pp input { display: block; width: 100%; margin-top: 6px; height: 50px; border-radius: 13px; border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; padding: 0 14px; font-size: 16px; font-weight: 400; font-family: inherit; }
@@ -36,3 +36,18 @@
 .pp-faixa span { flex: none; border-radius: 7px; background: #3ddc97; color: #06210f; font-size: 11px; font-weight: 800; padding: 4px 8px; text-transform: uppercase; }
 .pp-selos { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; margin: 16px 0 0; padding: 0; text-align: left; font-size: 12.5px; color: rgba(255,255,255,.75); }
 .pp-selos li { display: flex; gap: 6px; align-items: center; } .pp-selos svg { width: 14px; height: 14px; flex: none; color: #4ade80; }
+.pp-planos { scroll-margin-top: 20px; }
+.pp-garantia { margin-top: 28px; border-radius: 20px; background: #eefaf1; border: 2px solid #3ddc97; color: #10331d; padding: 22px 16px; }
+.pp-garantia svg { width: 62px; height: 62px; margin: 0 auto 8px; color: #1fa34a; }
+.pp-garantia h3 { font-family: var(--qv-fonte-titulo); font-size: 24px; line-height: 1.2; font-weight: 800; color: #12672f; text-wrap: balance; }
+.pp-garantia p { margin-top: 8px; font-size: 15px; line-height: 1.55; }
+.pp-bloco { display: grid; gap: 10px; margin-top: 30px; text-align: left; }
+.pp-bloco > h3 { font-family: var(--qv-fonte-titulo); font-size: 20px; line-height: 1.25; font-weight: 800; text-align: center; margin-bottom: 4px; }
+.pp-bloco figure, .pp-bloco details { margin: 0; border-radius: 15px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.045); padding: 13px 14px; }
+.pp-bloco blockquote { margin: 0; font-size: 14px; line-height: 1.55; }
+.pp-bloco figcaption { margin-top: 7px; font-size: 12px; font-weight: 700; color: rgb(var(--ov-c, 244,103,157)); }
+.pp-bloco summary { display: flex; justify-content: space-between; gap: 10px; list-style: none; cursor: pointer; font-size: 14.5px; font-weight: 700; }
+.pp-bloco summary::-webkit-details-marker { display: none; }
+.pp-bloco summary svg { width: 18px; height: 18px; flex: none; color: rgb(var(--ov-c, 244,103,157)); }
+.pp-bloco details[open] summary svg { transform: rotate(180deg); }
+.pp-bloco details p { margin-top: 8px; font-size: 13.5px; line-height: 1.55; color: rgba(255,255,255,.74); }

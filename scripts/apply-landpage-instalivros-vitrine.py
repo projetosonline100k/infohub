@@ -26,11 +26,16 @@ visual = {
 }
 
 
-def depoimentos(q):
+def todos_os_depoimentos(q):
     """Depoimentos reais: os mesmos que já estão na oferta publicada do quiz instalivros-v3."""
     q.execute("select estrutura_publicada->'oferta'->'depoimentos' from quizzes where slug = 'instalivros-v3'")
     d = q.fetchone()[0]
-    d = json.loads(d) if isinstance(d, str) else d
+    return json.loads(d) if isinstance(d, str) else d
+
+
+def depoimentos(q):
+    """Na página vão quatro; os outros aparecem na tela dos planos."""
+    d = todos_os_depoimentos(q)
     escolhidos = ('Bruno Pereira', 'FalaLucao', 'Perfeito pra escutar', 'Gabriel Venicio')
     return [x for x in d if any(k in x['nome'] + x['texto'] for k in escolhidos)]
 
@@ -88,6 +93,20 @@ oferta = {
         'botao_curto': 'Desbloquear 🔓',
         'barra_rotulo': 'Acesso completo',
         'botao_planos': 'Quero ter acesso ao Instalivros',
+        'depois_dos_planos': {
+            'garantia': {'titulo': '30 dias de garantia para testar sem risco',
+                         'texto': 'Entre, escolha seus livros, ouça e leia. Se em até 30 dias você achar que não é para você, peça o reembolso e devolvemos o seu dinheiro.'},
+            'depoimentos_titulo': 'Quem já usa o Instalivros',
+            'faq_titulo': 'Ficou com alguma dúvida?',
+            'faq': [
+                {'pergunta': 'Como funciona a garantia de 30 dias?', 'resposta': 'Você tem 30 dias para testar. Se não gostar, peça o reembolso pelo e-mail suporte@instalivros.com e devolvemos o seu dinheiro.'},
+                {'pergunta': 'Como recebo o acesso?', 'resposta': 'Depois que o pagamento é aprovado, você recebe por e-mail as informações para entrar no app. Use um e-mail que você acessa.'},
+                {'pergunta': 'Quais são as formas de pagamento?', 'resposta': 'Você paga no cartão ou no Pix, em um checkout seguro.'},
+                {'pergunta': 'Qual a diferença entre os planos?', 'resposta': 'O que muda é o período de acesso e o valor por mês. O anual é o mais vantajoso e é nele que vêm os 2 bônus.'},
+                {'pergunta': 'A assinatura renova?', 'resposta': 'Sim, ela renova ao fim de cada período. Se tiver dúvida sobre cancelamento, fale com a gente em suporte@instalivros.com.'},
+                {'pergunta': 'Dá para usar sem internet?', 'resposta': 'Sim. O app tem acesso offline para ler ou ouvir.'},
+            ],
+        },
         # Valores conferidos nos checkouts em 01/12/2026. O Davi vai ajustar; valor aqui e no checkout têm que ser o mesmo.
         'planos': [
             {'id': 'trimestral', 'nome': 'Trimestral', 'meses': 3, 'preco': 'R$ 39,90', 'detalhe': 'ou 3x de R$ 14,24', 'cta_url': 'https://chk.eduzz.com/7WXGJPDG0A'},
@@ -138,6 +157,7 @@ c = connect()
 try:
     q = c.cursor()
     oferta['depoimentos'] = depoimentos(q)
+    oferta['vitrine']['depois_dos_planos']['depoimentos'] = [x for x in todos_os_depoimentos(q) if x not in oferta['depoimentos']]
     config = {'escuro': True, 'fundo': FUNDO, 'cor': '#007CE8',
               'blocos': [{'id': 'vitrine1', 'tipo': 'vitrine', 'titulo': 'Oferta do Instalivros', 'vitrine': {'visual': visual, 'oferta': oferta}}]}
     texto = json.dumps(config, ensure_ascii=False)

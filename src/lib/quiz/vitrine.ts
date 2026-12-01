@@ -8,6 +8,12 @@ export interface ConfigVitrine {
   /** Cores de outra marca. `a`, `b` e `claro` são "r,g,b". Sem isso, vale o degradê do Instagram. */
   cores?: { degrade?: string; a?: string; b?: string; claro?: string; forte?: string; painel?: string; barra?: string };
   /** Linha pequena da barra de compra, acima do preço. */ barra_rotulo?: string;
+  /** Abaixo dos planos, no pop-up: garantia em destaque, depoimentos e dúvidas. */
+  depois_dos_planos?: {
+    garantia?: { titulo: string; texto: string };
+    depoimentos_titulo?: string; depoimentos?: { nome: string; texto: string }[];
+    faq_titulo?: string; faq?: { pergunta: string; resposta: string }[];
+  };
   /** Com planos, a página não mostra preço: o botão abre o pop-up (contato → boas-vindas → planos). Só a land page usa. */
   planos?: PlanoVitrine[]; /** Rótulo do botão que abre o pop-up. */ botao_planos?: string;
   /** Quadro de campanha logo acima de cada cartão de preço, no formato do "cupom aplicado": frase, nome da oferta e selo. */
@@ -46,6 +52,19 @@ export function erroDoContato(c: ContatoVitrine): string | null {
   if (d.length < 10 || d.length > 15) return "Confira o WhatsApp, com DDD.";
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email.trim())) return "Confira o seu e-mail.";
   return null;
+}
+/** Checkouts que preenchem o formulário pelo link (conferido em 01/12: Kiwify e Eduzz aceitam name, email e phone). */
+const CHECKOUTS_QUE_PREENCHEM = ["pay.kiwify.com.br", "chk.eduzz.com"];
+/** Leva os dados do pop-up para o checkout. Só para esses endereços: dado de cliente não vai no link para outro site. */
+export function comDadosDoComprador(url: string, c: ContatoVitrine): string {
+  let u: URL;
+  try { u = new URL(url); } catch { return url; }
+  if (u.protocol !== "https:" || !CHECKOUTS_QUE_PREENCHEM.includes(u.hostname)) return url;
+  let fone = c.whatsapp.replace(/\D/g, "");
+  if (fone.length > 11 && fone.startsWith("55")) fone = fone.slice(2);   // o checkout já mostra o +55
+  const dados = { name: c.nome.trim(), email: c.email.trim().toLowerCase(), phone: fone };
+  for (const [k, v] of Object.entries(dados)) if (v) u.searchParams.set(k, v);
+  return u.toString();
 }
 /** `cores` → variáveis CSS da vitrine; só entra o que foi informado. */
 export const variaveisDaVitrine = (c: ConfigVitrine["cores"] = {}) => Object.fromEntries(
