@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LandpageRender, type EventoLandpage } from "@/components/landpage/LandpageRender";
 import type { LeadLandpage } from "@/components/landpage/PopupPlanos";
+import { separarAfiliado, utmDoLinkDeAfiliado } from "@/lib/landpage/linkAfiliado";
 import { utmDaUrl } from "@/lib/quiz/utm";
 import type { ConfigLandpage } from "@/lib/landpage/landpage";
 
@@ -14,26 +15,37 @@ export default function LandpagePublica() {
   const [carregando, setCarregando] = useState(true);
   const sessao = useRef(crypto.randomUUID());
   const utm = useRef(utmDaUrl(window.location.search));
+  const pagina_slug = useRef(slug);   // no link de afiliado, é o endereço da página sem o nome dele
 
   const evento = useCallback((tipo: "visita" | EventoLandpage) => {
     // .then(): o builder do Supabase só envia a chamada quando alguém consome o resultado
-    void supabase.rpc("landpage_evento" as never, { p_slug: slug, p_sessao: sessao.current, p_tipo: tipo, p_utm: utm.current } as never).then(() => undefined);
+    void supabase.rpc("landpage_evento" as never, { p_slug: pagina_slug.current, p_sessao: sessao.current, p_tipo: tipo, p_utm: utm.current } as never).then(() => undefined);
   }, [slug]);
 
   // Contato do "Ver planos": grava no primeiro passo e de novo com o plano escolhido (mesma sessão, mesma linha).
   const contato = useCallback((l: LeadLandpage) => {
-    void supabase.rpc("landpage_lead" as never, { p_slug: slug, p_sessao: sessao.current, p_nome: l.nome, p_email: l.email, p_whatsapp: l.whatsapp, p_plano: l.plano ?? null, p_utm: utm.current } as never)
+    void supabase.rpc("landpage_lead" as never, { p_slug: pagina_slug.current, p_sessao: sessao.current, p_nome: l.nome, p_email: l.email, p_whatsapp: l.whatsapp, p_plano: l.plano ?? null, p_utm: utm.current } as never)
       .then(({ error }) => { if (error) console.error("Contato da land page não foi gravado", error.message); });
   }, [slug]);
 
   useEffect(() => {
-    void supabase.rpc("landpage_publica" as never, { p_slug: slug } as never).then(({ data }) => {
-      const p = data as { nome: string; config: ConfigLandpage } | null;
+    const buscar = async (endereco: string) => {
+      const { data } = await supabase.rpc("landpage_publica" as never, { p_slug: endereco } as never);
+      return data as { nome: string; config: ConfigLandpage } | null;
+    };
+    void (async () => {
+      let p = await buscar(slug);
+      pagina_slug.current = slug;
+      const link = p ? null : separarAfiliado(slug);
+      if (link) {
+        p = await buscar(link.pagina);
+        if (p) { pagina_slug.current = link.pagina; utm.current = utmDoLinkDeAfiliado(utmDaUrl(window.location.search), link.codigo); }
+      }
       setPagina(p?.config?.blocos?.length ? p : null);
       setCarregando(false);
       if (p?.nome) document.title = p.nome;
       if (p?.config?.blocos?.length) evento("visita");
-    });
+    })();
   }, [slug, evento]);
 
   if (carregando) return <div className="flex min-h-[100dvh] items-center justify-center bg-[#0b0b0f]"><Loader2 className="h-5 w-5 animate-spin text-white/50" /></div>;

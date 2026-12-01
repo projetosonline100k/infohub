@@ -9,10 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ConversaAvulsa } from "@/components/assistant/tabs/WhatsappConversas";
 import { cn } from "@/lib/utils";
-import { achaNoCrm, agruparPorPessoa, contatosParaPlanilha, filtrarContatos, origemDoContato, resumoDosContatos, type ContatoDaPagina, type EtapaCrm, type FiltroContato, type PessoaContato, type PessoaCrm } from "@/lib/landpage/contatos";
+import { achaNoCrm, agruparPorPessoa, contatosParaPlanilha, filtrarContatos, origemDoContato, porAfiliado, resumoDosContatos, type ContatoDaPagina, type EtapaCrm, type FiltroContato, type PessoaContato, type PessoaCrm } from "@/lib/landpage/contatos";
 
 const db = supabase as unknown as SupabaseClient;   // tabelas ainda fora dos tipos gerados
-export interface DadosContatos { contatos: ContatoDaPagina[]; visitas: number; cliques: number; etapas: EtapaCrm[]; crm: PessoaCrm[] }
+export interface DadosContatos { contatos: ContatoDaPagina[]; visitas: number; cliques: number; etapas: EtapaCrm[]; crm: PessoaCrm[]; visitasDeAfiliado: (Record<string, string> | null)[] }
 /** Projeto sem número próprio atende pelo número do Davi. Isso vale só para abrir a conversa: não muda o número do projeto. */
 const CONTA_PADRAO = "pessoal";
 
@@ -28,15 +28,16 @@ export function ContatosLandpage({ landpageId, clienteId, nome, onVoltar }: { la
 
   const carregar = useCallback(async () => {
     const eventos = (tipo: string) => db.from("landpage_eventos").select("id", { count: "exact", head: true }).eq("landpage_id", landpageId).eq("tipo", tipo);
-    const [lista, visitas, cliques, etapas, crm] = await Promise.all([
+    const [lista, visitas, cliques, etapas, crm, deAfiliado] = await Promise.all([
       db.from("landpage_leads").select("id, nome, email, whatsapp, plano, utm, criado_em").eq("landpage_id", landpageId).order("criado_em", { ascending: false }).limit(1000),
       eventos("visita"), eventos("cta"),
       db.from("crm_etapas").select("id, chave, nome, ordem").eq("cliente_id", clienteId).order("ordem"),
       db.from("crm_pessoas").select("id, etapa_id, email, telefone").eq("cliente_id", clienteId).order("ultima_interacao_em", { ascending: false }).limit(1000),
+      db.from("landpage_eventos").select("utm").eq("landpage_id", landpageId).eq("tipo", "visita").like("utm->>utm_content", "aff_%").order("criado_em", { ascending: false }).limit(1000),
     ]);
-    if (lista.error || visitas.error || cliques.error || etapas.error || crm.error) { setFalhou(true); return; }
+    if (lista.error || visitas.error || cliques.error || etapas.error || crm.error || deAfiliado.error) { setFalhou(true); return; }
     setFalhou(false);
-    setDados({ contatos: (lista.data ?? []) as ContatoDaPagina[], visitas: visitas.count ?? 0, cliques: cliques.count ?? 0, etapas: (etapas.data ?? []) as EtapaCrm[], crm: (crm.data ?? []) as PessoaCrm[] });
+    setDados({ contatos: (lista.data ?? []) as ContatoDaPagina[], visitas: visitas.count ?? 0, cliques: cliques.count ?? 0, etapas: (etapas.data ?? []) as EtapaCrm[], crm: (crm.data ?? []) as PessoaCrm[], visitasDeAfiliado: ((deAfiliado.data ?? []) as { utm: Record<string, string> | null }[]).map((x) => x.utm) });
     setAtualizado(new Date());
   }, [landpageId, clienteId]);
 
@@ -71,13 +72,14 @@ const seloDoPlano = (c: PessoaContato) => (
   <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", c.plano ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/15 text-amber-700 dark:text-amber-300")}>{c.plano ? `Clicou no ${c.plano}` : "Não clicou em plano"}</span>
 );
 
-export function PainelContatos({ contatos, visitas, cliques, etapas, crm, conta, onMover }: DadosContatos & { conta: string | null; onMover: (pessoaCrm: string, etapa: string) => void }) {
+export function PainelContatos({ contatos, visitas, cliques, etapas, crm, visitasDeAfiliado, conta, onMover }: DadosContatos & { conta: string | null; onMover: (pessoaCrm: string, etapa: string) => void }) {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroContato>("todos");
   const [modo, setModo] = useState<"lista" | "quadro">("lista");
   const [aberto, setAberto] = useState<string | null>(null);
   const pessoas = agruparPorPessoa(contatos);
   const r = resumoDosContatos(pessoas);
+  const afiliados = porAfiliado(pessoas, visitasDeAfiliado);
   const visiveis = filtrarContatos(pessoas, busca, filtro) as PessoaContato[];
   const etapaDe = (c: PessoaContato) => etapas.find((e) => e.id === achaNoCrm(c, crm)?.etapa_id) ?? etapas.find((e) => e.chave === "novo");
   const colunas = etapas.filter((e) => ETAPAS_DO_QUADRO.includes(e.chave ?? "") || visiveis.some((c) => etapaDe(c)?.id === e.id));
@@ -105,6 +107,16 @@ export function PainelContatos({ contatos, visitas, cliques, etapas, crm, conta,
         {cartao("Não clicaram em plano", r.semPlano, "vale chamar")}
         {cartao("Visitas na página", visitas, `${cliques} clicaram no botão`)}
       </div>
+      {!!afiliados.length && (
+        <div className="rounded-xl border bg-card p-3 text-sm">
+          <p className="mb-1.5 font-semibold">Por link de afiliado</p>
+          <ul className="space-y-1">{afiliados.map((a) => (
+            <li key={a.codigo}><button type="button" className="flex w-full flex-wrap gap-x-3 text-left hover:underline" title="Filtrar por este link" onClick={() => setBusca(a.codigo)}>
+              <b className="min-w-24 capitalize">{a.codigo}</b><span>{a.visitas} visitas</span><span>{a.pessoas} pessoas</span><span>{a.clicaramPlano} clicaram em plano</span>
+            </button></li>
+          ))}</ul>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input className="min-w-0 flex-1 rounded-md border bg-background px-2.5 py-1.5 text-sm" placeholder="Buscar por nome, e-mail ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar contato" />
         {([["todos", "Todos"], ["sem_plano", "Sem plano"], ["com_plano", "Clicaram em plano"]] as const).map(([id, rotulo]) => (

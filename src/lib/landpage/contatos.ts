@@ -24,7 +24,7 @@ export function agruparPorPessoa(lista: ContatoDaPagina[]): PessoaContato[] {
     const chave = chaveDoTelefone(c.whatsapp) ?? c.email.toLowerCase();
     const ja = pessoas.get(chave);
     if (!ja) pessoas.set(chave, { ...c, vezes: 1 });
-    else { ja.vezes += 1; ja.plano ??= c.plano; ja.utm ??= c.utm; }
+    else { ja.vezes += 1; ja.plano ??= c.plano; if (!ja.utm || (!afiliadoDaUtm(ja.utm) && afiliadoDaUtm(c.utm))) ja.utm = c.utm ?? ja.utm; }
   }
   return [...pessoas.values()];
 }
@@ -42,11 +42,23 @@ export function resumoDosContatos(lista: ContatoDaPagina[], agora = new Date()) 
 export function filtrarContatos(lista: ContatoDaPagina[], busca: string, filtro: FiltroContato) {
   const q = busca.trim().toLowerCase(), digitos = q.replace(/\D/g, "");
   return lista.filter((c) => (filtro === "todos" || (filtro === "com_plano") === !!c.plano)
-    && (!q || c.nome.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || (digitos.length >= 4 && c.whatsapp.includes(digitos))));
+    && (!q || c.nome.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || (afiliadoDaUtm(c.utm)?.includes(q) ?? false) || (digitos.length >= 4 && c.whatsapp.includes(digitos))));
 }
 
 /** De onde a pessoa veio, pelas UTMs do link. */
-export const origemDoContato = (c: ContatoDaPagina) => [c.utm?.utm_source, c.utm?.utm_campaign, c.utm?.utm_content].filter(Boolean).join(" · ") || "sem origem no link";
+export const origemDoContato = (c: ContatoDaPagina) => {
+  const afiliado = afiliadoDaUtm(c.utm);
+  return afiliado ? `link de afiliado: ${afiliado}` : [c.utm?.utm_source, c.utm?.utm_campaign, c.utm?.utm_content].filter(Boolean).join(" · ") || "sem origem no link";
+};
+export const afiliadoDaUtm = (utm: Record<string, string> | null | undefined) => /^aff_([a-z0-9]{3,24})$/i.exec(utm?.utm_content ?? "")?.[1].toLowerCase() ?? null;
+/** Quanto cada link de afiliado trouxe. `visitas` são as UTMs das visitas. */
+export function porAfiliado(pessoas: ContatoDaPagina[], visitas: (Record<string, string> | null)[]) {
+  const r = new Map<string, { codigo: string; visitas: number; pessoas: number; clicaramPlano: number }>();
+  const de = (codigo: string) => r.get(codigo) ?? r.set(codigo, { codigo, visitas: 0, pessoas: 0, clicaramPlano: 0 }).get(codigo)!;
+  for (const u of visitas) { const a = afiliadoDaUtm(u); if (a) de(a).visitas += 1; }
+  for (const c of pessoas) { const a = afiliadoDaUtm(c.utm); if (a) { de(a).pessoas += 1; if (c.plano) de(a).clicaramPlano += 1; } }
+  return [...r.values()].sort((a, b) => b.pessoas - a.pessoas || b.visitas - a.visitas);
+}
 
 /** Número com o 55, para abrir a conversa. */
 export const numeroParaWhatsapp = (n: string) => (n.length <= 11 ? `55${n}` : n);

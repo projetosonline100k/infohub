@@ -1,6 +1,7 @@
 import test from "node:test";
+import { separarAfiliado, utmDoLinkDeAfiliado } from "../src/lib/landpage/linkAfiliado.ts";
 import assert from "node:assert/strict";
-import { resumoDosContatos, filtrarContatos, contatosParaPlanilha, numeroParaWhatsapp, origemDoContato, agruparPorPessoa, idsDeConversa, achaNoCrm } from "../src/lib/landpage/contatos.ts";
+import { resumoDosContatos, filtrarContatos, contatosParaPlanilha, numeroParaWhatsapp, origemDoContato, agruparPorPessoa, idsDeConversa, achaNoCrm, porAfiliado } from "../src/lib/landpage/contatos.ts";
 
 const agora = new Date(2026, 11, 1, 15);
 const lista = [
@@ -47,4 +48,18 @@ test("acha a pessoa no CRM pelo telefone ou, sem ele, pelo e-mail", () => {
   assert.equal(achaNoCrm(c, crm).id, "t");
   assert.equal(achaNoCrm(c, [crm[0]]).id, "e");
   assert.equal(achaNoCrm(c, []), undefined);
+});
+
+test("link de afiliado: separa o nome do fim e marca sem apagar a UTM do anúncio", () => {
+  assert.deepEqual(separarAfiliado("instalivros-oferta-sergio"), { pagina: "instalivros-oferta", codigo: "sergio" });
+  assert.deepEqual(separarAfiliado("instalivros-oferta-S\u00e9rgio"), { pagina: "instalivros-oferta", codigo: "sergio" });
+  assert.equal(separarAfiliado("abc"), null);
+  assert.deepEqual(utmDoLinkDeAfiliado({}, "sergio"), { utm_source: "afiliado", utm_medium: "link", utm_content: "aff_sergio" });
+  const comAnuncio = utmDoLinkDeAfiliado({ utm_source: "FB", utm_content: "video1" }, "sergio");
+  assert.deepEqual([comAnuncio.utm_source, comAnuncio.utm_content, comAnuncio.utm_term], ["FB", "aff_sergio", "video1"]);
+});
+test("soma por afiliado", () => {
+  const p = [{ id: "1", nome: "A", email: "a@x.com", whatsapp: "11900000001", plano: "Anual", utm: { utm_content: "aff_sergio" }, criado_em: "2026-12-01T10:00:00Z" }];
+  assert.deepEqual(porAfiliado(p, [{ utm_content: "aff_sergio" }, { utm_content: "aff_sergio" }, null]), [{ codigo: "sergio", visitas: 2, pessoas: 1, clicaramPlano: 1 }]);
+  assert.equal(origemDoContato(p[0]), "link de afiliado: sergio");
 });
