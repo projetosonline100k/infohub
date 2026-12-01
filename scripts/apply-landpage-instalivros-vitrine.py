@@ -1,0 +1,143 @@
+"""Cria (ou atualiza o RASCUNHO) da land page do Instalivros no estilo vitrine. Não publica: `publicada` e `status` ficam como estão.
+
+Uso: python3 scripts/apply-landpage-instalivros-vitrine.py
+"""
+import json
+from migration_db import connect
+
+CLIENTE = 'e354f4be-8a8d-4c34-8f47-f85e5981b8d3'
+NOME = 'Instalivros · Oferta (vitrine)'
+SLUG = 'instalivros-oferta'
+ARMAZEM = 'https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy'
+APP = '/quiz/instalivros'
+AZUL = 'linear-gradient(100deg,#27B6FF 0%,#1788F5 50%,#0A68E0 100%)'
+FUNDO = ('linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px) 0 0/64px 64px, '
+         'linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px) 0 0/64px 64px, #030A18')
+
+visual = {
+    'ok': '#3DDC97', 'base': '#030A18', 'card': '#0C1830', 'barra': '#030A18', 'botao': AZUL, 'botao_texto': '#FFFFFF',
+    'texto': '#F2F6FF', 'texto_2': '#A9B6D1', 'destaque': '#4DB3FF', 'borda_card': '#1C2D4F', 'fundo_css': FUNDO,
+    'cartao': {'raio': 24, 'borda': '#1C2D4F', 'fundo': '#0C1830', 'sombra': '0 18px 50px rgba(0,0,0,.45)'},
+    'fontes_url': 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap',
+    'fonte_texto': '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+    'fonte_titulo': '"Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif',
+    'marca': {'antes': 'Insta', 'destaque': 'livros', 'rodape': '© Instalivros · CNPJ 34.278.071/0001-72',
+              'imagem': f'{ARMAZEM}/5e78e624-f95c-40a8-b815-86901e731699/9d9f59a8-98f6-4b27-a11c-081aa3ce2739/logo-instalivros.png'},
+}
+
+
+def depoimentos(q):
+    """Depoimentos reais: os mesmos que já estão na oferta publicada do quiz instalivros-v3."""
+    q.execute("select estrutura_publicada->'oferta'->'depoimentos' from quizzes where slug = 'instalivros-v3'")
+    d = q.fetchone()[0]
+    d = json.loads(d) if isinstance(d, str) else d
+    escolhidos = ('Bruno Pereira', 'FalaLucao', 'Perfeito pra escutar', 'Gabriel Venicio')
+    return [x for x in d if any(k in x['nome'] + x['texto'] for k in escolhidos)]
+
+
+oferta = {
+    'titulo': 'Desbloqueie o acesso completo ao Instalivros e aprenda o essencial de um livro em cerca de 20 minutos, onde você estiver.',
+    'prova_social': 'Mais de 950 resumos em áudio e texto, direto no seu celular. 📲',
+    'cta_texto': 'Desbloquear meu acesso completo 🔓',
+    'cta_url': 'https://pay.kiwify.com.br/8yXfEl7',
+    'video': {'titulo': 'Veja o Instalivros por dentro',
+              'url': f'{ARMAZEM}/dccceb2d-e90d-4d86-be86-1aae7597de10/714e4b90-b5a5-47d4-a3cc-abff47b16e5c/oferta-nova.mp4',
+              'poster': f'{ARMAZEM}/dccceb2d-e90d-4d86-be86-1aae7597de10/54c24f6a-21ba-4976-85cf-0636a6149839/oferta-nova-capa.webp'},
+    'recebe_titulo': 'Tudo o que você desbloqueia 🔓',
+    'bonus_titulo': 'E ainda leva 2 bônus 🎁',
+    'bonus': [
+        {'titulo': 'Leitura Express', 'texto': 'Aprenda leitura dinâmica na prática, para avançar mais rápido também nos livros que você ler inteiros.'},
+        {'titulo': 'MindHacker', 'texto': 'Videoaulas com o método de aprendizado do Dr. Ângelo Thomaz para memorizar melhor o que você lê.'},
+    ],
+    'comparativo': {
+        'titulo': '“Tá, mas por que não ler o livro inteiro?”',
+        'colunas': {'comum': 'Jeito comum', 'nosso': 'No Instalivros'},
+        'linhas': [
+            {'comum': 'Semanas no mesmo livro', 'nosso': 'As ideias principais em cerca de 20 minutos'},
+            {'comum': 'Precisa parar para ler', 'nosso': 'Ouve no trânsito ou no treino'},
+            {'comum': 'Comprar sem saber se vale', 'nosso': 'Conhece antes de escolher o que ler inteiro'},
+        ],
+        'fecho': 'O resumo não substitui o livro. Ele te ajuda a começar.',
+    },
+    'objecao': {
+        'titulo': 'Já comprou livro que está parado até hoje?',
+        'texto': 'Então não precisa acreditar na gente agora. **Teste e tire sua própria conclusão.**',
+        'passos': ['Escolha um livro de um assunto que você precisa agora', 'Ouça ou leia o resumo', 'Em até 30 dias, decida se é pra você'],
+        'garantia': '**Não gostou? Peça o reembolso** e devolvemos o seu dinheiro.',
+    },
+    'preco_rotulo': 'ACESSO COMPLETO · 1 ANO',
+    'parcelas': {'n': 12, 'valor': 'R$ 10,03'},
+    'preco': 'R$ 97,00',
+    'preco_sub': 'ou R$ 97,00 à vista',
+    'selos': ['Pagamento seguro', '30 dias de garantia', '950+ livros', 'Acesso por 1 ano'],
+    'depoimentos_titulo': 'Quem usa o Instalivros conta',
+    'faq': [
+        {'pergunta': 'O que eu recebo?', 'resposta': 'Acesso a mais de 950 resumos de livros no app, em áudio e em texto.'},
+        {'pergunta': 'O resumo substitui o livro completo?', 'resposta': 'Não. Ele é para aproveitar o tempo livre e aprender as ideias principais. Se um livro te marcar, vale ler a versão completa.'},
+        {'pergunta': 'Dá para usar sem internet?', 'resposta': 'Sim. Você tem acesso offline para ler ou ouvir.'},
+        {'pergunta': 'É mensalidade?', 'resposta': 'Não. É um plano anual: R$ 97,00 à vista, ou em 12x de R$ 10,03 no cartão, com acréscimo.'},
+        {'pergunta': 'E se eu não gostar?', 'resposta': 'Você tem 30 dias de garantia.'},
+        {'pergunta': 'Onde faço o pagamento?', 'resposta': 'No checkout da Kiwify, que abre ao tocar no botão de compra.'},
+    ],
+    'fechamento_titulo': 'Seu próximo livro está a um toque',
+    'fechamento': 'Hoje você ainda vai ter um tempo parado. Desbloqueie o Instalivros e use parte dele para aprender.',
+    'garantia': 'Garantia de 30 dias. Se não gostar, devolvemos o seu dinheiro.',
+    'vitrine': {
+        'selo': '🔓 Seu acesso ao Instalivros',
+        'destaque': 'o essencial de um livro em cerca de 20 minutos',
+        'chamada': 'Veja tudo o que você desbloqueia',
+        'preco_titulo': 'Desbloqueie agora',
+        'botao_curto': 'Desbloquear 🔓',
+        'barra_rotulo': 'Acesso por 1 ano',
+        'faixa': {'titulo': 'Sua condição especial foi aplicada!', 'nome': 'Condição especial Instalivros', 'selo': 'Ativa'},
+        'cores': {'degrade': AZUL, 'a': '0,124,232', 'b': '0,71,194', 'claro': '77,179,255', 'forte': '#0062C4', 'painel': '#08142B', 'barra': 'rgba(6,16,36,.94)'},
+        'telas': [
+            {'url': f'{APP}/app-inicio.jpg', 'legenda': 'Um livro grátis por dia'},
+            {'url': f'{APP}/app-biblioteca.jpg', 'legenda': 'Escolha o assunto'},
+            {'url': f'{APP}/app-livro.jpg', 'legenda': 'Leia ou dê o play'},
+            {'url': f'{APP}/app-ouvir.jpg', 'legenda': 'Ouça onde estiver'},
+        ],
+        'porque': {
+            'titulo': 'Por que aprender com resumos funciona?',
+            'abertura': 'Pensa em quantas vezes você disse que ia ler. **O difícil quase sempre é começar.**',
+            'itens': [
+                {'icone': '⏱️', 'titulo': 'Cabe no seu dia', 'texto': 'Cerca de 20 minutos entram numa ida ao trabalho, num treino ou antes de dormir.'},
+                {'icone': '🎧', 'titulo': 'Dá para ouvir', 'texto': 'Com o áudio, você aprende mesmo com as mãos e os olhos ocupados.'},
+                {'icone': '🎯', 'titulo': 'Você vai direto ao que precisa', 'texto': 'Dinheiro, foco, hábitos, carreira: escolha o assunto que resolve a sua fase.'},
+                {'icone': '🔁', 'titulo': 'É curto para repetir', 'texto': 'Gostou de uma ideia? Ouça de novo quantas vezes quiser.'},
+            ],
+            'fecho': '**Mas só ouvir não basta.** Escolha uma ideia de cada resumo e **aplique no mesmo dia.**',
+        },
+        'recursos': [
+            {'icone': '📚', 'titulo': '950+ livros resumidos', 'texto': 'Produtividade, marketing, empreendedorismo e desenvolvimento pessoal.', 'imagem': f'{APP}/app-biblioteca.jpg', 'foco': 40},
+            {'icone': '🎧', 'titulo': 'Áudio e texto', 'texto': 'Ouça ou leia o mesmo livro, do jeito que combinar com a hora.', 'imagem': f'{APP}/app-ouvir.jpg', 'foco': 22},
+            {'icone': '🎁', 'titulo': 'Livro grátis do dia', 'texto': 'Abra o app e comece pela indicação do dia.', 'imagem': f'{APP}/app-inicio.jpg', 'foco': 28},
+            {'icone': '✈️', 'titulo': 'Funciona offline', 'texto': 'Leia ou ouça em qualquer lugar, mesmo sem internet.'},
+            {'icone': '🆕', 'titulo': 'Resumos novos todo mês', 'texto': 'Sem pagar a mais por eles.'},
+            {'icone': '💬', 'titulo': 'Suporte pelo WhatsApp', 'texto': 'Para tirar suas dúvidas.'},
+        ],
+    },
+}
+
+c = connect()
+try:
+    q = c.cursor()
+    oferta['depoimentos'] = depoimentos(q)
+    config = {'escuro': True, 'fundo': FUNDO, 'cor': '#007CE8',
+              'blocos': [{'id': 'vitrine1', 'tipo': 'vitrine', 'titulo': 'Oferta do Instalivros', 'vitrine': {'visual': visual, 'oferta': oferta}}]}
+    texto = json.dumps(config, ensure_ascii=False)
+    q.execute('select id, cliente_id from landpages where slug = %s', (SLUG,))
+    existe = q.fetchone()
+    if existe:
+        assert str(existe[1]) == CLIENTE, 'esse link é de outro projeto'
+        q.execute('update landpages set config = %s::jsonb where id = %s', (texto, existe[0]))
+    else:
+        q.execute('insert into landpages (cliente_id, user_id, nome, slug, config) select id, user_id, %s, %s, %s::jsonb from clientes where id = %s', (NOME, SLUG, texto, CLIENTE))
+    q.execute('select nome, slug, status, publicada is null, user_id is not null, jsonb_array_length(config->\'blocos\') from landpages where slug = %s', (SLUG,))
+    print('RASCUNHO_OK', q.fetchone(), 'depoimentos:', len(oferta['depoimentos']))
+    c.commit()
+except Exception:
+    c.rollback()
+    raise
+finally:
+    c.close()

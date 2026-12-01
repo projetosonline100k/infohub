@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ElementType, type ReactNode } from "react";
 import { Check, ChevronDown, ShieldCheck, X } from "lucide-react";
 import type { EstruturaQuiz } from "@/lib/quiz/quiz";
-import { negritoEmPartes, separarDestaque } from "@/lib/quiz/vitrine";
+import { negritoEmPartes, separarDestaque, variaveisDaVitrine } from "@/lib/quiz/vitrine";
 import "./ofertaVitrine.css";
 
 type Texto = (p: { caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string }) => ReactNode;
@@ -54,7 +54,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     </>
   );
   return (
-    <div className="ov">
+    <div className="ov" style={variaveisDaVitrine(v.cores)}>
       <header ref={topo} className="ov-topo">
         <T caminho={`${b}.selo`} valor={v.selo} className="ov-selo" />
         <h1>{editar ? <T caminho="oferta.titulo" valor={o.titulo} /> : <>{antes}<em>{destaque}</em>{depois}</>}</h1>
@@ -190,7 +190,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       </section>
       {whatsapp}
 
-      {!editar && <div className="ov-barra" data-on={barra}><div><small>Acesso por 1 ano</small><b>{parcela}</b></div>{botao(v.botao_curto)}</div>}
+      {!editar && <div className="ov-barra" data-on={barra}><div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>{botao(v.botao_curto)}</div>}
     </div>
   );
 }

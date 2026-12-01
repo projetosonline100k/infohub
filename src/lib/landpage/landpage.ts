@@ -1,7 +1,8 @@
 // Land page (25/11/2026): página comprida em blocos, com VSL. `ConfigLandpage` é o que fica em landpages.config (rascunho) e landpages.publicada.
+import type { EstruturaQuiz, VisualQuiz } from "@/lib/quiz/quiz";
 import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 
-export type TipoBloco = "vsl" | "titulo" | "texto" | "imagem" | "lista" | "depoimentos" | "apresentacao" | "preco" | "faq" | "botao";
+export type TipoBloco = "vsl" | "titulo" | "texto" | "imagem" | "lista" | "depoimentos" | "apresentacao" | "preco" | "faq" | "botao" | "vitrine";
 export interface Bloco {
   id: string; tipo: TipoBloco;
   fundo?: string;                            // qualquer bloco: cor de fundo só dele (vazio = a da página)
@@ -16,7 +17,10 @@ export interface Bloco {
   itens?: string[];                          // lista
   depoimentos?: { nome: string; texto: string; foto?: string }[];
   faq?: { p: string; r: string }[];
+  vitrine?: PaginaVitrine;                   // vitrine: a página de oferta inteira (app no celular, recursos, preço)
 }
+/** Mesmo formato da oferta em vitrine do quiz: `oferta.vitrine` guarda telas, recursos e cores. */
+export interface PaginaVitrine { visual: VisualQuiz; oferta: NonNullable<EstruturaQuiz["oferta"]> }
 export interface ConfigLandpage { cor?: string; escuro?: boolean; fundo?: string; grifo?: string; blocos: Bloco[] }
 export interface LandpageResumo { id: string; nome: string; slug: string; status: "rascunho" | "publicado" | "pausado"; config: ConfigLandpage; publicada: ConfigLandpage | null; publicado_em: string | null; criado_em: string }
 
@@ -25,7 +29,7 @@ export const novoId = () => Math.random().toString(36).slice(2, 10);
 
 export const ROTULO_BLOCO: Record<TipoBloco, string> = {
   vsl: "Vídeo (VSL)", titulo: "Título", texto: "Texto", imagem: "Imagem", lista: "Lista de benefícios", depoimentos: "Depoimentos",
-  apresentacao: "Quem é (foto + texto)", preco: "Preço e compra", faq: "Perguntas frequentes", botao: "Botão",
+  apresentacao: "Quem é (foto + texto)", preco: "Preço e compra", faq: "Perguntas frequentes", botao: "Botão", vitrine: "Oferta em vitrine",
 };
 
 export function blocoNovo(tipo: TipoBloco): Bloco {
@@ -41,6 +45,7 @@ export function blocoNovo(tipo: TipoBloco): Bloco {
     case "preco": return { ...b, titulo: "Comece hoje", de: "", por: "R$ 97,00", detalhe: "à vista ou no cartão", botao_texto: "Quero o meu", botao_url: "", garantia: "7 dias de garantia: se não gostar, devolvemos o seu dinheiro." };
     case "faq": return { ...b, titulo: "Perguntas frequentes", faq: [{ p: "Como funciona?", r: "Resposta." }] };
     case "botao": return { ...b, botao_texto: "Quero começar", botao_url: "" };
+    case "vitrine": return b;   // nasce pronta (por script); não entra no menu de adicionar
   }
 }
 

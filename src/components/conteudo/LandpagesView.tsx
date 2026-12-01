@@ -172,7 +172,7 @@ function EditorLandpage({ lp, onVoltar }: { lp: LandpageResumo; onVoltar: () => 
           ))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" className="w-full gap-1.5"><Plus className="h-4 w-4" />Adicionar bloco</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start">{(Object.keys(ROTULO_BLOCO) as TipoBloco[]).map((t) => <DropdownMenuItem key={t} onClick={() => adicionar(t)}>{ROTULO_BLOCO[t]}</DropdownMenuItem>)}</DropdownMenuContent>
+            <DropdownMenuContent align="start">{(Object.keys(ROTULO_BLOCO) as TipoBloco[]).filter((t) => t !== "vitrine").map((t) => <DropdownMenuItem key={t} onClick={() => adicionar(t)}>{ROTULO_BLOCO[t]}</DropdownMenuItem>)}</DropdownMenuContent>
           </DropdownMenu>
         </div>
 
@@ -260,6 +260,21 @@ function CamposBloco({ b, mudar }: { b: Bloco; mudar: (f: (b: Bloco) => void) =>
       <Button variant="outline" size="sm" className="gap-1" onClick={() => mudar((x) => { (x.faq ??= []).push({ p: "", r: "" }); })}><Plus className="h-3.5 w-3.5" />Pergunta</Button>
     </>;
     case "botao": return <>{t("botao_texto", "Texto do botão")}{t("botao_url", "Link", "https://…")}</>;
+    case "vitrine": {
+      if (!b.vitrine) return null;
+      const o = b.vitrine.oferta;
+      const c = (r: string, valor: string | undefined, f: (oferta: typeof o, v: string) => void) => <Rotulo r={r}><input className={campo} value={valor ?? ""} onChange={(e) => mudar((x) => f(x.vitrine!.oferta, e.target.value))} /></Rotulo>;
+      return <>
+        {c("Título", o.titulo, (x, v) => { x.titulo = v; })}
+        {c("Link de compra", o.cta_url, (x, v) => { x.cta_url = v; })}
+        {c("Texto do botão", o.cta_texto, (x, v) => { x.cta_texto = v; })}
+        {o.parcelas && c(`Valor da parcela (${o.parcelas.n}x)`, o.parcelas.valor, (x, v) => { x.parcelas!.valor = v; })}
+        {c("Preço à vista (barra de compra)", o.preco, (x, v) => { x.preco = v; })}
+        {c("Linha abaixo do preço", o.preco_sub, (x, v) => { x.preco_sub = v; })}
+        {c("Garantia (fim da página)", o.garantia, (x, v) => { x.garantia = v; })}
+        <p className="text-xs text-muted-foreground">Os outros textos, as telas e os recursos desta página são ajustados pelo Claude: peça no chat.</p>
+      </>;
+    }
   }
 }
 

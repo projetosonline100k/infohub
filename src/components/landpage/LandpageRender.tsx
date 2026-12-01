@@ -4,6 +4,7 @@ import { isDesktop } from "@/lib/platform";
 import { abrirLinkExterno } from "@/lib/abrirLink";
 import { cn } from "@/lib/utils";
 import { comUtm, type Utm } from "@/lib/quiz/utm";
+import { BlocoVitrine } from "./BlocoVitrine";
 import { formatar } from "@/lib/landpage/formato";
 import { linkSeguro, videoEmbutido, type Bloco, type ConfigLandpage } from "@/lib/landpage/landpage";
 
@@ -16,7 +17,7 @@ export function LandpageRender({ config, utm = {}, onEvento, className, mostrarT
   const escuro = config.escuro !== false;
   const cor = config.cor || "#16a34a";
   return (
-    <div className={cn("mx-auto w-full space-y-10 px-5 py-8", !config.fundo && (escuro ? "bg-[#0b0b0f]" : "bg-white"), escuro ? "text-white" : "text-neutral-900", className)} style={{ ["--lp-cor" as string]: cor, ...(config.fundo ? { background: config.fundo } : {}) }}>
+    <div className={cn("mx-auto w-full space-y-10 px-5 py-8", config.blocos[0]?.tipo === "vitrine" && "pt-5", !config.fundo && (escuro ? "bg-[#0b0b0f]" : "bg-white"), escuro ? "text-white" : "text-neutral-900", className)} style={{ ["--lp-cor" as string]: cor, ...(config.fundo ? { background: config.fundo } : {}) }}>
       {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} /></Temporizado>)}
     </div>
   );
@@ -167,5 +168,6 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento }: { b: Bloco; escuro:
       </section>
     );
     case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} />;
+    case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} /> : null;
   }
 }
