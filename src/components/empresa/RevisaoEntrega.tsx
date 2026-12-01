@@ -2,7 +2,7 @@ import { useMemo, useCallback, useEffect, useRef, useState } from "react";
 import { EntregaSemDocumento } from "./EntregaSemDocumento";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { BarChart3, CheckCircle2, FileText, ExternalLink, Link2, QrCode, List, Loader2, MessageSquare, Monitor, Pencil, Play, Plus, Scale, Smartphone, Workflow } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BarChart3, CheckCircle2, FileText, ExternalLink, Link2, QrCode, List, Loader2, MessageSquare, Monitor, Pencil, Play, Plus, Scale, Smartphone, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ import { laminasDoQuiz, linkDaPreviaDoQuiz, linkDoQuiz, ROTULO_STATUS, type Estr
 import { enviarCodigo, estadoDoCodigo } from "@/lib/desktop/codigoGit";
 import { esperarSiteNoAr, situacaoDoCodigo, type SituacaoCodigo } from "@/lib/quiz/codigoNoAr";
 import { isDesktop } from "@/lib/platform";
+import { lerLugar, salvarLugar } from "@/lib/workspace/lugar";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const db = supabase as unknown as SupabaseClient;   // quizzes ainda não está nos tipos gerados
@@ -54,6 +55,8 @@ export interface TarefaParaRevisar { id: string; titulo: string }
 interface Doc { id: string; titulo: string; conteudo: string | null; updated_at: string }
 
 const CHAVE_MODO_DOC = "entrega:modo-doc";
+/** Onde ele estava no editor do quiz, para voltar igual depois de atualizar a página (01/12). */
+interface LugarNoQuiz { versao: string | null; tela: string | null; metricas: boolean }
 
 export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }: {
   clienteId: string; tarefas: TarefaParaRevisar[]; aberto: boolean; onFechar: () => void; onMudou: () => void;
@@ -67,10 +70,12 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
   // Quiz criado (etapa 2): o Davi testa aqui mesmo; o esboço fica na outra aba.
   const [quiz, setQuiz] = useState<{ id: string; titulo: string; slug: string; status: StatusQuiz; previa_token?: string; estrutura: EstruturaQuiz | null; estrutura_publicada?: EstruturaQuiz | null; variante_de?: string | null; versao?: number; ab_ativo?: boolean; ab_raiz_fora?: boolean } | null>(null);
   const faltasQuiz = useMemo(() => faltasDoQuiz(quiz?.estrutura), [quiz?.estrutura]);
+  // 01/12 (Davi: "em vez de clicar para o lado, rolar para baixo e ver as métricas"): as métricas ficam embaixo do editor, na
+  // mesma rolagem. Só carregam quando ele começa a descer, para o editor não buscar tudo à toa.
   // Abas do quiz: Testar / Em andamento (25/10, no lugar de "Esboço aprovado", que fica a um clique de dentro dela).
   // 02/11 (Davi: "mais fácil de usar, ver em qual etapa é cada coisa"): Editar (estrutura, tela grande e ajustes) é o
   // padrão; Visão geral é a fileira; Testar roda o quiz; Métricas funciona mesmo antes de aprovar.
-  const [abaQuiz, setAbaQuiz] = useState<"editar" | "geral" | "testar" | "metricas" | "andamento" | "esboco">("editar");
+  const [abaQuiz, setAbaQuiz] = useState<"editar" | "geral" | "testar" | "andamento" | "esboco">("editar");
   const verEsboco = abaQuiz === "andamento" || abaQuiz === "esboco";
   const [telaSel, setTelaSel] = useState<string | null>(null);
   // 03/11: canvas do fluxo (ou lista) + o celular editável à direita; "logica" é o formulário da tela.
@@ -93,6 +98,26 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
   const tela = laminas[iTela];
   const telasProntas = useMemo(() => (quiz?.estrutura ? laminas.filter((l) => !faltasDaLamina(l, quiz.estrutura!, faltasQuiz).length).length : 0), [laminas, quiz?.estrutura, faltasQuiz]);
   const editorQuiz = !!quiz?.estrutura && abaQuiz === "editar" && !!tela;
+  const rolagem = useRef<HTMLDivElement>(null);
+  const secaoMetricas = useRef<HTMLElement>(null);
+  const [carregarMetricas, setCarregarMetricas] = useState(false);
+  // Enquanto o lugar guardado não foi reaplicado, nada é gravado por cima dele.
+  const lugarPendente = useRef<(LugarNoQuiz & { emCurso: boolean }) | null>(null);
+  const voltarNasMetricas = useRef(false);
+  const [lugarAplicado, setLugarAplicado] = useState(0);
+  const [nasMetricas, setNasMetricas] = useState(false);
+  const aoRolar = () => {
+    const caixa = rolagem.current, secao = secaoMetricas.current;
+    if (!editorQuiz || !caixa || !secao) return;
+    if (caixa.scrollTop > 24) setCarregarMetricas(true);
+    setNasMetricas(secao.getBoundingClientRect().top - caixa.getBoundingClientRect().top < caixa.clientHeight / 2);
+  };
+  const irPara = (onde: "editor" | "metricas") => {
+    if (onde === "metricas") setCarregarMetricas(true);
+    const caixa = rolagem.current, secao = secaoMetricas.current;
+    if (!caixa || !secao) return;
+    caixa.scrollTo({ top: onde === "editor" ? 0 : caixa.scrollTop + secao.getBoundingClientRect().top - caixa.getBoundingClientRect().top, behavior: "smooth" });
+  };
   const [andamento, setAndamento] = useState<Andamento | null>(null);
   // 25/10 (Davi): ver o quiz como no celular (é onde o lead abre). Fica lembrado neste navegador.
   // 25/10: e "em fileira" (todas as telas lado a lado, cada uma com editar e pedido ao agente), que é o padrão.
@@ -121,6 +146,8 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
   const recarregarDoc = useCallback(() => setVersao((v) => v + 1), []);
   // Quiz já no ar (Conteúdo → Quiz → Editar): só conversa e edição, sem aprovar de novo.
   const noAr = quiz?.status === "publicado" || quiz?.status === "pausado";
+  // 01/12 (Davi): no quiz o rodapé só repetia o "Publicar" do topo e o "Fechar" e comia altura. Sai ele e o X; fecha no Esc.
+  const semRodape = !!quiz?.estrutura && (noAr || quiz.status === "revisar" || !!quiz.variante_de);
 
   useEffect(() => { if (aberto) setIndice(0); }, [aberto]);
   useEffect(() => {
@@ -159,7 +186,7 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
     })();
     return () => { vivo = false; };
   }, [aberto, tarefaId, versao]);
-  useEffect(() => { setVersao(0); setMudancas({}); conhecidos.current = {}; setQuiz(null); setVersaoSel(null); setVersoes([]); setRaizId(null); setAbaQuiz("editar"); setTelaSel(null); setLateralQuiz("conversa"); setAndamento(null); estruturaConhecida.current = ""; }, [tarefaId]);
+  useEffect(() => { setVersao(0); setMudancas({}); conhecidos.current = {}; setQuiz(null); setVersaoSel(null); setVersoes([]); setRaizId(null); setAbaQuiz("editar"); setCarregarMetricas(false); setNasMetricas(false); lugarPendente.current = tarefaId ? { ...(lerLugar<LugarNoQuiz>(`quiz-editor:${tarefaId}`) ?? { versao: null, tela: null, metricas: false }), emCurso: false } : null; voltarNasMetricas.current = false; setTelaSel(null); setLateralQuiz("conversa"); setAndamento(null); estruturaConhecida.current = ""; }, [tarefaId]);
   // 19/11 (Davi: "em vez de eu apertar ⌘R"): com o quiz aberto, confere a cada 4 s se ele mudou no banco (o Roy ou o Claude Code
   // editaram) e recarrega sozinho. Só olha a data de atualização; se a estrutura for igual à que já está na tela, nada pisca.
   const quizVisto = useRef<string | null>(null);
@@ -303,6 +330,34 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
     setTelaSel(null);
     setQuiz(data as NonNullable<typeof quiz>);
   };
+  useEffect(() => {
+    const lugar = lugarPendente.current;
+    if (!lugar || lugar.emCurso || !quiz || !raizId) return;
+    lugar.emCurso = true;
+    void (async () => {
+      if (lugar.versao && lugar.versao !== raizId) await abrirVersao(lugar.versao);
+      if (lugarPendente.current !== lugar) return;   // trocou de entrega no meio
+      setTelaSel(lugar.tela);
+      if (lugar.metricas) { voltarNasMetricas.current = true; setCarregarMetricas(true); }
+      lugarPendente.current = null;
+      setLugarAplicado((n) => n + 1);
+    })();
+  }, [quiz?.id, raizId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!tarefaId || !quiz || lugarPendente.current || voltarNasMetricas.current) return;
+    salvarLugar(`quiz-editor:${tarefaId}`, { versao: versaoSel, tela: telaSel, metricas: nasMetricas } satisfies LugarNoQuiz);
+  }, [tarefaId, quiz?.id, versaoSel, telaSel, nasMetricas, lugarAplicado]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!voltarNasMetricas.current || !editorQuiz || !carregarMetricas) return;
+    const t = window.setTimeout(() => {
+      const caixa = rolagem.current, secao = secaoMetricas.current;
+      voltarNasMetricas.current = false;
+      if (!caixa || !secao) return;
+      caixa.scrollTop += secao.getBoundingClientRect().top - caixa.getBoundingClientRect().top;
+      setNasMetricas(true);
+    }, 300);   // o diálogo termina de abrir antes
+    return () => window.clearTimeout(t);
+  }, [editorQuiz, carregarMetricas, lugarAplicado]);
   const novaVersao = async () => {
     if (!quiz || !raizId) return;
     const original = versoes.find((v) => v.id === raizId);
@@ -386,9 +441,14 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
 
   return (
     <Dialog open={aberto && !!tarefa} onOpenChange={(a) => { if (!a) onFechar(); }}>
-      <DialogContent className={cn("flex flex-col gap-3 overflow-hidden",
+      <DialogContent
+        // Com o X1 em tela cheia, o Esc sai só dela.
+        onEscapeKeyDown={(e) => { if (document.querySelector("[data-x1-cheia]")) e.preventDefault(); }}
+        className={cn("flex flex-col gap-3 overflow-hidden",
         // Em fileira a revisão ocupa quase a tela toda: cabem mais celulares, inteiros (25/10).
-        quiz?.estrutura ? "h-[96vh] w-[98vw] max-w-[98vw]" : "h-[92vh] max-w-6xl")}>
+        quiz?.estrutura ? "h-[96vh] w-[98vw] max-w-[98vw] p-3 pb-2 sm:p-4 sm:pb-2" : "h-[92vh] max-w-6xl",
+        // No computador sai o X (no celular ele fica: lá não existe Esc).
+        semRodape && "md:[&>button]:hidden")}>
         {tarefa && (
           <>
             <style>{ESTILO_REVISAO}</style>
@@ -410,12 +470,16 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
             )}
             {quiz?.estrutura && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
-                  {([["editar", Pencil, "Editar e testar"], ["metricas", BarChart3, "Métricas"]] as const).map(([a, Icone, rotulo]) => (
-                    <button key={a} type="button" onClick={() => setAbaQuiz(a)}
-                      className={cn("flex items-center gap-1.5 rounded-md px-3 py-1", abaQuiz === a ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}><Icone className="h-3.5 w-3.5" />{rotulo}</button>
-                  ))}
-                </div>
+                {editorQuiz ? (
+                  <button type="button" onClick={() => irPara(nasMetricas ? "editor" : "metricas")} title={nasMetricas ? "Subir para o editor" : "Ou role a tela para baixo"}
+                    className="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-sm font-medium hover:bg-muted/70">
+                    {nasMetricas ? <><ArrowUp className="h-3.5 w-3.5" />Voltar ao editor</> : <><BarChart3 className="h-3.5 w-3.5" />Métricas<ArrowDown className="h-3.5 w-3.5" /></>}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setAbaQuiz("editar")} className="flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-sm font-medium hover:bg-muted/70">
+                    <ArrowLeft className="h-3.5 w-3.5" />Voltar ao editor
+                  </button>
+                )}
                 <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-700 dark:text-sky-300">{ROTULO_STATUS[quiz.status]}</span>
                 {/* Versões para teste A/B: V1 é o original; V2, V3… são cópias que você muda sem mexer nele. */}
                 {versoes.length > 0 && (
@@ -483,8 +547,11 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
                 </span>
               </div>
             )}
-            <div className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-row md:overflow-hidden", editorQuiz && "dark rounded-2xl bg-[#060a12] p-3 text-foreground")}>
-              <div className={cn("min-h-[40vh] flex-1 overflow-y-auto rounded-lg border bg-background p-4 md:min-h-0", quiz?.estrutura && !verEsboco && abaQuiz !== "metricas" && vista !== "computador" && "flex flex-col", editorQuiz && "!flex-row gap-3 overflow-hidden !border-0 !bg-transparent !p-0", abaQuiz === "metricas" && "!border-0 !bg-transparent !p-0")}>
+            <div ref={rolagem} onScroll={aoRolar} className={cn("min-h-0 flex-1", editorQuiz ? "overflow-y-auto overflow-x-hidden" : "flex flex-col")}>
+            <div className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-row md:overflow-hidden",
+              // O editor deixa um pedaço aparecendo embaixo: é por ali que se percebe que dá para rolar até as métricas.
+              editorQuiz && "dark h-[calc(100%-3.25rem)] min-h-[520px] flex-none rounded-2xl bg-[#060a12] p-3 text-foreground")}>
+              <div className={cn("min-h-[40vh] flex-1 overflow-y-auto rounded-lg border bg-background p-4 md:min-h-0", quiz?.estrutura && !verEsboco && vista !== "computador" && "flex flex-col", editorQuiz && "!flex-row gap-3 overflow-hidden !border-0 !bg-transparent !p-0")}>
                 {quiz?.estrutura && abaQuiz === "testar" && (
                   <div className="mb-3 flex shrink-0 justify-center gap-1">
                     {(["celular", "computador"] as const).map((c) => {
@@ -535,10 +602,6 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
                   <FileiraQuiz quizId={quiz.id} titulo={quiz.titulo} estrutura={quiz.estrutura} editarTudo={false}
                     agente={andamento?.quem ?? info?.responsavel ?? "o agente"}
                     onMudar={(e) => void salvarQuiz(e)} onImagem={enviarImagemQuiz} onPedir={pedirAoAgente} />
-                ) : quiz?.estrutura && abaQuiz === "metricas" ? (
-                  <div className="flex h-full min-h-0 w-full flex-col">
-                    <MetricasDoQuiz quiz={quiz} preencher />
-                  </div>
                 ) : quiz?.estrutura && abaQuiz === "testar" ? (
                   <div className="flex min-h-0 w-full flex-1 gap-3">
                     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
@@ -607,7 +670,7 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
                 ))}
               </div>
               {(info?.responsavelId || editorQuiz) && (
-                <div className={cn("flex h-[420px] shrink-0 flex-col gap-2 md:h-auto md:w-[360px]", editorQuiz && "rounded-2xl border border-white/10 bg-[#0a1019] p-3", quiz?.estrutura && abaQuiz === "metricas" && "hidden")}>
+                <div className={cn("flex h-[420px] shrink-0 flex-col gap-2 md:h-auto md:w-[360px]", editorQuiz && "rounded-2xl border border-white/10 bg-[#0a1019] p-3")}>
                   {editorQuiz && (
                     <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-0.5 text-xs">
                       {([["conversa", MessageSquare, "Conversa com o agente"], ["logica", Pencil, "Editar a tela"]] as const).map(([a, Icone, rotulo]) => (
@@ -632,7 +695,18 @@ export function RevisaoEntrega({ clienteId, tarefas, aberto, onFechar, onMudou }
                 </div>
               )}
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            {editorQuiz && (
+              <section ref={secaoMetricas} aria-label="Métricas do quiz" className="min-h-full pt-2">
+                <button type="button" onClick={() => irPara("metricas")} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border bg-muted/60 text-sm font-medium hover:bg-muted">
+                  <BarChart3 className="h-4 w-4" />Métricas{!nasMetricas && <><span className="text-xs font-normal text-muted-foreground">role para baixo</span><ArrowDown className="h-3.5 w-3.5" /></>}
+                </button>
+                <div className="pt-2">
+                  {carregarMetricas ? <MetricasDoQuiz key={quiz!.id} quiz={quiz!} /> : <div className="flex justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+                </div>
+              </section>
+            )}
+            </div>
+            <div className={cn("flex flex-wrap items-center justify-end gap-2", semRodape && "hidden")}>
               <p className={cn("mr-auto text-xs text-muted-foreground", quiz?.estrutura && "hidden")}>
                 {escrevendo ? `${info?.responsavel ?? "Ele"} está trabalhando: o documento muda aqui na hora.`
                   : noAr ? "Quiz publicado: o que você ou o Roy mudarem fica em rascunho até você clicar em Publicar (no topo)."

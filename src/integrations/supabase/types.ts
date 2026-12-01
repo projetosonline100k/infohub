@@ -651,6 +651,7 @@ export type Database = {
       }
       atividades: {
         Row: {
+          etapa: string | null
           alarme_em: string | null
           alarme_lembrete_id: string | null
           cliente_id: string | null
@@ -687,6 +688,7 @@ export type Database = {
           titulo: string
         }
         Insert: {
+          etapa?: string | null
           alarme_em?: string | null
           alarme_lembrete_id?: string | null
           cliente_id?: string | null
@@ -723,6 +725,7 @@ export type Database = {
           titulo: string
         }
         Update: {
+          etapa?: string | null
           alarme_em?: string | null
           alarme_lembrete_id?: string | null
           cliente_id?: string | null

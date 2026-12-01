@@ -7,6 +7,7 @@ import { carregarToqueDoWhatsapp, destravarSom, playMensagemWhatsappSound } from
 import { mostrarAviso, onAvisoClicado } from "@/lib/desktop/notificacao";
 import { CONTAS_SEM_AVISO, deveAvisar, textoDoAviso, type MensagemParaAviso } from "@/lib/whatsapp/aviso";
 import { isDesktop } from "@/lib/platform";
+import { CartaoAvisoWhatsapp } from "@/components/layout/CartaoAvisoWhatsapp";
 
 // Aviso de mensagem nova no WhatsApp dos projetos (30/11/2026, Davi: "preciso receber uma notificação de mensagem quando eu
 // receber"). Em qualquer tela do Hub: som, cartão e a notificação do computador. Clicar abre a conversa (AtalhoWhatsapp).
@@ -44,7 +45,10 @@ export function AvisoWhatsapp() {
       const porConversa = new Map(valem.sort((a, b) => a.enviada_em.localeCompare(b.enviada_em)).map((m) => [`${m.conta}|${m.chat_id}`, m]));
       for (const [chave, m] of porConversa) {
         const { quem, corpo } = textoDoAviso(m);
-        toast.success(`WhatsApp: ${quem}`, { id: `wa-${chave}`, description: corpo, duration: 12_000, action: { label: "Responder", onClick: () => void abrir(m) } });
+        // No alto, como notificação: embaixo o cartão cobria as mensagens e o campo de digitar (01/12/2026, Davi).
+        toast.custom((id) => (
+          <CartaoAvisoWhatsapp quem={quem} corpo={corpo} aoFechar={() => toast.dismiss(id)} aoAbrir={() => { toast.dismiss(id); void abrir(m); }} />
+        ), { id: `wa-${chave}`, position: "top-right", duration: 8_000, classNames: { toast: "!border-0 !bg-transparent !p-0 !shadow-none" } });
         if (isDesktop()) {
           porAviso.set(`wa-hub-${m.id}`, m);
           void mostrarAviso({ id: `wa-hub-${m.id}`, titulo: "WhatsApp", quem, corpo, tipo: "whatsapp" });
@@ -84,7 +88,7 @@ export function AvisoWhatsapp() {
       void db.from("clientes").select("id").eq("user_id", meuId).not("whatsapp_conta", "is", null).not("whatsapp_conta", "in", `(${CONTAS_SEM_AVISO.join(",")})`).limit(1)
         .then(({ data }) => {
           if (!vivo || !data?.length) return;
-          toast.info("Quer ser avisado no computador quando chegar WhatsApp?", { id: "wa-permissao", duration: Infinity,
+          toast.info("Quer ser avisado no computador quando chegar WhatsApp?", { id: "wa-permissao", position: "top-right", duration: Infinity,
             action: { label: "Ativar avisos", onClick: () => void Notification.requestPermission().then((r) => {
               if (r === "granted") { playMensagemWhatsappSound(); toast.success("Avisos ativados"); } else toast.error("O navegador não liberou os avisos");
             }) },

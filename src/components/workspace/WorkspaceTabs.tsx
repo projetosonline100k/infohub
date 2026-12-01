@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { lerSessao, salvarSessao } from "@/lib/workspace/sessao";
+import { JANELA_DESTACADA, lerSessao, salvarSessao } from "@/lib/workspace/sessao";
 import { iconeDaGuia, nomeDaSecao } from "@/lib/workspace/iconeDaGuia";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -347,7 +347,7 @@ export function WorkspaceTabsProvider({ children }: { children: React.ReactNode 
       }
     } else {
       const extras = posicao ? `,left=${x},top=${y}` : "";
-      if (!window.open(tab.path, "_blank", `popup,width=1280,height=800${extras}`)) return;
+      if (!window.open(tab.path, `${JANELA_DESTACADA}-${Date.now()}`, `popup,width=1280,height=800${extras}`)) return;
     }
     closeTab(tab.id);
   };

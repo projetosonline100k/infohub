@@ -23,6 +23,13 @@ export function MolduraCelular({ escuro, visual, children }: { escuro: boolean; 
     if (!doc) return;
     doc.open(); // Sem barra de rolagem ocupando lugar (no celular ela flutua e some): a tela fica com os 375 px inteiros.
     doc.write("<!doctype html><html><head><meta charset='utf-8'><style>html{scrollbar-width:none}::-webkit-scrollbar{display:none}</style></head><body></body></html>"); doc.close();
+    // O teclado dentro do celular não chega à tela de fora: repassa o Esc para ele fechar o editor também daqui.
+    doc.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      const alvo = ev.target as HTMLElement | null;
+      if (alvo && (alvo.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName))) { alvo.blur(); return; }   // escrevendo: o 1º Esc só sai do texto
+      iframe.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
     const copiar = () => {
       doc.head.querySelectorAll("[data-copiado]").forEach((n) => n.remove());
       document.head.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => {

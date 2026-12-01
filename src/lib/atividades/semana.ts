@@ -12,7 +12,12 @@ export interface TarefaSemana {
   timer_iniciado_em?: string | null;
   progresso?: number | null;
   situacao?: string | null;
+  /** Etapa escolhida no Kanban geral; null = calculada pela coluna e pelo andamento. */
+  etapa?: Etapa | null;
 }
+
+export type Etapa = "afazer" | "andamento" | "revisao";
+export type EtapaKanban = Etapa | "concluida";
 
 export interface ColunaSemana { status_key: string; nome: string; eh_conclusao: boolean }
 
@@ -60,10 +65,14 @@ export function diaDaTarefa(t: TarefaSemana, coluna: ColunaSemana | undefined, h
 }
 
 export function situacaoDaTarefa(t: TarefaSemana, coluna: ColunaSemana | undefined, hoje: Date): Situacao {
-  if (t.concluida || coluna?.eh_conclusao || t.situacao === "concluida") return "concluida";
+  const atrasada = !!t.data_vencimento && dataLocal(t.data_vencimento) < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  if (t.concluida) return "concluida";
+  // O que foi escolhido no quadro vale mais que o nome da coluna (o atraso continua aparecendo, menos em revisão).
+  if (t.etapa) return t.etapa !== "revisao" && atrasada ? "atrasada" : t.etapa;
+  if (coluna?.eh_conclusao || t.situacao === "concluida") return "concluida";
   const nome = normalizar(coluna?.nome ?? "");
   if (t.status === "revisao" && diaDaColuna(nome) === null || nome.includes("revis") || t.situacao === "aguardando_aprovacao") return "revisao";
-  if (t.data_vencimento && dataLocal(t.data_vencimento) < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) return "atrasada";
+  if (atrasada) return "atrasada";
   if (t.timer_iniciado_em || (t.progresso ?? 0) > 0 || (t.status === "em_progresso" && diaDaColuna(nome) === null) || nome.includes("execu") || nome.includes("andamento") || nome.includes("fazendo")) return "andamento";
   return "afazer";
 }
@@ -73,4 +82,36 @@ export function diasDeAtraso(t: TarefaSemana, hoje: Date): number {
   if (t.concluida || !t.data_vencimento) return 0;
   const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   return Math.max(0, Math.round((h.getTime() - dataLocal(t.data_vencimento).getTime()) / 86400000));
+}
+
+/** Coluna do Kanban geral: a etapa da tarefa, sem contar o atraso (que vira aviso no cartão). */
+export function etapaDaTarefa(t: TarefaSemana, coluna: ColunaSemana | undefined, hoje: Date): EtapaKanban {
+  return situacaoDaTarefa({ ...t, data_vencimento: null }, coluna, hoje) as EtapaKanban;
+}
+
+export interface MudancaEtapa { etapa: Etapa | null; concluida?: boolean; status?: string }
+
+/**
+ * O que gravar ao soltar a tarefa numa coluna do Kanban geral. A coluna do projeto (que em vários é o dia da
+ * semana) só muda ao concluir ou reabrir. Ao reabrir, volta para a coluna do dia da entrega, para o gatilho
+ * do banco não trocar a data.
+ */
+export function mudancaDeEtapa(
+  t: TarefaSemana, destino: EtapaKanban, colunasDoProjeto: ColunaSemana[],
+): MudancaEtapa {
+  if (destino === "concluida") {
+    const fim = colunasDoProjeto.find((c) => c.eh_conclusao)?.status_key;
+    return { etapa: null, concluida: true, ...(fim ? { status: fim } : {}) };
+  }
+  const atual = colunasDoProjeto.find((c) => c.status_key === t.status);
+  const mudanca: MudancaEtapa = { etapa: destino };
+  if (t.concluida) mudanca.concluida = false;
+  if (atual?.eh_conclusao || (t.concluida && !atual)) {
+    const abertas = colunasDoProjeto.filter((c) => !c.eh_conclusao);
+    const dia = t.data_vencimento ? dataLocal(t.data_vencimento).getDay() : null;
+    const volta = (dia === null ? undefined : abertas.find((c) => diaDaColuna(c.nome) === dia))
+      ?? abertas.find((c) => diaDaColuna(c.nome) === null) ?? abertas[0];
+    mudanca.status = volta?.status_key ?? "backlog";
+  }
+  return mudanca;
 }

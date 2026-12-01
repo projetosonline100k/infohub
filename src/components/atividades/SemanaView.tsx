@@ -39,7 +39,7 @@ import { SeletorProjeto, SeletorResponsavel, type MudancaAtividade } from "./Edi
 interface Tarefa {
   id: string; titulo: string; cliente_id: string | null; status: string; concluida: boolean; data_vencimento: string | null;
   concluida_em: string | null; timer_iniciado_em: string | null; progresso: number | null; situacao: string | null;
-  responsavel_nome: string | null; prioridade: string; user_id: string | null; ordem: number | null;
+  responsavel_nome: string | null; prioridade: string; user_id: string | null; ordem: number | null; etapa: "afazer" | "andamento" | "revisao" | null;
 }
 interface Coluna { cliente_id: string | null; status_key: string; nome: string; eh_conclusao: boolean; ordem: number }
 interface Projeto { id: string; nome_especialista: string }
@@ -91,7 +91,7 @@ export function SemanaView() {
   const carregar = useCallback(async () => {
     const [a, c, p] = await Promise.all([
       supabase.from("atividades")
-        .select("id, titulo, cliente_id, status, concluida, data_vencimento, concluida_em, timer_iniciado_em, progresso, situacao, responsavel_nome, prioridade, user_id, ordem")
+        .select("id, titulo, cliente_id, status, concluida, data_vencimento, concluida_em, timer_iniciado_em, progresso, situacao, responsavel_nome, prioridade, user_id, ordem, etapa")
         .is("deleted_at", null).order("data_vencimento", { ascending: true, nullsFirst: false }).limit(3000),
       supabase.from("colunas_atividade").select("cliente_id, status_key, nome, eh_conclusao, ordem").order("ordem"),
       supabase.from("clientes").select("id, nome_especialista").eq("arquivado", false).order("nome_especialista"),

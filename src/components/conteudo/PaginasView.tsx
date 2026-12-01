@@ -3,6 +3,7 @@ import { Bot, FileText, HelpCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useLugar } from "@/lib/workspace/lugar";
 import { QuizzesView } from "./QuizzesView";
 import { ChatbotView } from "./ChatbotView";
 import { LandpagesView } from "./LandpagesView";
@@ -17,7 +18,7 @@ const TIPOS: { id: TipoPagina; rotulo: string; icone: typeof Bot; descricao: str
 ];
 
 export function PaginasView({ clienteId, inicial = "quiz" }: { clienteId: string; inicial?: TipoPagina }) {
-  const [tipo, setTipo] = useState<TipoPagina>(inicial);
+  const [tipo, setTipo] = useLugar<TipoPagina>(`paginas:${clienteId}:${inicial}`, inicial);
   const [sinal, setSinal] = useState(0);
   const criar = (t: TipoPagina) => { setTipo(t); setSinal((n) => n + 1); };
   return (

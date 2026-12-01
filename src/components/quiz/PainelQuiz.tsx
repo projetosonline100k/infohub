@@ -39,6 +39,7 @@ import {
   type EstadoCompra, type EventoQuiz, type LeadQuiz, type PassoInfo, type ResumoConversao, type StatusLead, type VendaPlataforma,
 } from "@/lib/quiz/painel";
 import { paginar } from "@/lib/quiz/paginar";
+import { useLugar } from "@/lib/workspace/lugar";
 
 // Painel do quiz (11/11/2026, Davi: "uma visualização desse tipo, até com essas funções"): Métricas (números com
 // tendência, funil, maior abandono, insight, leads e visitas por dia), Leads (busca, filtro, status, planilha),
@@ -60,8 +61,8 @@ const fracaoDeHoje = () => { const i = new Date(); i.setHours(0, 0, 0, 0); retur
 const cartao = "rounded-2xl border border-cyan-400/15 bg-gradient-to-br from-[#0c1b27] to-[#08121c] p-4";
 
 export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo, "id" | "titulo" | "slug" | "status" | "estrutura"> & { variante_de?: string | null; estrutura_publicada?: EstruturaQuiz | null }; preencher?: boolean }) {
-  const [aba, setAba] = useState<Aba>("metricas");
-  const [periodo, setPeriodo] = useState<Periodo>(14);
+  const [aba, setAba] = useLugar<Aba>(`quiz-painel:${quiz.id}:aba`, "metricas");
+  const [periodo, setPeriodo] = useLugar<Periodo>(`quiz-painel:${quiz.id}:periodo`, 14);
   const [escolhendoDatas, setEscolhendoDatas] = useState(false);
   const [alteracoes, setAlteracoes] = useState<{ em: string; resumo: string }[]>([]);
   useEffect(() => {
@@ -148,7 +149,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
     return () => window.clearInterval(t);
   }, [carregar]);
 
-  const [x1Vista, setX1Vista] = useState<"conversas" | "agente" | "fluxos" | "suporte">("conversas");
+  const [x1Vista, setX1Vista] = useLugar<"conversas" | "agente" | "fluxos" | "suporte">(`quiz-painel:${quiz.id}:x1`, "conversas");
   // Tela cheia do X1 (14/11, Davi: "tela inteira, tipo o WhatsApp, tudo é grande"): o chat ocupa a janela toda.
   const [x1Cheia, setX1Cheia] = useState(false);
   // Dentro de uma janela de diálogo (Radix), tudo que fica FORA dela fica travado (cliques bloqueados e foco preso): por isso a tela cheia
@@ -283,7 +284,7 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
           </div>
           {x1Vista === "conversas" && x1Cheia
             ? createPortal(
-              <div className={cn("dark z-[150] flex flex-col bg-[#060a12] text-white", alvoCheia ? "absolute inset-0 rounded-[inherit]" : "fixed inset-0")}>
+              <div data-x1-cheia className={cn("dark z-[150] flex flex-col bg-[#060a12] text-white", alvoCheia ? "absolute inset-0 rounded-[inherit]" : "fixed inset-0")}>
                 <div className={cn("flex items-center gap-3 border-b border-white/10 px-4 py-2", isDesktop() && !alvoCheia && "pl-24 pt-3")}>
                   <p className="text-sm font-semibold">X1 · {quiz.titulo}</p>
                   <button type="button" onClick={fecharCheia} title="Sair da tela cheia (Esc)" className="ml-auto flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1 text-xs hover:bg-white/10"><FecharIcone className="h-3.5 w-3.5" />Sair da tela cheia</button>

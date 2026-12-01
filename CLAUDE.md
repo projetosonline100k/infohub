@@ -50,6 +50,7 @@ Quase toda tabela tem `user_id` (dono) e muitas têm `cliente_id`. Soft delete v
 - `atividades` — `titulo`, `status` (= `status_key` de uma coluna: `backlog`, `em_progresso`, `revisao`, `finalizado` ou colunas customizadas), `prioridade` (`media`/`alta`), `data_vencimento`, `responsavel_nome`, `pasta_id`, timer (`timer_iniciado_em`, `timer_decorrido_segundos`), `concluida_em` (trigger `set_atividade_concluida_em`), `alarme_em`.
 - `colunas_atividade` — colunas do kanban por cliente; `eh_conclusao` marca a coluna que conclui.
 - `pastas_atividade` (`origem`: `atividades` | `documentos`), `subtarefas_atividade`.
+- Atividades → aba **Kanban** (`KanbanGeral.tsx`): todos os projetos marcados num quadro A fazer / Em andamento / Em revisão / Concluídas (7 dias). Arrastar grava `atividades.etapa` (30/11; null = calculada por `etapaDaTarefa` em `src/lib/atividades/semana.ts`), sem trocar a coluna do projeto (que pode ser o dia da semana); o gatilho `zz_atividade_limpa_etapa` zera a escolha se concluir, se um agente mudar `situacao` ou se for para uma coluna de etapa.
 
 **Conteúdo**
 - `videos_vertical` (status: `ideia` → `roteiro` → … → `postado`; `roteiro`, arquivos bruto/editado, `ideia_origem_id`), `videos_youtube`, `tags_video`/`videos_vertical_tags`.

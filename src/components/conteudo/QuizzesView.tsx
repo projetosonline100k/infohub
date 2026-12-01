@@ -19,6 +19,7 @@ import { ROTULO_STATUS, linkDoQuiz, type QuizResumo, type StatusQuiz } from "@/l
 import { QuizPlayer } from "@/components/quiz/QuizPlayer";
 import { QuizMetricas } from "@/components/quiz/QuizMetricas";
 import { RevisaoEntrega } from "@/components/empresa/RevisaoEntrega";
+import { useLugar } from "@/lib/workspace/lugar";
 import { criarTarefaParaMembro } from "@/components/empresa/FilaPessoa";
 
 // Conteúdo → Quiz (pedido do Davi, 15/10/2026): o Roy do projeto é o
@@ -46,7 +47,7 @@ export function QuizzesView({ clienteId, sinalCriar }: { clienteId: string; sina
   // Páginas: o "+" da tela mãe manda um sinal novo a cada clique (e esconde o botão daqui).
   const ultimoSinal = useRef(sinalCriar ?? 0);
   useEffect(() => { if (sinalCriar && sinalCriar !== ultimoSinal.current) { ultimoSinal.current = sinalCriar; setCriando(true); } }, [sinalCriar]);
-  const [revisando, setRevisando] = useState<{ id: string; titulo: string } | null>(null);
+  const [revisando, setRevisando] = useLugar<{ id: string; titulo: string } | null>(`quiz-aberto:${clienteId}`, null);
   const [testando, setTestando] = useState<QuizResumo | null>(null);
   const [vendoRespostas, setVendoRespostas] = useState<QuizResumo | null>(null);
   const [vendoMetricas, setVendoMetricas] = useState<QuizResumo | null>(null);
