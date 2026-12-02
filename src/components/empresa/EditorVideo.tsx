@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { nomeDoVideo, statusDaEdicao } from "@/lib/empresa/dashDanilo";
 import {
   Bookmark, CheckCircle2, Download, Film, ImagePlus, Link2, Loader2, Magnet, MessageCircle, MousePointer2, Music, Palette, Pause, Play, Redo2, RotateCcw, Save, Slice,
   Trash2, Undo2, ZoomIn,
@@ -31,6 +32,8 @@ import {
 
 export interface EdicaoResumo {
   id: string; titulo: string; status: string; mensagem: string | null; versao: number; final_drive: string | null; duracao: number | null;
+  nome?: string;   // o nome do vídeo (o título guarda o nome do arquivo bruto)
+  preparando_desde?: string | null;   // a edição automática ainda não terminou
   previa_url?: string | null; projeto_em?: string | null;   // editor pela web (chegam pelo realtime)
   formato?: "classico" | "papel" | null; opcoes_formato?: Record<string, string> | null;   // escolha do formato (18/10)
 }
@@ -182,10 +185,10 @@ export function EditorVideo({ edicao, onFechar }: { edicao: EdicaoResumo | null;
   const url = useCallback((c: string) => (cfg && edicao && !web ? `${cfg.base}/edicoes/${edicao.id}/${c}${c.includes("?") ? "&" : "?"}k=${cfg.chave}` : ""), [cfg, edicao, web]);
   // Prévia e projeto da nuvem (servico.py → sincronizar_nuvem). Começa com o que já veio na lista.
   useEffect(() => {
-    if (!web || !edicao) return;
-    void db.from("edicoes_video").select("previa_url, projeto_em").eq("id", edicao.id).maybeSingle()
+    if (!edicao) return;
+    void db.from("edicoes_video").select("previa_url, projeto_em, preparando_desde").eq("id", edicao.id).maybeSingle()
       .then(({ data }) => { if (data) setEstado((a) => (a ? { ...a, ...(data as Partial<EdicaoResumo>) } : a)); });
-  }, [web, edicao]);
+  }, [edicao]);
   // O Mac está ligado? (sinal do serviço do Danilo a cada minuto em servicos_sinal)
   useEffect(() => {
     if (!web) return;
@@ -270,6 +273,7 @@ export function EditorVideo({ edicao, onFechar }: { edicao: EdicaoResumo | null;
     void pedir.then((p: ProjetoEdicao | null | undefined) => {
       if (p === undefined) return;
       // Zoom antigo (pontos) vira blocos na hora de abrir.
+      if (!p && edicao.status === "editando") { toast("O Danilo ainda está editando este vídeo: a prévia aparece quando ele terminar."); return; }
       if (!p) { toast.error(web ? "Esta edição ainda não está na nuvem: o Mac sobe na próxima versão." : "Não achei o projeto dessa edição no Mac"); return; }
       // Rascunho que ficou sem salvar (app fechou no meio): volta, se o Danilo não gerou versão nova depois.
       const r = recarga ? null : lerRascunho(edicao.id);
@@ -323,6 +327,7 @@ export function EditorVideo({ edicao, onFechar }: { edicao: EdicaoResumo | null;
   useLayoutEffect(() => { definirAgulha(tFinal); }, [tFinal]);
   const relativo = (arq: string) => (arq.startsWith(pasta + "/") ? arq.slice(pasta.length + 1) : null);
   const ocupado = estado?.status === "renderizando" || estado?.status === "aprovando";
+  const emEdicao = !!estado && statusDaEdicao(estado) === "editando";   // o mesmo "Em edição" da lista
   const [andamentoChat, setAndamentoChat] = useState<Andamento | null>(null);
   useEffect(() => { if (!chatAberto) setAndamentoChat(null); }, [chatAberto]);   // o que o Danilo está fazendo a pedido do chat (aviso no meio da tela)
   // Formato dark (19/10): sem o Davi na tela, só a voz e o papel desenhado. Não tem linha do
@@ -785,7 +790,7 @@ export function EditorVideo({ edicao, onFechar }: { edicao: EdicaoResumo | null;
         {/* Barra de cima */}
         <div className="flex items-center gap-3 border-b border-zinc-700 bg-[#252526] px-3 py-2 pr-12">
           <Film className="h-4 w-4 text-sky-400" />
-          <DialogTitle className="truncate text-sm font-semibold text-zinc-100">{edicao?.titulo}</DialogTitle>
+          <DialogTitle className="truncate text-sm font-semibold text-zinc-100">{edicao ? edicao.nome ?? nomeDoVideo(edicao.titulo) : ""}</DialogTitle>
           <span className={cn("rounded px-2 py-0.5 text-[11px]", ocupado ? "bg-amber-500/20 text-amber-300" : estado?.status === "erro" ? "bg-rose-500/20 text-rose-300" : estado?.status === "aprovado" ? "bg-emerald-500/20 text-emerald-300" : "bg-zinc-700 text-zinc-300")}>
             {ocupado ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />{estado?.mensagem}</span>
               : estado?.status === "erro" ? estado.mensagem : estado?.status === "aprovado" ? "Aprovado e entregue" : `Versão ${estado?.versao}${mudou ? " · não salvo" : ""}`}
@@ -922,11 +927,11 @@ export function EditorVideo({ edicao, onFechar }: { edicao: EdicaoResumo | null;
           <aside className="dark w-[330px] shrink-0 border-l border-zinc-700 bg-[#1e1e1e] p-2 text-zinc-100">
             {/* Lote: várias edições na mesma tarefa; a mensagem já começa dizendo de qual vídeo é. */}
             <ConversaEntrega key={`${conversa.tarefaId}-${edicao?.id}`} clienteId={conversa.clienteId} tarefaId={conversa.tarefaId} membroId={conversa.membroId}
-              nome="Danilo" onDocumentoMudou={danilomudou} onAndamento={setAndamentoChat} textoInicial={edicao?.titulo ? `Sobre "${edicao.titulo}": ` : undefined} />
+              nome="Danilo" onDocumentoMudou={danilomudou} onAndamento={setAndamentoChat} textoInicial={edicao?.titulo ? `Sobre "${edicao.nome ?? nomeDoVideo(edicao.titulo)}": ` : undefined} />
           </aside>
         )}
         </div>
-        <DaniloTrabalhando ativo={ocupado || !!andamentoChat?.esperando} texto={ocupado ? estado?.mensagem ?? null : andamentoChat?.fazendo ?? "Ajustando a edição a pedido seu"} desde={ocupado ? null : andamentoChat?.desde} />
+        <DaniloTrabalhando ativo={ocupado || emEdicao || !!andamentoChat?.esperando} texto={ocupado ? estado?.mensagem ?? null : emEdicao ? "Ainda editando: a prévia pode mudar até ele terminar" : andamentoChat?.fazendo ?? "Ajustando a edição a pedido seu"} desde={ocupado || emEdicao ? null : andamentoChat?.desde} />
       </DialogContent>
     </Dialog>
   );

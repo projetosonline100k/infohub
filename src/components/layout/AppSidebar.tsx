@@ -120,7 +120,7 @@ function noDoProjeto(c: ClienteMenu): No {
     ativoSe: (caminho) => caminho === base,
     // O Escritório é uma pasta (clicar abre o Escritório; a setinha mostra as abas dele).
     grupoOrdem: "secoes-projeto",
-    filhos: SECOES.map((s) => (s.secao === "conteudo:visao-geral" ? { ...secao(s), grupoOrdem: "escritorio", filhos: SECOES_ESCRITORIO.map(secao) } : secao(s))),
+    filhos: SECOES.map((s) => (s.secao === "conteudo:visao-geral" ? { ...secao(s), grupoOrdem: "escritorio-2", filhos: SECOES_ESCRITORIO.map(secao) } : secao(s))),
   };
 }
 

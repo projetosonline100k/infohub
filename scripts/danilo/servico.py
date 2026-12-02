@@ -263,6 +263,7 @@ def editar_no_formato(id_, e):
     formato = danilo.db("SELECT formato FROM public.edicoes_video WHERE id = %s", (id_,))[0][0] or "classico"
     estilo = ESTILOS.get(danilo.ESTILO)
     quadro = formato == "classico" and not estilo and danilo.PRINCIPAL     # Eu.davi: o padrão do piloto IMG_2106
+    danilo.db("UPDATE public.edicoes_video SET preparando_desde = now() WHERE id = %s", (id_,))
     log("editando", titulo, "no formato", "quadro" if quadro else formato)
     danilo._msg(id_, "Danilo editando: retomadas, headline, " + ("cenas do papel…" if formato == "papel" else
                                                                  "quadro preto animado…" if quadro else "pinturas…"))
@@ -298,6 +299,7 @@ def editar_no_formato(id_, e):
         aviso += (" ⚠️ Este bruto veio comprimido pelo WhatsApp (uns 720p): o final fica com menos qualidade."
                   " Para Full HD, mande no grupo como Documento.")
     danilo.db("UPDATE public.edicoes_video SET mensagem = %s WHERE id = %s", (f"Danilo: {resumo[:500]}{aviso}", id_))
+    danilo.db("UPDATE public.edicoes_video SET preparando_desde = NULL, atualizado_em = now() WHERE id = %s", (id_,))
     danilo.ligar_tarefas()
     log("pronto para revisão:", titulo)
 
@@ -315,7 +317,7 @@ def atender_formato():
         editar_no_formato(id_, estado())
     except Exception as erro:
         log("edição falhou:", id_, traceback.format_exc()[-600:])
-        danilo.db("UPDATE public.edicoes_video SET status = 'erro', mensagem = %s WHERE id = %s",
+        danilo.db("UPDATE public.edicoes_video SET status = 'erro', preparando_desde = NULL, mensagem = %s WHERE id = %s",
                   (f"Danilo não conseguiu editar sozinho: {str(erro)[:250]}", id_))
     return True
 
@@ -621,6 +623,7 @@ def reenfileirar():
                              mensagem = 'Retomado: o serviço do Danilo reiniciou no meio'
                            WHERE status = 'fazendo' RETURNING id, tipo, edicao_id""") if danilo.PRINCIPAL else []
     # Edição já no formato escolhido, cortada no meio: o Claude refaz do começo.
+    danilo.db("UPDATE public.edicoes_video SET preparando_desde = NULL WHERE cliente_id = %s AND preparando_desde IS NOT NULL AND status <> 'editando'", (danilo.CLIENTE,))
     edicoes = danilo.db("""UPDATE public.edicoes_video SET status = 'na_fila', atualizado_em = now(),
                              mensagem = 'Retomando a edição (o serviço do Danilo reiniciou no meio)…'
                            WHERE cliente_id = %s AND status = 'editando' AND formato IS NOT NULL RETURNING id""", (danilo.CLIENTE,))

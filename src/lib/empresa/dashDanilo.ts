@@ -48,3 +48,20 @@ export function horasMediaDeEdicao(edicoes: EdicaoVideo[], agora: Date, dias = 3
   const soma = ok.reduce((s, e) => s + Math.max(0, Date.parse(e.atualizado_em) - Date.parse(e.criado_em)), 0);
   return Math.round((soma / ok.length / 3600000) * 10) / 10;
 }
+
+/** O status que vale na tela: a prévia do Danilo marca 'revisar' no meio do trabalho; enquanto ele não termina (preparando_desde), é edição.
+ *  Marca esquecida há mais de 4 h não vale (serviço caiu). */
+export function statusDaEdicao(e: { status: string; preparando_desde?: string | null }, agora = Date.now()): string {
+  const t = e.preparando_desde ? Date.parse(e.preparando_desde) : NaN;
+  return e.status === "revisar" && agora - t < 4 * 3600_000 ? "editando" : e.status;
+}
+
+/** O nome do vídeo, no lugar de "Bruto clone-e9403894-coisas-que-…": o título do roteiro que o gerou; sem ele, o próprio nome do arquivo arrumado. */
+export function nomeDoVideo(titulo: string, roteiros?: Map<string, string>): string {
+  const m = /clone-([0-9a-f]{8})-?([a-z0-9-]*)/i.exec(titulo);
+  if (!m) return titulo.replace(/^Bruto\s+/i, "").trim() || titulo;
+  const doRoteiro = roteiros?.get(m[1].toLowerCase());
+  if (doRoteiro) return doRoteiro;
+  const t = m[2].replace(/-+/g, " ").trim();
+  return t ? `${t[0].toUpperCase()}${t.slice(1)}…` : titulo;
+}

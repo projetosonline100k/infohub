@@ -9,8 +9,9 @@ import { MidiaLocal } from "./MidiaLocal";
 import { ConectarInstagramDark, ProgramarPublicacao, useInstagramDoPerfil } from "./PublicacaoDark";
 import { DesempenhoDark, NumerosDoVideo } from "./DesempenhoDark";
 import { useDesempenhoDark } from "@/hooks/useDesempenhoDark";
-import { agruparPorDia, andamentoRoteiro, contarPorStatus, mensagemAjuste, mensagemParaLauro, proximoDiaLivre, ROTULO_STATUS, semanasDoMes, versoesDoRoteiro, type RoteiroDark, type StatusRoteiro } from "@/lib/empresa/roteirosDark";
+import { agruparPorDia, andamentoRoteiro, contarPorStatus, mensagemAjuste, proximoDiaLivre, ROTULO_STATUS, semanasDoMes, versoesDoRoteiro, type RoteiroDark, type StatusRoteiro } from "@/lib/empresa/roteirosDark";
 import { midiasDoTexto } from "@/lib/empresa/midiasChat";
+import { subirRoteiroDark } from "@/lib/empresa/subirRoteiroDark";
 import { cn } from "@/lib/utils";
 
 const db = supabase as unknown as SupabaseClient;
@@ -166,20 +167,11 @@ function NovoRoteiro({ aberto, dia, perfil, onFechar, onCriado }: { aberto: bool
     if (!perfil || !titulo.trim() || !texto.trim() || salvando) return;
     setSalvando(true);
     try {
-      const { data: criado, error } = await db.from("esteira_dark_roteiros").insert({ perfil_id: perfil.id, numero: 0, titulo: titulo.trim().slice(0, 160), texto: texto.trim(), data_postagem: data || null }).select("id, numero, titulo, data_postagem").single();
-      if (error || !criado) { toast.error("Não consegui salvar o roteiro"); return; }
-      // O Lauro precisa do Mac (modo vivo) para produzir o vídeo: liga para este perfil (só o Davi consegue) e o aciona.
-      if (!perfil.modo_vivo) {
-        const { error: e2 } = await db.from("esteira_dark_perfis").update({ modo_vivo: true }).eq("id", perfil.id);
-        if (e2) toast.error("Roteiro salvo, mas o Modo vivo não ligou (só o Davi liga). O Lauro precisa dele para produzir.");
-      }
-      const c = criado as { id: string; numero: number; titulo: string; data_postagem: string | null };
-      const { error: e3 } = await db.from("esteira_dark_pedidos").insert({
-        perfil_id: perfil.id, mensagem: mensagemParaLauro({ id: c.id, numero: c.numero, titulo: c.titulo, data_postagem: c.data_postagem }, perfil.nome),
-        estilo_atual: perfil.estilo ?? {}, contexto: { perfil: perfil.nome, origem: "roteiro", roteiro_id: c.id }, historico: [],
-      });
-      if (e3) { toast.error("Roteiro salvo, mas não consegui avisar o Lauro. Abra o chat dele e peça para começar."); onCriado(); return; }
-      toast.success(`Roteiro V${c.numero} enviado: o Lauro já está começando`);
+      const r = await subirRoteiroDark(perfil, { titulo, texto, data });
+      if (!r.ok) { toast.error("Não consegui salvar o roteiro"); return; }
+      if (!r.modoVivoLigado) toast.error("Roteiro salvo, mas o Modo vivo não ligou (só o Davi liga). O Lauro precisa dele para produzir.");
+      if (!r.avisouLauro) { toast.error("Roteiro salvo, mas não consegui avisar o Lauro. Abra o chat dele e peça para começar."); onCriado(); return; }
+      toast.success(`Roteiro V${r.numero} enviado: o Lauro já está começando`);
       onCriado();
     } finally { setSalvando(false); }
   };

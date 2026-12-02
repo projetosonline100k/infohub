@@ -1,5 +1,6 @@
 import { IdeiasEmDestaque } from "./IdeiasEmDestaque";
 import { AdaptacoesInstalivros } from "./AdaptacoesInstalivros";
+import { RoteirosGrade } from "./RoteirosGrade";
 import { useState, useEffect } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useWorkspaceTabsOpcional } from "@/components/workspace/WorkspaceTabs";
@@ -56,6 +57,7 @@ interface VideoVertical {
   escalado?: boolean;
   referencia_id?: string | null;
   data_postagem?: string | null;
+  destinos?: unknown;
   cliente_id: string;
   origem_plataforma?: string | null;
   created_at?: string;
@@ -131,16 +133,16 @@ const getTagColorClass = (cor: string) => {
   return colorMap[cor] || colorMap.blue;
 };
 
-type ViewMode = "lista" | "quadro";
+type ViewMode = "grade" | "lista" | "quadro";
 type PeriodoFiltro = "semana" | "mes" | "ano";
 
-const VIEW_MODE_STORAGE_KEY = "conteudo_vertical_view_mode";
+const VIEW_MODE_STORAGE_KEY = "conteudo_roteiros_view_mode";
 
 const getStoredViewMode = (clienteId: string): ViewMode => {
-  if (typeof window === "undefined") return "lista";
+  if (typeof window === "undefined") return "grade";
 
   const storedViewMode = window.localStorage.getItem(`${VIEW_MODE_STORAGE_KEY}:${clienteId}`);
-  return storedViewMode === "lista" || storedViewMode === "quadro" ? storedViewMode : "lista";
+  return storedViewMode === "lista" || storedViewMode === "quadro" ? storedViewMode : "grade";
 };
 
 export function VerticalView({ clienteId }: VerticalViewProps) {
@@ -385,6 +387,16 @@ export function VerticalView({ clienteId }: VerticalViewProps) {
       console.error("Erro ao adicionar ideias:", error);
       toast.error("Erro ao adicionar ideias");
     }
+  };
+
+  // "+" da grade: documento em branco, já aberto para escrever.
+  const criarDocumento = async () => {
+    const ordem = Math.max(0, ...videosKanban.filter((v) => v.status === "roteiro").map((v) => v.ordem)) + 1;
+    const { data, error } = await supabase.from("videos_vertical").insert({ cliente_id: clienteId, titulo: "Novo documento", status: "roteiro", ordem }).select("*").single();
+    if (error || !data) { toast.error("Não consegui criar o documento"); return; }
+    const novo = { ...data, cliente_id: clienteId } as VideoVertical;
+    setVideosKanban((prev) => [...prev, novo]);
+    openDetailPanel(novo);
   };
 
   // "Ideias em destaque": cria uma CÓPIA da ideia no fim de "Criando
@@ -769,9 +781,23 @@ export function VerticalView({ clienteId }: VerticalViewProps) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto">
+          <h2 className="text-2xl font-bold tracking-tight">Roteiros</h2>
+          <p className="text-sm text-muted-foreground">{viewMode === "grade" ? "Crie documentos e arraste para Pronto quando for virar vídeo." : "Ideias, etapas e vídeos que performaram."}</p>
+        </div>
+        <div className="flex items-center rounded-lg border bg-muted/50 p-0.5" role="group" aria-label="Modo de visualização">
+          {([["grade", "Documentos", FileText], ["lista", "Lista", List], ["quadro", "Quadro", LayoutGrid]] as const).map(([modo, rotulo, Icone]) => (
+            <Button key={modo} variant={viewMode === modo ? "secondary" : "ghost"} size="sm" className="h-8 gap-1.5 px-3" aria-pressed={viewMode === modo} onClick={() => handleViewModeChange(modo)}>
+              <Icone className="h-4 w-4" />{rotulo}
+            </Button>
+          ))}
+        </div>
+      </div>
+
       {/* Ideias (inclusive as importadas da planilha de referências) ficam em
           cartões aqui em cima; o quadro abaixo começa em "Criando roteiro". */}
-      <IdeiasEmDestaque
+      {viewMode !== "grade" && <IdeiasEmDestaque
         clienteId={clienteId}
         ideias={videosKanban.filter((v) => v.status === "ideia")}
         referencias={new Map(videosReferencia.map((r) => [r.id, r]))}
@@ -781,7 +807,7 @@ export function VerticalView({ clienteId }: VerticalViewProps) {
         onAgendar={(ideia, data) => void agendarIdeia(ideia, data)}
         onAbrir={(ideia) => { const video = videosKanban.find((v) => v.id === ideia.id); if (video) openDetailPanel(video); }}
         onImportado={() => void fetchVideos()}
-      />
+      />}
 
       <AdaptacoesInstalivros
         clienteId={clienteId}
@@ -791,33 +817,25 @@ export function VerticalView({ clienteId }: VerticalViewProps) {
         onMudou={() => void fetchVideos()}
       />
 
+      {viewMode === "grade" && (
+        <RoteirosGrade
+          clienteId={clienteId}
+          cards={videosKanban}
+          onNovo={() => void criarDocumento()}
+          onAbrir={openDetailPanel}
+          onApagar={(id) => void handleDeleteVideoKanban(id)}
+          onMudou={(id, mudanca) => setVideosKanban((prev) => prev.map((v) => (v.id === id ? { ...v, ...mudanca } : v)))}
+        />
+      )}
+
       {/* Pipeline Header with View Toggle */}
+      {viewMode !== "grade" && <>
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold leading-tight">Pipeline de Produção de Vídeos</h3>
           <p className="text-xs text-muted-foreground">Arraste os cartões entre as colunas para acompanhar seu progresso</p>
         </div>
         <div className="flex items-center gap-2">
-          {/* View mode toggle */}
-          <div className="flex items-center border rounded-md p-0.5 bg-muted/50">
-            <Button
-              variant={viewMode === "lista" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => handleViewModeChange("lista")}
-            >
-              <List className="h-4 w-4" />
-            </Button>
-            <Button
-              variant={viewMode === "quadro" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => handleViewModeChange("quadro")}
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-          </div>
-
           {/* Tags button */}
           <Dialog open={tagsDialogOpen} onOpenChange={setTagsDialogOpen}>
             <DialogTrigger asChild>
@@ -1227,6 +1245,8 @@ export function VerticalView({ clienteId }: VerticalViewProps) {
           )}
         </CardContent>
       </Card>
+
+      </>}
 
       {/* Modal de novas ideias */}
       <Dialog open={showIdeiasModal} onOpenChange={setShowIdeiasModal}>

@@ -5,7 +5,9 @@ import { ptBR } from "date-fns/locale";
 import { CalendarDays, CheckCircle2, ChevronDown, Clapperboard, Clock, Film, Layers, LayoutGrid, List, Loader2, MessageCircle, Pencil, Search, UploadCloud, UserSearch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ROTULO_DANILO, type EdicaoVideo, type EtapaDanilo } from "@/lib/empresa/dashDanilo";
+import { nomeDoVideo, ROTULO_DANILO, statusDaEdicao, type EdicaoVideo, type EtapaDanilo } from "@/lib/empresa/dashDanilo";
+import { nomesDosClones } from "@/lib/empresa/nomesDosClones";
+import { useEstadoConversas } from "@/hooks/useEstadoConversas";
 import { etapaEsteira } from "@/lib/empresa/dashDark";
 import type { EdicaoResumo } from "./EditorVideo";
 import { ProgramacaoDalila } from "./ProgramacaoDalila";
@@ -30,8 +32,8 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
   membro: MembroResumo | null; aberto: boolean; onFechar: () => void; onConversar: () => void; escritorioId: string | null;
   onAbrirEdicao?: (e: EdicaoResumo) => void;
 }) {
-  const [modo, setModo] = useState<"grade" | "lista" | "calendario">("grade");
-  const [edicoes, setEdicoes] = useState<(EdicaoVideo & { resumo: EdicaoResumo })[] | null>(null);
+  const [modo, setModo] = useState<"grade" | "lista" | "calendario">("lista");
+  const [edicoes, setEdicoes] = useState<(EdicaoVideo & { nome: string; atividade_id: string | null; resumo: EdicaoResumo })[] | null>(null);
   const [erro, setErro] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [busca, setBusca] = useState("");
@@ -42,10 +44,10 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
   useEffect(() => {
     if (!aberto || !membro || !escritorioId) return;
     let vivo = true;
-    setEdicoes(null); setErro(false); setModo("grade"); setFiltro("todos"); setBusca(""); setLimite(48);
+    setEdicoes(null); setErro(false); setModo("lista"); setFiltro("todos"); setBusca(""); setLimite(48);
     const ler = async () => {
       const { data, error } = await db.from("edicoes_video")
-        .select("id, titulo, status, mensagem, versao, final_drive, duracao, formato, opcoes_formato, previa_url, projeto_em, cliente_id, criado_em, atualizado_em, video_vertical_id")
+        .select("id, titulo, status, mensagem, versao, final_drive, duracao, formato, opcoes_formato, previa_url, projeto_em, cliente_id, criado_em, atualizado_em, video_vertical_id, atividade_id, preparando_desde")
         .eq("cliente_id", escritorioId).or("formato.is.null,formato.neq.dark").order("atualizado_em", { ascending: false }).limit(400);
       if (!vivo) return;
       if (error) { setErro(true); return; }
@@ -54,10 +56,14 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
       const { data: vid } = ids.length ? await db.from("videos_vertical").select("id, status, data_postagem").in("id", ids) : { data: [] };
       if (!vivo) return;
       const videos = new Map(((vid || []) as { id: string; status: string; data_postagem: string | null }[]).map((v) => [v.id, v]));
+      const nomes = await nomesDosClones(escritorioId);
+      if (!vivo) return;
       const nova = lista.map((e) => {
         const v = e.video_vertical_id ? videos.get(e.video_vertical_id) : undefined;
-        return { id: e.id, titulo: e.titulo, status: e.status, cliente_id: e.cliente_id, criado_em: e.criado_em, atualizado_em: e.atualizado_em, formato: e.formato ?? null,
-          video_status: v?.status ?? null, data_postagem: v?.data_postagem ?? null, resumo: e };
+        const status = statusDaEdicao(e);
+        const nome = nomeDoVideo(e.titulo, nomes);
+        return { id: e.id, titulo: e.titulo, nome, status, cliente_id: e.cliente_id, criado_em: e.criado_em, atualizado_em: e.atualizado_em, formato: e.formato ?? null,
+          video_status: v?.status ?? null, data_postagem: v?.data_postagem ?? null, atividade_id: (e as { atividade_id?: string | null }).atividade_id ?? null, resumo: { ...e, nome } };
       });
       setEdicoes((antes) => (antes && JSON.stringify(antes) === JSON.stringify(nova) ? antes : nova));   // igual ao que já está: não redesenha
     };
@@ -67,7 +73,12 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
   }, [aberto, membro, escritorioId]);
 
   const hoje = hojeBrasilia();
-  const itens = useMemo(() => (edicoes ?? []).map((e) => ({ ...e, etapa: etapaEsteira(e, hoje) as EtapaDanilo | "cancelado" })).filter((e): e is typeof e & { etapa: EtapaDanilo } => e.etapa !== "cancelado"), [edicoes, hoje]);
+  // Pedido seu no chat ainda sem resposta = o Danilo está mexendo: não é "em revisão" (o editor mostra a mesma coisa ao abrir).
+  const conversas = useEstadoConversas(escritorioId ?? "", (edicoes ?? []).filter((e) => e.status === "revisar" && e.atividade_id).map((e) => e.atividade_id!));
+  const itens = useMemo(() => (edicoes ?? []).map((e) => {
+    const ajustando = e.status === "revisar" && !!e.atividade_id && conversas.estados.get(e.atividade_id) === "pensando";
+    return { ...e, ajustando, etapa: (ajustando ? "criando" : etapaEsteira(e, hoje)) as EtapaDanilo | "cancelado" };
+  }).filter((e): e is typeof e & { etapa: EtapaDanilo } => e.etapa !== "cancelado"), [edicoes, hoje, conversas.estados]);
   const blocos = useMemo(() => (edicoes ? roteirosNaGrade(roteiros.linhas, edicoes.map((e) => e.titulo)) : []), [roteiros.linhas, edicoes]);
   const conta = useMemo(() => {
     const c: Record<Exclude<Filtro, "todos">, number> = { fila: 0, edicao: 0, revisao: 0, concluido: 0 };
@@ -82,11 +93,11 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
   const total = itens.length + blocos.length;
   const visiveis = useMemo(() => {
     const b = busca.trim().toLowerCase();
-    return itens.filter((e) => (filtro === "todos" || GRUPO[e.etapa] === filtro) && (!b || e.titulo.toLowerCase().includes(b)));
+    return itens.filter((e) => (filtro === "todos" || GRUPO[e.etapa] === filtro) && (!b || e.nome.toLowerCase().includes(b)));
   }, [itens, filtro, busca]);
 
   const tile = (id: Filtro, Icone: typeof Layers, valor: number, rotulo: string, cor: string, fundo: string) => (
-    <button key={id} type="button" onClick={() => { setFiltro(filtro === id ? "todos" : id); if (modo === "calendario") setModo("grade"); }}
+    <button key={id} type="button" onClick={() => { setFiltro(filtro === id ? "todos" : id); if (modo === "calendario") setModo("lista"); }}
       className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors", filtro === id ? "border-violet-400/60 bg-violet-500/10" : "border-white/10 bg-[#0c1320] hover:bg-white/5")}>
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", fundo)}><Icone className={cn("h-5 w-5", cor)} /></span>
       <span><span className={cn("block text-2xl font-bold leading-none tabular-nums", id === "todos" ? "text-white" : cor)}>{valor}</span><span className="text-xs text-white/60">{rotulo}</span></span>
@@ -94,7 +105,7 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
 
   const chip = (e: (typeof itens)[number]) => {
     const g = GRUPO[e.etapa];
-    if (g === "edicao") return <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300"><Pencil className="h-3 w-3" />{e.etapa === "edicao" ? "Renderizando" : "Em edição"}</span>;
+    if (g === "edicao") return <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300"><Pencil className="h-3 w-3" />{e.etapa === "edicao" ? "Renderizando" : e.ajustando ? "Danilo ajustando" : "Em edição"}</span>;
     if (g === "revisao") return <span className="inline-flex items-center gap-1 rounded-lg bg-violet-500/20 px-2.5 py-1 text-xs font-semibold text-violet-200"><UserSearch className="h-3 w-3" />Em revisão</span>;
     if (g === "concluido") return <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300"><CheckCircle2 className="h-3 w-3" />{e.etapa === "pronto" ? "Concluído" : ROTULO_DANILO[e.etapa]}</span>;
     return <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/70"><Clock className="h-3 w-3" />Na fila</span>;
@@ -159,7 +170,7 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
                   {visiveis.slice(0, limite).map((e) => (
                     <button key={e.id} type="button" onClick={() => abrir(e)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5">
                       <span className="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg">{miniatura(e, "h-full w-full")}</span>
-                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{e.titulo}</span><span className="text-xs text-white/45">{formatDistanceToNowStrict(new Date(e.atualizado_em), { locale: ptBR, addSuffix: true })}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold" title={e.nome}>{e.nome}</span><span className="text-xs text-white/45">{formatDistanceToNowStrict(new Date(e.atualizado_em), { locale: ptBR, addSuffix: true })}</span></span>
                       <span className="text-xs text-white/55">{mmss(e.resumo.duracao)}</span>{chip(e)}
                     </button>))}
                 </div>
@@ -173,7 +184,7 @@ export function DashDanilo({ membro, aberto, onFechar, onConversar, onAbrirEdica
                         {e.resumo.duracao != null && <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-medium">{mmss(e.resumo.duracao)}</span>}
                       </div>
                       <div className="p-3">
-                        <p className="truncate text-sm font-semibold" title={e.titulo}>{e.titulo}</p>
+                        <p className="truncate text-sm font-semibold" title={e.nome}>{e.nome}</p>
                         <div className="mt-2">{chip(e)}</div>
                         {progresso(e)}
                       </div>

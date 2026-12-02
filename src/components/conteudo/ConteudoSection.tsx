@@ -7,6 +7,7 @@ import { CrmView } from "@/components/crm/CrmView";
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
 import { EmbaixadoresProjeto } from "@/components/embaixador/EmbaixadoresProjeto";
 import { VerticalView } from "./VerticalView";
+import { DarkDoProjeto, VideosDoProjeto } from "./VideosDoProjeto";
 import { YoutubeView } from "./YoutubeView";
 import { VisaoGeralEmpresa } from "@/components/empresa/VisaoGeralEmpresa";
 
@@ -25,6 +26,8 @@ export function ConteudoSection({ clienteId, subAba, onIrPara, onAbrirAtividades
       {subAba === "brainstorm" && <BrainstormView clienteId={clienteId} />}
       
       {subAba === "vertical" && <VerticalView clienteId={clienteId} />}
+      {subAba === "videos" && <VideosDoProjeto clienteId={clienteId} />}
+      {subAba === "dark" && <DarkDoProjeto clienteId={clienteId} />}
       
       {subAba === "youtube" && <YoutubeView clienteId={clienteId} />}
       

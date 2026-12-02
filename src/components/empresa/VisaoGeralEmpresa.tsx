@@ -1,4 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { nomeDoVideo, statusDaEdicao } from "@/lib/empresa/dashDanilo";
+import { nomesDosClones } from "@/lib/empresa/nomesDosClones";
 import { carrosselDaConversa, useEstadoConversas, type EstadoConversa } from "@/hooks/useEstadoConversas";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -260,7 +262,7 @@ export function VisaoGeralEmpresa({ clienteId, onIrPara, onAbrirAtividades }: {
       : { data: [] as { id: string; thumbnail_url: string | null }[] };
     const capaDe = new Map((capas || []).map((c) => [c.id, c.thumbnail_url]));
     const { data: eds } = await (supabase as unknown as SupabaseClient).from("edicoes_video")
-      .select("id, titulo, status, mensagem, versao, final_drive, duracao, formato, opcoes_formato, atividade_id").eq("cliente_id", clienteId)
+      .select("id, titulo, status, mensagem, versao, final_drive, duracao, formato, opcoes_formato, atividade_id, preparando_desde").eq("cliente_id", clienteId)
       .neq("status", "aprovado").order("criado_em", { ascending: false });
     // Aprovada no editor mas ainda na fila do Mac (17/10: "mesmo que ele não vá fazer no momento,
     // já sai da minha tarefa e vai para o lado"): conta como "aprovando", em Tarefas sendo executadas.
@@ -269,7 +271,8 @@ export function VisaoGeralEmpresa({ clienteId, onIrPara, onAbrirAtividades }: {
       ? await (supabase as unknown as SupabaseClient).from("edicoes_pedidos").select("edicao_id").eq("tipo", "aprovar").in("status", ["na_fila", "fazendo"]).in("edicao_id", idsEd)
       : { data: [] };
     const naFilaAprovar = new Set(((pedidos || []) as { edicao_id: string }[]).map((p) => p.edicao_id));
-    setEdicoes(((eds || []) as EdicaoResumo[]).map((e) => (naFilaAprovar.has(e.id) && e.status === "revisar"
+    const nomes = await nomesDosClones(clienteId);
+    setEdicoes(((eds || []) as EdicaoResumo[]).map((e) => ({ ...e, nome: nomeDoVideo(e.titulo, nomes), status: statusDaEdicao(e), preparando_desde: e.preparando_desde })).map((e) => (naFilaAprovar.has(e.id) && e.status === "revisar"
       ? { ...e, status: "aprovando", mensagem: "Aprovado: na fila do Mac para gerar o Full HD" } : e)));
     const { data: cars } = await supabase.from("carrosseis")
       .select("id, numero, tema, status, mensagem, feedback, slides, legenda, paginas, modelos, versao, fonte_permalink, pasta_drive, atividade_id, atividade_roy_id, atualizado_em")
@@ -458,7 +461,7 @@ export function VisaoGeralEmpresa({ clienteId, onIrPara, onAbrirAtividades }: {
     // Enquanto o Danilo/Roy trabalha no seu pedido do chat, a entrega sai daqui e vai para "Tarefas sendo executadas".
     ...edicoes.filter((e) => (e.status === "revisar" || e.status === "erro") && !trabalhandoNoPedido(atividadeDaEdicao(e))).map((e) => ({
       chave: `ed-${e.id}`, categoria: "video" as Categoria,
-      no: <LinhaAcao icone={Video} titulo={`${e.status === "erro" ? "Edição com problema" : "Revisar edição"}: ${e.titulo}`}
+      no: <LinhaAcao icone={Video} titulo={`${e.status === "erro" ? "Edição com problema" : "Revisar edição"}: ${e.nome ?? e.titulo}`}
         detalhe={e.status === "erro" ? e.mensagem ?? "erro" : `Danilo terminou · versão ${e.versao}${e.duracao ? ` · ${Math.round(e.duracao)}s` : ""}`}
         atrasada={e.status === "erro"} onClick={() => setEdicaoAberta(e)}
         conversa={(e as EdicaoResumo & { atividade_id?: string | null }).atividade_id ? estadosConversa.get((e as EdicaoResumo & { atividade_id?: string | null }).atividade_id!) : undefined} quem="Danilo"
