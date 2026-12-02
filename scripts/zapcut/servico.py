@@ -585,6 +585,9 @@ def conectar(numero):
             break
         except Exception:  # noqa: BLE001  (já existe: a segunda forma só a liga)
             pass
+    if waha(f"/api/sessions/{sessao}").get("status") in ("FAILED", "STOPPED"):    # o código anterior venceu
+        waha(f"/api/sessions/{sessao}/restart", {})
+        time.sleep(3)
     for _ in range(30):
         situacao = waha(f"/api/sessions/{sessao}").get("status")
         if situacao == "SCAN_QR_CODE":
