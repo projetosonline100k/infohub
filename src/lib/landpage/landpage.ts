@@ -1,5 +1,6 @@
 // Land page (25/11/2026): página comprida em blocos, com VSL. `ConfigLandpage` é o que fica em landpages.config (rascunho) e landpages.publicada.
 import type { EstruturaQuiz, VisualQuiz } from "@/lib/quiz/quiz";
+import type { PixelsQuiz } from "@/lib/quiz/pixels";
 import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 
 export type TipoBloco = "vsl" | "titulo" | "texto" | "imagem" | "lista" | "depoimentos" | "apresentacao" | "preco" | "faq" | "botao" | "vitrine";
@@ -21,7 +22,7 @@ export interface Bloco {
 }
 /** Mesmo formato da oferta em vitrine do quiz: `oferta.vitrine` guarda telas, recursos e cores. */
 export interface PaginaVitrine { visual: VisualQuiz; oferta: NonNullable<EstruturaQuiz["oferta"]> }
-export interface ConfigLandpage { cor?: string; escuro?: boolean; fundo?: string; grifo?: string; blocos: Bloco[] }
+export interface ConfigLandpage { cor?: string; escuro?: boolean; fundo?: string; grifo?: string; pixels?: PixelsQuiz; blocos: Bloco[] }
 export interface LandpageResumo { id: string; nome: string; slug: string; status: "rascunho" | "publicado" | "pausado"; config: ConfigLandpage; publicada: ConfigLandpage | null; publicado_em: string | null; criado_em: string }
 
 export const linkDaLandpage = (slug: string) => `${PUBLIC_SITE_URL}/p/${slug}`;

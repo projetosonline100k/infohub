@@ -11,15 +11,15 @@ import { linkSeguro, videoEmbutido, type Bloco, type ConfigLandpage } from "@/li
 
 export type EventoLandpage = "play" | "metade" | "fim_video" | "cta";
 
-interface Props { mostrarTudo?: boolean; config: ConfigLandpage; utm?: Utm; onEvento?: (tipo: EventoLandpage) => void; onLead?: (l: LeadLandpage) => void; className?: string }
+interface Props { mostrarTudo?: boolean; config: ConfigLandpage; utm?: Utm; onEvento?: (tipo: EventoLandpage) => void; onLead?: (l: LeadLandpage) => void; /** Clique que leva ao checkout (o "Ver planos", que só abre o pop-up, não conta). */ onCheckout?: () => void; className?: string }
 
 // A mesma página serve o editor (prévia) e o link público (/p/<slug>). No editor `onEvento` não existe: nada é gravado.
-export function LandpageRender({ config, utm = {}, onEvento, onLead, className, mostrarTudo }: Props) {
+export function LandpageRender({ config, utm = {}, onEvento, onLead, onCheckout, className, mostrarTudo }: Props) {
   const escuro = config.escuro !== false;
   const cor = config.cor || "#16a34a";
   return (
     <div className={cn("mx-auto w-full space-y-10 px-5 py-8", config.blocos[0]?.tipo === "vitrine" && "pt-5", !config.fundo && (escuro ? "bg-[#0b0b0f]" : "bg-white"), escuro ? "text-white" : "text-neutral-900", className)} style={{ ["--lp-cor" as string]: cor, ...(config.fundo ? { background: config.fundo } : {}) }}>
-      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} onLead={onLead} /></Temporizado>)}
+      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /></Temporizado>)}
     </div>
   );
 }
@@ -43,10 +43,10 @@ function Temporizado({ b, mostrarTudo, children }: { b: Bloco; mostrarTudo?: boo
   );
 }
 
-function Botao({ texto, url, cor, utm, onEvento }: { texto?: string; url?: string; cor: string; utm: Utm; onEvento?: Props["onEvento"] }) {
+function Botao({ texto, url, cor, utm, onEvento, onCheckout }: { texto?: string; url?: string; cor: string; utm: Utm; onEvento?: Props["onEvento"]; onCheckout?: Props["onCheckout"] }) {
   const href = linkSeguro(url);
   return (
-    <a href={href === "#" ? href : comUtm(href, utm)} onClick={(ev) => { onEvento?.("cta"); if (isDesktop() && href !== "#") { ev.preventDefault(); void abrirLinkExterno(comUtm(href, utm)); } }} className="mx-auto block w-full max-w-md rounded-xl px-6 py-4 text-center text-lg font-bold text-white shadow-lg transition-transform hover:scale-[1.02]" style={{ background: cor, boxShadow: `0 8px 28px -10px ${cor}` }}>
+    <a href={href === "#" ? href : comUtm(href, utm)} onClick={(ev) => { onEvento?.("cta"); if (href !== "#") onCheckout?.(); if (isDesktop() && href !== "#") { ev.preventDefault(); void abrirLinkExterno(comUtm(href, utm)); } }} className="mx-auto block w-full max-w-md rounded-xl px-6 py-4 text-center text-lg font-bold text-white shadow-lg transition-transform hover:scale-[1.02]" style={{ background: cor, boxShadow: `0 8px 28px -10px ${cor}` }}>
       {texto || "Quero começar"}
     </a>
   );
@@ -69,7 +69,7 @@ function VturbPlayer({ conta, id }: { conta: string; id: string }) {
     createElement("div", { style: { position: "relative", width: "100%", padding: "56.25% 0 0", zIndex: 0, backgroundColor: "black" } }));
 }
 
-function Vsl({ b, cor, grifoVsl, utm, onEvento }: { b: Bloco; cor: string; grifoVsl?: string; utm: Utm; onEvento?: Props["onEvento"] }) {
+function Vsl({ b, cor, grifoVsl, utm, onEvento, onCheckout }: { b: Bloco; cor: string; grifoVsl?: string; utm: Utm; onEvento?: Props["onEvento"]; onCheckout?: Props["onCheckout"] }) {
   const v = b.video ? videoEmbutido(b.video) : null;
   const apos = Math.max(0, b.botao_apos ?? 0);
   const [mostrar, setMostrar] = useState(apos === 0);
@@ -98,17 +98,17 @@ function Vsl({ b, cor, grifoVsl, utm, onEvento }: { b: Bloco; cor: string; grifo
               onEnded={() => { setMostrar(true); if (!fimMarcado.current) { fimMarcado.current = true; onEvento?.("fim_video"); } }} />
           )}
       </div>
-      {mostrar && b.botao_texto && <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} />}
+      {mostrar && b.botao_texto && <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />}
     </section>
   );
 }
 
-function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead }: { b: Bloco; escuro: boolean; cor: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"]; onLead?: Props["onLead"] }) {
+function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }: { b: Bloco; escuro: boolean; cor: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"]; onLead?: Props["onLead"]; onCheckout?: Props["onCheckout"] }) {
   const F = (t?: string) => formatar(t, grifo);
   const suave = escuro ? "text-white/70" : "text-neutral-600";
   const cartao = escuro ? "border-white/15 bg-white/5" : "border-neutral-200 bg-neutral-50";
   switch (b.tipo) {
-    case "vsl": return <Vsl b={b} cor={cor} grifoVsl={grifo} utm={utm} onEvento={onEvento} />;
+    case "vsl": return <Vsl b={b} cor={cor} grifoVsl={grifo} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
     case "titulo": return (
       <header className="mx-auto max-w-3xl space-y-3 text-center">
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h1>
@@ -153,7 +153,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead }: { b: Bloco;
           <p className="text-4xl font-extrabold" style={{ color: cor }}>{b.por}</p>
           {b.detalhe && <p className={cn("text-sm", suave)}>{F(b.detalhe)}</p>}
         </div>
-        <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} />
+        <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />
         {b.garantia && <p className={cn("text-xs", suave)}>{F(b.garantia)}</p>}
       </section>
     );
@@ -168,7 +168,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead }: { b: Bloco;
         ))}
       </section>
     );
-    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} />;
-    case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} /> : null;
+    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
+    case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /> : null;
   }
 }
