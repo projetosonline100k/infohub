@@ -79,6 +79,8 @@ Quase toda tabela tem `user_id` (dono) e muitas têm `cliente_id`. Soft delete v
 
 **Integrações**: `google_calendar_connections` (tokens criptografados), `google_calendar_oauth_states`; `instagram_conexoes` (token, sem acesso pelo app), `instagram_automacoes`, `instagram_automacao_disparos`, `instagram_metricas_diarias` (histórico diário de cada conta; painel do cronograma), `instagram_posts` (posts dos últimos 35 dias com visualizações/curtidas/salvamentos; liga ao carrossel ou ao card do cronograma, que vira `postado`; "Top posts do mês"). `instagram_mensagens` + `instagram_contatos` (conversa de cada pessoa no Many Hub, escritas só pela edge). `instagram_fluxos` + `instagram_fluxo_execucoes` (fluxos de mensagem em blocos, aba Fluxos de `/automacoes`; motor em `instagram-automacoes/fluxos.ts`, lógica em `_shared/fluxo.ts`; `docs/INSTAGRAM_AUTOMACOES.md`). `youtube_conexoes` (canal por projeto, tokens criptografados, sem acesso pelo app).
 
+**ZapCut** (02/12/2026, produto à parte): edição de vídeo pelo WhatsApp com o Claude de cada cliente. Página isolada `/zapcut`, tabelas `zapcut_*` (sem acesso pelo app), serviço próprio em `scripts/zapcut/`. Quem usa o ZapCut nunca vira usuário do Hub. Detalhes em `docs/ZAPCUT.md`.
+
 ## Permissões (RLS)
 
 Acesso por dono + equipe. Funções: `team_allowed`, `team_access`, `team_row_allowed`, `team_row_client`, `team_stamp_owner` (carimba o dono em inserts de membros), `validate_team_member`. Membro da equipe vê os clientes de `clientes_permitidos`. Cuidado conhecido: em `INSERT ... RETURNING` a policy de SELECT roda antes da linha ficar visível para `team_allowed` (STABLE) — por isso a migração `20260911010000` checa o dono direto na linha. Toda mudança de policy deve ganhar teste em `supabase/tests/`.

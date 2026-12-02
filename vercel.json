@@ -1,5 +1,9 @@
 {
+  "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "zapcut.*" }], "destination": "/zapcut", "permanent": false }
+  ],
   "rewrites": [
+    { "source": "/zapcut", "destination": "/zapcut.html" },
     {
       "source": "/quiz/:slug",
       "destination": "/api/quiz?slug=:slug"

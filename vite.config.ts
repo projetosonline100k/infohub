@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    // no `npm run dev`, /zapcut abre a mesma página que a Vercel entrega nesse endereço
+    { name: "zapcut-local", apply: "serve" as const, configureServer(srv) { srv.middlewares.use((req, _res, next) => { if (/^\/zapcut\/?(\?.*)?$/.test(req.url || "")) req.url = "/zapcut.html"; next(); }); } },
     mode === "development" && componentTagger(),
     !recargaAutomatica && semRecargaSozinha,
     // Os sprites gratuitos do protótipo em pixel art (public/escritorio-pixel) têm licença não comercial:
