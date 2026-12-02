@@ -579,11 +579,19 @@ def estado():
 
 def conectar(numero):
     sessao = config().get("sessao", "default")
-    try:
-        waha("/api/sessions/start", {"name": sessao})
-    except Exception:  # noqa: BLE001  (já iniciada)
-        pass
-    time.sleep(5)
+    for caminho, corpo in (("/api/sessions", {"name": sessao, "start": True}), (f"/api/sessions/{sessao}/start", {})):
+        try:
+            waha(caminho, corpo)
+            break
+        except Exception:  # noqa: BLE001  (já existe: a segunda forma só a liga)
+            pass
+    for _ in range(30):
+        situacao = waha(f"/api/sessions/{sessao}").get("status")
+        if situacao == "SCAN_QR_CODE":
+            break
+        if situacao == "WORKING":
+            raise SystemExit("o número já está ligado")
+        time.sleep(2)
     r = waha(f"/api/{sessao}/auth/request-code", {"phoneNumber": numero})
     db("INSERT INTO public.zapcut_config (chave, valor) VALUES ('numero', %s) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor", (numero,))
     print("No celular desse número: WhatsApp > Aparelhos conectados > Conectar aparelho > Conectar com número de telefone")
