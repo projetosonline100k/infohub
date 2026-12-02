@@ -1,0 +1,13 @@
+/* Cadastro antes do checkout: usa o pop-up dos planos e acrescenta as duas etapas no topo. */
+.pp-fundo.cc-fundo { z-index: 120; }   /* acima do pop-up de saída */
+.pp.cc { z-index: 121; }
+.cc-passos { list-style: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 18px; padding: 0 28px; }
+.cc-passos li { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: rgba(255,255,255,.5); white-space: nowrap; }
+.cc-passos li + li::before { content: ""; width: 22px; height: 2px; margin-right: 1px; border-radius: 2px; background: rgba(255,255,255,.2); }
+.cc-passos span { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 99px; border: 1.5px solid rgba(255,255,255,.28); font-size: 12px; }
+.cc-passos li[aria-current="step"] { color: #fff; }
+.cc-passos li[aria-current="step"] span { border: 0; background: var(--ig, #db2777); }
+.cc .pp-cta:disabled { opacity: .7; cursor: default; }
+.cc-gira { animation: cc-gira .8s linear infinite; }
+@keyframes cc-gira { to { transform: rotate(360deg); } }
+.cc-cadeado { display: inline; width: 12px; height: 12px; margin: -2px 5px 0 0; vertical-align: middle; }

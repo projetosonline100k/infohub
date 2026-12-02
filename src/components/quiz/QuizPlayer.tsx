@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ElementType, type ReactNode } from "react";
 import { DepoimentoCartao, CurtirLivros, SeteDias } from "./TelasPosCaptura";
 import type { LucideIcon } from "lucide-react";
 import { Ban, Calendar, CheckCircle2, Compass, MessageCircle, Moon, RefreshCw, Smartphone, Target, User, Award, BookOpen, BookCopy, Clock, Crosshair, Gamepad2, Lightbulb, Sparkles, Star, Zap, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Copy, Headphones, ImagePlus, Loader2, Lock, Mic, Plus, Quote, ShieldCheck, Trash2, VolumeX, X, Plane, Briefcase, Film, Sprout, Leaf, TreeDeciduous, Crown, Volume1, Volume2, Play, Ear, CircleHelp } from "lucide-react";
@@ -24,6 +24,8 @@ import { versaoDoEspelho, type ConfigEspelho, type VersaoEspelho } from "@/lib/q
 import { linkWhatsapp } from "@/lib/quiz/whatsapp";
 import { tocarSomDeAcerto } from "@/lib/quiz/somAcerto";
 import { PopupSaida } from "./PopupSaida";
+import { CadastroCheckout, type DadosDoCadastro } from "./CadastroCheckout";
+import { variaveisDaVitrine } from "@/lib/quiz/vitrine";
 import { montarPlano, razoesDoPerfil, temaDaOpcao, tituloBonito, ROTULO_TEMA, type LivroPlano, type PlanoMontado, type Tema } from "@/lib/quiz/plano";
 import { PerfilTela, PlanoLivrosTela } from "./PlanoQuiz";
 import { AmostraTela, type LivroAmostra } from "./AmostraQuiz";
@@ -38,7 +40,7 @@ import { cn } from "@/lib/utils";
 // carregando no meio) → captura → resultado e oferta. Na página pública envia
 // a resposta; no Infopro (teste) não grava nada. Com `editar`, o Davi clica num
 // texto pra mudar a palavra e numa imagem pra enviar (onMudar/onImagem).
-export interface FimDoQuiz { escolhas: Record<string, number>; /** Respostas em número (roleta/régua), por id da pergunta. */ numeros: Record<string, number>; perfil: PerfilQuiz | null; contato: Partial<Record<CampoCaptura, string>>; /** Perguntas de "escolha quantas quiser": índices marcados por id da pergunta. */ marcadas: Record<string, number[]>; /** Livros que a pessoa curtiu (ids do catálogo do Instalivros). */ curtidos: number[]; /** Livros que a pessoa passou (👎). */ rejeitados: number[] }
+export interface FimDoQuiz { escolhas: Record<string, number>; /** Respostas em número (roleta/régua), por id da pergunta. */ numeros: Record<string, number>; perfil: PerfilQuiz | null; contato: Partial<Record<CampoCaptura, string>>; /** Perguntas de "escolha quantas quiser": índices marcados por id da pergunta. */ marcadas: Record<string, number[]>; /** Livros que a pessoa curtiu (ids do catálogo do Instalivros). */ curtidos: number[]; /** Livros que a pessoa passou (👎). */ rejeitados: number[]; /** Contato dado no botão de compra: o "fim" já foi contado quando a oferta apareceu. */ noBotao?: boolean }
 
 const ROTULO_CAMPO: Record<CampoCaptura, { rotulo: string; tipo: string; exemplo: string }> = {
   nome: { rotulo: "Seu nome", tipo: "text", exemplo: "Como você se chama?" },
@@ -140,6 +142,8 @@ interface Ctx {
   aoClicarOferta?: (plano?: string) => void;   // métrica: clique no link da oferta (e qual plano estava escolhido)
   /** Antes de abrir o checkout: leva nome, e-mail e WhatsApp que a pessoa já deu para o formulário de compra (Eduzz). */
   linkDeCompra?: (url: string) => string;
+  /** Cadastro na hora de comprar (`oferta.cadastro`): devolve true quando abre o pop-up no lugar de ir direto ao checkout. */
+  antesDeComprar?: (url: string) => boolean;
   /** Identidade visual do quiz (estrutura.visual): cor e texto dos botões principais. */
   botao?: { fundo: string; texto: string };
   /** Visual com `cartao` (Instalivros do Claude): telas de resultado/oferta no estilo do cartão. */
@@ -942,12 +946,12 @@ function useFontesDoVisual(url?: string) {
 const noApp = (url: string) => (ev: React.MouseEvent) => { if (isDesktop()) { ev.preventDefault(); void abrirLinkExterno(url); } };
 
 function Botao({ children, onClick, href, plano }: { children: React.ReactNode; onClick?: () => void; href?: string; /** Nome que vai na métrica do clique. */ plano?: string }) {
-  const { cor: corQuiz, editar, aoClicarOferta, linkDeCompra, botao } = useContext(QuizCtx);
+  const { cor: corQuiz, editar, aoClicarOferta, linkDeCompra, antesDeComprar, botao } = useContext(QuizCtx);
   const cor = botao?.fundo ?? corQuiz;
   const cls = cn("qs-cta h-auto min-h-12 w-full whitespace-normal rounded-xl text-base font-semibold shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]", !botao && "text-white");
   const estilo = { background: cor, boxShadow: `0 8px 24px -8px ${cor}`, ...(botao && { color: botao.texto }) };
   if (editar) return <div className={cn(cls, "flex items-center justify-center px-4 py-3")} style={estilo}>{children}</div>;
-  if (href) return <Button asChild size="lg" className={cls} style={estilo}><a href={linkDeCompra ? linkDeCompra(href) : href} target="_blank" rel="noreferrer" onClick={(ev) => { aoClicarOferta?.(plano); onClick?.(); noApp(linkDeCompra ? linkDeCompra(href) : href)(ev); }}>{children}</a></Button>;
+  if (href) return <Button asChild size="lg" className={cls} style={estilo}><a href={linkDeCompra ? linkDeCompra(href) : href} target="_blank" rel="noreferrer" onClick={(ev) => { aoClicarOferta?.(plano); onClick?.(); if (antesDeComprar?.(href)) { ev.preventDefault(); return; } noApp(linkDeCompra ? linkDeCompra(href) : href)(ev); }}>{children}</a></Button>;
   return <Button size="lg" className={cls} style={estilo} onClick={onClick}>{children}<ArrowRight className="ml-2 h-4 w-4 shrink-0" /></Button>;
 }
 
@@ -958,7 +962,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   // topo e o conteúdo centralizado; a cada tela nova o pai volta a rolagem pro início.
   telaCheia?: boolean; onTrocarTela?: () => void;
   // Métricas do link público (15/10): cada tela alcançada e o clique na oferta.
-  onEvento?: (tipo: "passo" | "cta" | "amostra", passo?: number, detalhe?: string) => void;
+  onEvento?: (tipo: "passo" | "fim" | "cta" | "amostra", passo?: number, detalhe?: string) => void;
   /** Modo teste (15/11): avisa em que tela o quiz está (e o perfil do resultado) para o mapa mental destacar o bloco. */
   onPasso?: (passo: number, perfilId: string | null) => void;
   /** Modo teste (15/11): o mapa mental manda o teste para uma tela (`n` muda a cada clique, para repetir o mesmo destino). `respostas`: o caminho escolhido (ex.: gênero Mulher). */
@@ -1081,10 +1085,16 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
     f(n.perguntas[passo.indice]);
     onMudar(n);
   };
+  // Cadastro na hora de comprar: sem tela de contato no quiz; a resposta só é gravada quando a pessoa preenche o pop-up.
+  const cadastroNoBotao = !!e.oferta?.cadastro && !pedir.length;
+  const [compra, setCompra] = useState<string | null>(null);   // checkout esperando o cadastro
+  const [cadastrado, setCadastrado] = useState(false);
+  const fecharCompra = useCallback(() => setCompra(null), []);
   const ctx: Ctx = {
     editar, mostrarFaltas: !!teste, cor, escuro, botao: v?.botao ? { fundo: v.botao, texto: v.botao_texto ?? "#010F24" } : undefined, skin: !!v?.cartao, podeEnviar: !!onImagem && !!onMudar,
     aoClicarOferta: (plano) => evento.current?.("cta", undefined, plano),
     linkDeCompra: editar ? undefined : (u) => comDadosDoLead(u, { nome: contato.nome, email: contato.email, whatsapp: contato.whatsapp }),
+    antesDeComprar: !editar && cadastroNoBotao && !cadastrado ? (u) => { if (!/^https?:\/\//i.test(u)) return false; setCompra(u); return true; } : undefined,
     mudarTexto: (c, v) => onMudar?.(comValor(e, c, v)),
     mudarImagem: (c, arq) => {
       if (!arq) { onMudar?.(comValor(e, c, "")); return; }
@@ -1092,10 +1102,21 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
     },
   };
 
-  const gravar = async (dados: Partial<Record<CampoCaptura, string>>) => {
+  const gravar = async (dados: Partial<Record<CampoCaptura, string>>, noBotao?: boolean) => {
     if (enviado.current) return;
     setEnviando(true);
-    try { await onFim?.({ escolhas, numeros, perfil, contato: dados, marcadas, curtidos, rejeitados }); enviado.current = true; } finally { setEnviando(false); }
+    try { await onFim?.({ escolhas, numeros, perfil, contato: dados, marcadas, curtidos, rejeitados, noBotao }); enviado.current = true; } finally { setEnviando(false); }
+  };
+  const concluirCadastro = async (d: DadosDoCadastro) => {
+    const url = comDadosDoLead(compra!, d);
+    setContato(d);
+    // No teste (Hub) e no app, abre fora na hora; no link público, grava primeiro (esperando no máximo 4 s) e vai ao checkout na mesma aba, que não é bloqueado.
+    const fora = !!teste || isDesktop();
+    if (fora) { if (isDesktop()) void abrirLinkExterno(url); else window.open(url, "_blank", "noopener"); }
+    await Promise.race([gravar(d, true).catch(() => undefined), new Promise((ok) => window.setTimeout(ok, 4000))]);
+    setCadastrado(true);
+    setCompra(null);
+    if (!fora) window.location.assign(url);
   };
   // Lead já gravado e a pessoa seguiu respondendo (objetivos, livros curtidos…): completa o lead com as respostas novas.
   useEffect(() => {
@@ -1115,7 +1136,8 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   const avancar = () => {
     if (travado) return;
     const prox = pos + 1;
-    if (passos[prox]?.tipo === "fim" && !editar) void terminar(contato);
+    if (passos[prox]?.tipo === "fim" && !editar && cadastroNoBotao) { evento.current?.("fim"); setPos(prox); }
+    else if (passos[prox]?.tipo === "fim" && !editar) void terminar(contato);
     else setPos(Math.min(prox, passos.length - 1));
   };
   const voltar = () => { if (!travado) setPos((p) => Math.max(0, p - 1)); };
@@ -1144,7 +1166,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   // Vídeo → tela seguinte → oferta não muda o `pos`: sem avisar o pai, o link público (que rola num contêiner
   // próprio, não na janela) mantinha a rolagem antiga e a oferta abria lá embaixo. Roda depois da tela nova montada.
   useEffect(() => { trocou.current?.(); }, [faseFim]);
-  const reiniciar = () => { setPos(0); setEscolhas({}); setMarcadas({}); setCurtidos([]); setRejeitados([]); setVerOferta(false); setFaseFim(1); setNumeros({}); setDesenhou(false); setComprometeu(false); setContato({}); enviado.current = false; };
+  const reiniciar = () => { setPos(0); setEscolhas({}); setMarcadas({}); setCurtidos([]); setRejeitados([]); setVerOferta(false); setFaseFim(1); setNumeros({}); setDesenhou(false); setComprometeu(false); setContato({}); setCompra(null); setCadastrado(false); enviado.current = false; };
 
   // Resumo do plano em números (tela "perfil" com plano_numeros): só entram as linhas que a pessoa já respondeu.
   const linhasDoPlano = (c: NonNullable<TelaQuiz["plano_numeros"]>): LinhaDoPlano[] => {
@@ -1788,6 +1810,10 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
           <PopupSaida lembrar={teste ? undefined : `quiz-saida:${e.oferta.saida.cupom}`}>
             {(fechar) => <OfertaDeSaida saida={e.oferta!.saida!} url={e.oferta!.cta_url!} fechar={fechar} />}
           </PopupSaida>
+        )}
+        {compra && passo.tipo === "fim" && (
+          <CadastroCheckout textos={e.oferta?.cadastro ?? {}} estilo={variaveisDaVitrine(e.oferta?.vitrine?.cores) as React.CSSProperties}
+            formatarFone={(x) => (x.trim().startsWith("+") ? x.replace(/[^\d+\s-]/g, "") : mascaraBR(x))} foneValido={foneValido} fechar={fecharCompra} concluir={concluirCadastro} />
         )}
       </div>
       {skin && v?.marca?.rodape && <p className="mx-auto mt-6 w-full max-w-[480px] text-center text-[13px]" style={{ color: v.texto_2, fontFamily: v.fonte_texto }}>{v.marca.rodape}</p>}

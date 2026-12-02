@@ -215,7 +215,7 @@ function QuizPublicoConteudo({ slug, previa }: { slug: string; previa: boolean }
               p_slug: slug, p_respostas: respostas, p_perfil: perfil?.nome ?? null,
               p_nome: contato.nome ?? null, p_email: contato.email ?? null, p_whatsapp: contato.whatsapp ?? null, p_utm: utm.current, p_sessao: sessao.current, p_instagram: instagram.current,
             } as never);
-            registrar("fim");
+            if (!r.noBotao) registrar("fim");
           }} />
           </FundoDaPagina.Provider>
         )}

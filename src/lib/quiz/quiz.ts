@@ -189,6 +189,8 @@ export interface OfertaQuiz {
   tela_apos_video?: string;
   /** Oferta única: pop-up de saída com cupom (voltar do celular ou mouse saindo pelo topo), uma vez por visita. Sem `cupom` só aparece no teste. */
   saida?: { cupom?: string; selo?: string; titulo: string; texto?: string; preco_de?: string; preco_por?: string; botao?: string; recusar?: string; nota?: string };
+  /** Cadastro na hora de comprar (use com `captura.ativa: false`): o botão da oferta abre "1 Seu usuário → 2 Checkout" pedindo nome e WhatsApp. */
+  cadastro?: { titulo?: string; texto?: string; botao?: string; nota?: string; passos?: string[] };
   /** Visual com `skin`: "Ficou com alguma dúvida?" + botão do WhatsApp no fim da oferta, depois do último botão de compra. */
   whatsapp?: { numero: string; mensagem?: string; titulo?: string; botao?: string };
   /** Imagem acima dos planos; quando existe, substitui o vídeo de fundo. */
