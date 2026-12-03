@@ -107,3 +107,21 @@
 .quiz-skin:not(.qs-plano) .qp-galeria figure { flex: 0 0 66%; scroll-snap-align: center; margin: 0; }
 .quiz-skin:not(.qs-plano) .qp-galeria img { width: 100%; border-radius: 16px; border: 1px solid var(--qv-borda); box-shadow: 0 16px 34px rgba(0,0,0,.45); }
 .quiz-skin:not(.qs-plano) .qp-galeria figcaption { margin-top: 8px; font-size: 14px; font-weight: 700; }
+/* Abertura com Reels lado a lado */
+.qs-plano .qp-reels-capa { text-align: center; gap: 14px; }
+.qs-plano .qp-reels { display: flex; justify-content: center; align-items: center; padding: 6px 0; }
+.qs-plano .qp-reels figure { position: relative; flex: 0 0 33%; max-width: 140px; aspect-ratio: 9 / 16; margin: 0; overflow: hidden; border-radius: 16px; border: 3px solid #fff; background: #111; box-shadow: 0 10px 26px rgba(3,7,18,.22); }
+.qs-plano .qp-reels figure:first-child { transform: rotate(-5deg); margin-right: -6px; }
+.qs-plano .qp-reels figure:nth-child(2) { z-index: 2; flex-basis: 40%; max-width: 168px; }
+.qs-plano .qp-reels figure:nth-child(3) { transform: rotate(5deg); margin-left: -6px; }
+.qs-plano .qp-reels :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+.qs-plano .qp-reels figcaption { position: absolute; left: 6px; right: 6px; bottom: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 800; color: #fff; text-align: left; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+@media (max-height: 740px) {   /* celular baixo (navegador do Instagram): o botão precisa aparecer sem rolar */
+  .qs-plano .qp-reels-capa { gap: 9px; }
+  .qs-plano .qp-reels-capa .qp-capa h1 { font-size: 22px; }
+  .qs-plano .qp-reels-capa .qp-capa p { margin-top: 6px; font-size: 13px; }
+  .qs-plano .qp-reels { padding: 0; }
+  .qs-plano .qp-reels figure { max-width: 104px; }
+  .qs-plano .qp-reels figure:nth-child(2) { max-width: 124px; }
+  .qs-plano .qp-reels-capa .qp-chamada { font-size: 18px; }
+}

@@ -21,6 +21,31 @@ export function TopoPlano({ foto, progresso, onVoltar }: { foto?: string; progre
   );
 }
 
+/** Abertura com Reels lado a lado (`intro.reels`): título, três vídeos curtos e o botão. O do meio fica na frente. */
+export function CapaReels({ intro, continuar, T, f, editar }: Base & { intro: NonNullable<EstruturaQuiz["intro"]>; continuar: ReactNode }) {
+  return (
+    <div className="qp-pergunta qp-reels-capa">
+      <div className="qp-capa">
+        <h1>{editar ? <T caminho="intro.titulo" valor={intro.titulo} /> : grifar(f(intro.titulo))}</h1>
+        <T caminho="intro.subtitulo" valor={intro.subtitulo} as="p" />
+      </div>
+      <div className="qp-reels" aria-hidden>
+        {(intro.reels ?? []).slice(0, 3).map((r, k) => (
+          <figure key={k}>
+            {r.video && !editar
+              ? <video src={r.video} poster={r.imagem} autoPlay muted loop playsInline preload="metadata" />
+              : <img src={r.imagem} alt="" draggable={false} />}
+            {r.perfil && <figcaption>{r.perfil}</figcaption>}
+          </figure>
+        ))}
+      </div>
+      {(intro.chamada || editar) && <T caminho="intro.chamada" valor={intro.chamada} mostrar={f(intro.chamada)} as="h2" className="qp-chamada" />}
+      {continuar}
+      {(intro.rodape || editar) && <T caminho="intro.rodape" valor={intro.rodape} as="p" className="qp-sub" />}
+    </div>
+  );
+}
+
 export function PerguntaPlano({ q, base, marcada, marcadas, onEscolher, continuar, T, f, editar }: Base & {
   q: PerguntaQuiz; base: string; marcada?: number; marcadas: number[]; onEscolher: (k: number) => void; continuar: ReactNode;
 }) {

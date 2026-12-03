@@ -281,7 +281,7 @@ export interface EstruturaQuiz {
   visual?: VisualQuiz;
   /** Perguntas de estilo "escala" (15/11): "velocimetro" = meio-círculo com ponteiro arrastável; sem isso, a trilha reta. */
   escala_visual?: "velocimetro";
-  intro?: { titulo?: string; subtitulo?: string; botao?: string; rodape?: string; imagem?: string; imagem_nota?: string; credenciais?: string[]; pular?: boolean };
+  intro?: { titulo?: string; subtitulo?: string; botao?: string; rodape?: string; imagem?: string; imagem_nota?: string; credenciais?: string[]; pular?: boolean; /** Visual "plano": abertura com três Reels lado a lado e uma frase acima do botão. */ reels?: { imagem: string; video?: string; perfil?: string }[]; chamada?: string };
   perguntas: PerguntaQuiz[];
   perfis: PerfilQuiz[];
   /** Resultado "Índice de Leitor" (V3, 22/11): nota de 0 a 10 no anel + perfil pela faixa da nota + cartões de benefício. Quando existe, manda no perfil (ignora os pontos). Textos aceitam {resposta:id}, {falta} e **negrito**. */

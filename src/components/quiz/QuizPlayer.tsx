@@ -14,7 +14,7 @@ import { beneficiosDoIndice } from "@/lib/quiz/indice";
 import { faixaDoNumero, limitesDoNumero, listaEmTexto, livrosEm12Meses, resumosPorSemana, textoDoNumero } from "@/lib/quiz/numeros";
 import { comDadosDoLead } from "@/lib/quiz/utm";
 import { comCupom } from "@/lib/quiz/saida";
-import { AnalisePlano, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
+import { AnalisePlano, CapaReels, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
 import { DemoApp } from "./DemoApp";
 import { OfertaVitrine } from "./OfertaVitrine";
 import { VideoVsl } from "./VideoVsl";
@@ -1293,7 +1293,10 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
         {/* Tela cheia: a pergunta começa sempre na mesma altura (título fixo, imagem abaixo dele);
             abertura, respiro e "analisando" ficam no centro da tela. */}
         <div key={emConversa ? "conversa" : pos} className={cn(ENTRA, telaCheia && (passo.tipo === "pergunta" ? "mt-[2dvh] w-full" : "my-auto w-full"))}>
-          {passo.tipo === "intro" && (
+          {passo.tipo === "intro" && modeloPlano && !!e.intro?.reels?.length && (
+            <CapaReels intro={e.intro} T={Txt} f={f} editar={editar} continuar={botaoSeguir(<Txt caminho="intro.botao" valor={e.intro.botao || "Começar"} />)} />
+          )}
+          {passo.tipo === "intro" && !(modeloPlano && !!e.intro?.reels?.length) && (
             <div className={cn("space-y-5 py-4 text-center", skin && "qs-intro")}>
               <Img caminho="intro.imagem" url={e.intro?.imagem} nota={e.intro?.imagem_nota} redonda className="mx-auto h-24 w-24" />
               <Txt caminho="intro.titulo" valor={e.intro?.titulo || titulo} as="h1" className={cn("block text-3xl font-extrabold leading-tight sm:text-4xl", skin && "qs-h1")} />
