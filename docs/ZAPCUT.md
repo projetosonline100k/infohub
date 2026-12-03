@@ -10,6 +10,9 @@ A pessoa manda um vídeo falado no WhatsApp do ZapCut, escolhe o estilo (Destaqu
 ## Número pessoal (como está desde 02/12/2026)
 O número ligado é o do dono do Hub, por enquanto (depois: API oficial). Com `numero_pessoal`, o ZapCut só entra numa conversa quando a mensagem inteira é "zapcut" ou "oi, zapcut"; fecha sozinho depois de 2 h paradas, com "sair" ou quando o dono responde à mão. O que não é para ele não é guardado nem respondido. Na conversa do dono consigo mesmo vale a mesma regra.
 
+## Modo adm (Hub → Administração → ZapCut, `/admin/zapcut`)
+Só o administrador (funções `zapcut_admin_*`, migração `20261202200000_zapcut_admin.sql`, tela `src/pages/AdminZapCut.tsx`). Mostra o sinal do serviço, números, pessoas, vídeos e conversa; bloqueia, cancela e refaz (arquivo dura 2 dias). Por pessoa (`zapcut_contas.preferencias`, aplicadas em `editar.py`): estilo padrão (não pergunta), velocidade, música clássica livre (`~/.infopro-hub/zapcut/musicas`) e volume, cor do vídeo, cor/tamanho/posição da legenda e instruções fixas para o Claude.
+
 ## Ligar
 1. No servidor: `bash /opt/infopro-hub/scripts/zapcut/instalar.sh [55DDNUMERO-do-dono] [--pessoal]`
 2. `/opt/infopro-venv/bin/python /opt/infopro-hub/scripts/zapcut/servico.py --conectar 55DDNUMERO` e digitar o código no celular **do número do ZapCut** (chip dedicado).

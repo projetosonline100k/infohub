@@ -9,6 +9,7 @@ import Notas from "@/pages/Notas";
 import Produtividade from "@/pages/Produtividade";
 import Agenda from "@/pages/Agenda";
 import Admin from "@/pages/Admin";
+import AdminZapCut from "@/pages/AdminZapCut";
 import Automacoes from "@/pages/Automacoes";
 import Ponte from "@/pages/Ponte";
 import Conversas from "@/pages/Conversas";
@@ -130,6 +131,7 @@ const ConteudoDaGuia = memo(function ConteudoDaGuia({ tabId, pathname, search, v
         <Route path="/produtividade" element={<Produtividade />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/admin/zapcut" element={<AdminZapCut />} />
         <Route path="/automacoes" element={<Automacoes />} />
         <Route path="/ponte" element={<Ponte />} />
         <Route path="/conversas" element={<Conversas />} />

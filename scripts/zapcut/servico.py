@@ -83,7 +83,7 @@ def db(sql, args=()):
     return linhas
 
 
-COLUNAS_CONTA = "id, telefone, chat_id, nome, token, cerebro, chave_segredo, chave_erro, modelo, bloqueada, pausada"
+COLUNAS_CONTA = "id, telefone, chat_id, nome, token, cerebro, chave_segredo, chave_erro, modelo, bloqueada, pausada, preferencias"
 
 
 def _conta(linha):
@@ -191,7 +191,7 @@ def baixar(url, destino):
     return total
 
 
-def receber_video(conta, media):
+def receber_video(conta, media, texto=""):
     if not media.get("url"):
         dizer(conta, "O vídeo não chegou inteiro aqui. Pode mandar de novo?")
         return
@@ -227,7 +227,19 @@ def receber_video(conta, media):
        (conta["id"],))
     estado = "aguardando_estilo" if ligado(conta) else "aguardando_claude"
     db("INSERT INTO public.zapcut_videos (id, conta_id, estado, duracao) VALUES (%s,%s,%s,%s)", (vid, conta["id"], estado, round(segundos, 1)))
-    dizer(conta, conversa.msg_estilos() if ligado(conta) else conversa.msg_conectar(link_de(conta), conta["chave_erro"]))
+    if not ligado(conta):
+        dizer(conta, conversa.msg_conectar(link_de(conta), conta["chave_erro"]))
+        return
+    # escolha na legenda do próprio vídeo, ou o estilo padrão que o administrador deixou para a pessoa
+    escolha = conversa.estilo_na_chegada(texto, (conta["preferencias"] or {}).get("estilo"))
+    if not escolha:
+        dizer(conta, conversa.msg_estilos())
+        if conversa.quer_sem_fundo(texto):
+            receber_texto(conta, texto)
+        return
+    antes = posicao_na_fila()
+    na_fila(vid, escolha[0], escolha[1])
+    dizer(conta, aviso_de_fila(antes))
 
 
 # ---------------------------------------------------------------- texto que chega
@@ -261,6 +273,11 @@ def receber_texto(conta, texto):
     if video and conversa.quer_cancelar(texto) and video["estado"] in ("aguardando_estilo", "na_fila"):
         db("UPDATE public.zapcut_videos SET estado = 'cancelado', atualizado_em = now() WHERE id = %s AND estado = %s", (video["id"], video["estado"]))
         dizer(conta, "Cancelado. Quando quiser, é só mandar outro vídeo.")
+        return
+    if video and video["estado"] == "aguardando_estilo" and conversa.quer_sem_fundo(texto):
+        # a edição 1.1 ainda está sendo montada: o vídeo fica guardado esperando
+        db("UPDATE public.zapcut_videos SET pedido = '1.1', atualizado_em = now() WHERE id = %s", (video["id"],))
+        dizer(conta, "Anotado: *1.1*, sem fundo. Essa edição ainda está sendo montada; guardei o seu vídeo e te mando quando ficar pronta.")
         return
     if video and video["estado"] == "aguardando_estilo":
         escolha = conversa.estilo_escolhido(texto)
@@ -405,12 +422,7 @@ def tratar(evento):
             if not video:
                 return
         if video:
-            receber_video(conta, media)
-            if texto:
-                escolha, atual = conversa.estilo_escolhido(texto), ultimo_video(conta)
-                if escolha and atual and atual["estado"] == "aguardando_estilo":
-                    na_fila(atual["id"], escolha[0], escolha[1])
-                    dizer(conta, aviso_de_fila(max(0, posicao_na_fila() - 1)))
+            receber_video(conta, media, texto)
         elif p.get("hasMedia"):
             dizer(conta, "Por enquanto eu entendo vídeo e texto 🙂")
         elif texto:
@@ -418,7 +430,7 @@ def tratar(evento):
 
 
 # ---------------------------------------------------------------- edição
-def editar_arquivo(pasta, bruto, estilo, pedido, quem_):
+def editar_arquivo(pasta, bruto, estilo, pedido, quem_, prefs=None):
     """Do bruto ao final.mp4. A transcrição fica guardada: refazer é rápido."""
     pasta = Path(pasta)
     duracao, tem_audio = editar.info(bruto)
@@ -431,12 +443,16 @@ def editar_arquivo(pasta, bruto, estilo, pedido, quem_):
         falas.write_text(json.dumps(palavras, ensure_ascii=False))
     if not palavras:
         raise ValueError("não encontrei fala no vídeo")
+    prefs = prefs or {}
+    fixas = prefs.get("instrucoes")
+    if fixas:
+        pedido = f"{pedido}\nInstruções que valem para todos os vídeos desta pessoa: {fixas}".strip()
     plano = cerebro.planejar(quem_, palavras, pedido)
     palavras = [dict(w, p=plano["correcoes"].get(i, w["p"])) for i, w in enumerate(palavras)]
     segs = editar.trechos(palavras, editar.silencios(wav), duracao, plano["cortadas"])
     tamanho = editar.saida_para(*editar.tamanho_na_tela(bruto, pasta))
-    ass = editar.legendas_ass(palavras, segs, estilo, *tamanho, cortadas=plano["cortadas"], destaques=plano["destaques"])
-    final, total = editar.renderizar(bruto, pasta, segs, ass, tamanho, tem_audio)
+    ass = editar.legendas_ass(palavras, segs, estilo, *tamanho, cortadas=plano["cortadas"], destaques=plano["destaques"], prefs=prefs)
+    final, total = editar.renderizar(bruto, pasta, segs, ass, tamanho, tem_audio, prefs=prefs)
     return final, total, plano
 
 
@@ -450,7 +466,9 @@ def editar_proximo():
     conta, pasta = conta_por_id(conta_id), VIDEOS / str(vid)
     try:
         log("editando", str(vid)[:8], estilo, f"v{versao}")
-        final, total, plano = editar_arquivo(pasta, pasta / "bruto", estilo, pedido, quem(conta))
+        if not (pasta / "bruto").exists():
+            raise ValueError("o arquivo desse vídeo já foi apagado; mande de novo")
+        final, total, plano = editar_arquivo(pasta, pasta / "bruto", estilo, pedido, quem(conta), conta["preferencias"])
         db("UPDATE public.zapcut_videos SET estado = 'enviando', duracao_final = %s, plano = %s::jsonb, atualizado_em = now() WHERE id = %s",
            (total, json.dumps(plano, ensure_ascii=False), vid))
         legenda = f"Prontinho ✂️ {_mmss(duracao)} → {_mmss(total)}. {plano['resumo']}".strip() + "\n\nSe quiser mudar algo, é só me dizer."
@@ -476,11 +494,37 @@ def _mmss(s):
 
 def retomar_quem_conectou():
     """Quem ligou o Claude no painel com vídeo esperando: segue daqui."""
-    r = db("""SELECT v.id, v.conta_id, v.estilo FROM public.zapcut_videos v JOIN public.zapcut_contas c ON c.id = v.conta_id
+    r = db("""SELECT v.id, v.conta_id, v.estilo, v.pedido FROM public.zapcut_videos v JOIN public.zapcut_contas c ON c.id = v.conta_id
                WHERE v.estado = 'aguardando_claude' AND NOT c.bloqueada AND c.chave_erro IS NULL AND (c.cerebro = 'casa' OR c.chave_segredo IS NOT NULL)""")
-    for vid, conta_id, estilo in r:
-        db("UPDATE public.zapcut_videos SET estado = %s, atualizado_em = now() WHERE id = %s", ("na_fila" if estilo else "aguardando_estilo", vid))
-        dizer(conta_por_id(conta_id), "Claude conectado ✅ Voltando para o seu vídeo." if estilo else "Claude conectado ✅\n\n" + conversa.msg_estilos())
+    for vid, conta_id, estilo, pedido in r:
+        conta = conta_por_id(conta_id)
+        estilo = estilo or (conta["preferencias"] or {}).get("estilo")
+        if estilo:
+            na_fila(vid, estilo, pedido)
+            dizer(conta, "Claude conectado ✅ Voltando para o seu vídeo.")
+        else:
+            db("UPDATE public.zapcut_videos SET estado = 'aguardando_estilo', atualizado_em = now() WHERE id = %s", (vid,))
+            dizer(conta, "Claude conectado ✅\n\n" + conversa.msg_estilos())
+
+
+def bater():
+    """O sinal de vida que o modo adm mostra: WhatsApp e disco."""
+    try:
+        situacao = waha(f"/api/sessions/{config().get('sessao', 'default')}", tempo=15).get("status")
+    except Exception:  # noqa: BLE001
+        situacao = "SEM_RESPOSTA"
+    valor = json.dumps({"quando": datetime.now().astimezone().isoformat(), "whatsapp": situacao,
+                        "disco_livre_gb": round(shutil.disk_usage(PASTA).free / 1024**3, 1)})
+    db("INSERT INTO public.zapcut_config (chave, valor) VALUES ('batimento', %s) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor", (valor,))
+
+
+def laco_batimento():
+    while True:
+        try:
+            bater()
+        except Exception as e:  # noqa: BLE001
+            log("batimento:", type(e).__name__)
+        time.sleep(60)
 
 
 def limpar():
@@ -562,6 +606,7 @@ def rodar():
     db("UPDATE public.zapcut_videos SET estado = 'erro', mensagem = 'o serviço reiniciou durante o envio' WHERE estado = 'enviando'")
     threading.Thread(target=laco_entrada, daemon=True).start()
     threading.Thread(target=laco_editor, daemon=True).start()
+    threading.Thread(target=laco_batimento, daemon=True).start()
     porta = config()["porta"]
     log("ZapCut ouvindo na porta", porta)
     ThreadingHTTPServer(("127.0.0.1", porta), Web).serve_forever()

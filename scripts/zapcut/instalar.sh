@@ -8,6 +8,11 @@ set -e
 D=/root/.infopro-hub/zapcut
 mkdir -p "$D/sessoes" "$D/videos" /etc/infopro
 chmod 700 "$D"
+# músicas livres (CC0 / domínio público) que o modo adm oferece; cópia do acervo que já está no servidor
+mkdir -p "$D/musicas"
+for m in gymnopedie-1 gymnopedie-3 gnossienne-1 gnossienne-3 clair-de-lune air-bach; do
+  cp -n "/root/.infopro-hub/danilo/acervo/$m.ogg" "$D/musicas/" 2>/dev/null || true
+done
 /opt/infopro-venv/bin/pip install -q --upgrade anthropic
 
 umask 077

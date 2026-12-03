@@ -16,7 +16,8 @@ import {
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Plus, KeyRound, Trash2, ShieldCheck, Copy, Eye, EyeOff } from "lucide-react";
+import { Plus, KeyRound, Trash2, ShieldCheck, Copy, Eye, EyeOff, Scissors } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AdminJarvisMensagens } from "@/components/admin/AdminJarvisMensagens";
 import { AdminJarvisSons } from "@/components/admin/AdminJarvisSons";
 import { AdminJarvisPrivacidade } from "@/components/admin/AdminJarvisPrivacidade";
@@ -161,6 +162,12 @@ const Admin = () => {
             de documento compartilhado) também aparece aqui, marcado como "Cadastro externo".
           </p>
         </div>
+        <Button variant="outline" asChild className="ml-auto mr-2 shrink-0">
+          <Link to="/admin/zapcut">
+            <Scissors className="h-4 w-4 mr-2" />
+            ZapCut
+          </Link>
+        </Button>
         <Button onClick={abrirCriacao}>
           <Plus className="h-4 w-4 mr-2" />
           Novo usuário

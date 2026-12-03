@@ -22,6 +22,28 @@ ESTILOS = {
     "cortes": {"nome": "Só cortes", "descricao": "tira pausas e erros, sem legenda"},
 }
 AMARELO, BRANCO = "&H0000D7FF", "&H00FFFFFF"
+# o que o administrador pode ajustar por pessoa (zapcut_contas.preferencias)
+LEGENDA_CORES = {"amarelo": AMARELO, "branco": BRANCO, "verde": "&H0066F25C", "azul": "&H00FFC84D", "rosa": "&H00B469FF"}
+LEGENDA_TAMANHOS = {"pequena": 0.8, "grande": 1.22}
+LEGENDA_ALTURAS = {"meio": (0.52, 0.55), "baixo": (0.80, 0.90)}      # (vertical, deitado)
+VELOCIDADES = {"1.1": 1.1, "1.2": 1.2, "1.3": 1.3}
+CORES = {"viva": "eq=contrast=1.07:saturation=1.22",
+         "quente": "eq=contrast=1.05:saturation=1.10,colorbalance=rm=0.05:bm=-0.05:rh=0.03:bh=-0.03",
+         "fria": "eq=contrast=1.05:saturation=1.05,colorbalance=rm=-0.04:bm=0.05",
+         "pb": "hue=s=0,eq=contrast=1.12"}
+VOLUMES = {"baixo": -15, "medio": -11, "alto": -7}      # dB aplicados à música antes de ela abaixar sob a fala
+MUSICAS = {"gymnopedie-1", "gymnopedie-3", "gnossienne-1", "gnossienne-3", "clair-de-lune", "air-bach"}
+PASTAS_DE_MUSICA = ("~/.infopro-hub/zapcut/musicas", "~/.infopro-hub/danilo/acervo")
+
+
+def arquivo_da_musica(nome):
+    if nome not in MUSICAS:
+        return None
+    for pasta in PASTAS_DE_MUSICA:
+        arq = Path(os.path.expanduser(pasta)) / f"{nome}.ogg"
+        if arq.exists():
+            return arq
+    raise RuntimeError(f"a música {nome} não está no servidor")
 
 
 def _roda(args, **kw):
@@ -158,18 +180,25 @@ def _limpa(texto):
     return re.sub(r"[{}\\]", "", texto).replace("\n", " ").strip()   # nada do texto vira comando de legenda
 
 
-def legendas_ass(palavras, segs, estilo, largura, altura, cortadas=(), destaques=()):
+def legendas_ass(palavras, segs, estilo, largura, altura, cortadas=(), destaques=(), prefs=None):
     """O arquivo de legendas do estilo, ou None no "só cortes"."""
     if estilo == "cortes":
         return None
     k = min(largura, altura) / 1080
     vertical = altura > largura
-    base_y = round(altura * (0.70 if vertical else 0.84))
+    prefs = prefs or {}
+    alturas = LEGENDA_ALTURAS.get(prefs.get("legenda_posicao"), (0.70, 0.84))
+    base_y = round(altura * alturas[0 if vertical else 1])
     tam, cor, contorno, sombra, caixa, letras, qtd = {
         "destaque": (74, AMARELO, 5, 2, 1, 24, 5),
         "limpo": (56, BRANCO, 14, 0, 3, 32, 7),
         "impacto": (112, BRANCO, 7, 3, 1, 14, 2),
     }[estilo]
+    escolhida = LEGENDA_CORES.get(prefs.get("legenda_cor"))
+    forte = escolhida or AMARELO
+    if escolhida and estilo != "impacto":       # no impacto a cor escolhida pinta só as palavras fortes
+        cor = escolhida
+    tam = tam * LEGENDA_TAMANHOS.get(prefs.get("legenda_tamanho"), 1)
     fundo = "&H70000000" if caixa == 3 else "&H00101010"
     cab = f"""[Script Info]
 ScriptType: v4.00+
@@ -200,19 +229,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if estilo == "impacto":
                 t = t.upper().rstrip(".,;:")
                 if i in fortes:
-                    t = f"{{\\c{AMARELO}&}}{t}{{\\c{BRANCO}&}}"
+                    t = f"{{\\c{forte}&}}{t}{{\\c{BRANCO}&}}"
             partes.append(t)
         efeito = "\\fscx82\\fscy82\\t(0,110,\\fscx100\\fscy100)" if estilo == "impacto" else "\\fad(60,0)"
         linhas.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},L,,0,0,0,,{{\\an5\\pos({largura // 2},{base_y}){efeito}}}{' '.join(partes)}")
     return cab + "\n".join(linhas) + "\n"
 
 
-def renderizar(bruto, pasta, segs, ass, tamanho, tem_audio=True, limite_mb=60):
+def renderizar(bruto, pasta, segs, ass, tamanho, tem_audio=True, limite_mb=60, prefs=None):
     """Monta o MP4 final. Se passar do limite do WhatsApp, refaz com a taxa calculada."""
     pasta = Path(pasta)
     largura, altura = tamanho
     if not segs:
         raise ValueError("não sobrou nenhum trecho com fala")
+    prefs = prefs or {}
+    veloz = VELOCIDADES.get(prefs.get("velocidade"), 1.0)
+    musica = arquivo_da_musica(prefs.get("musica")) if tem_audio else None
+    total = sum(b - a for a, b in segs) / veloz
     fc = []
     for i, (a, b) in enumerate(segs):
         d = b - a
@@ -222,18 +255,33 @@ def renderizar(bruto, pasta, segs, ass, tamanho, tem_audio=True, limite_mb=60):
     entradas = "".join(f"[v{i}]" + (f"[a{i}]" if tem_audio else "") for i in range(len(segs)))
     fc.append(f"{entradas}concat=n={len(segs)}:v=1:a={1 if tem_audio else 0}[vc]" + ("[ac]" if tem_audio else ""))
     video = f"[vc]fps=30,scale={largura}:{altura}:force_original_aspect_ratio=increase,crop={largura}:{altura},setsar=1"
+    if prefs.get("cor") in CORES:
+        video += "," + CORES[prefs["cor"]]      # antes da legenda: a cor dela não muda
     if ass:
         (pasta / "legendas.ass").write_text(ass, encoding="utf-8")
         video += ",ass=legendas.ass"
+    if veloz != 1:
+        video += f",setpts=PTS/{veloz},fps=30"      # depois da legenda: ela acelera junto
     fc.append(video + ",format=yuv420p[vf]")
     if tem_audio:
-        fc.append("[ac]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[af]")
+        fala = "[ac]" + (f"atempo={veloz}," if veloz != 1 else "")
+        if musica:
+            volume = VOLUMES.get(prefs.get("volume"), VOLUMES["baixo"])
+            fc.append(fala + "aresample=48000,aformat=channel_layouts=stereo,asplit=2[fala][chave]")
+            fc.append(f"[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},volume={volume}dB,"
+                      f"afade=t=in:d=0.8,afade=t=out:st={max(0, total - 2.5):.3f}:d=2.5[m0]")
+            fc.append("[m0][chave]sidechaincompress=threshold=0.05:ratio=2:attack=30:release=450[m]")
+            fc.append("[fala][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[af]")
+        else:
+            fc.append(fala + "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[af]")
     filtro = ";".join(fc)       # na linha de comando: o ffmpeg novo do servidor não tem mais -filter_complex_script
     destino = pasta / "final.mp4"
-    total = sum(b - a for a, b in segs)
     taxa = ["-crf", "21", "-maxrate", "8M", "-bufsize", "16M"]
     for tentativa in range(2):
-        args = [FF, "-hide_banner", "-loglevel", "error", "-y", "-i", str(Path(bruto).resolve()), "-filter_complex", filtro, "-map", "[vf]"]
+        args = [FF, "-hide_banner", "-loglevel", "error", "-y", "-i", str(Path(bruto).resolve())]
+        if musica:
+            args += ["-stream_loop", "-1", "-i", str(musica)]
+        args += ["-filter_complex", filtro, "-map", "[vf]"]
         if tem_audio:
             args += ["-map", "[af]", "-c:a", "aac", "-b:a", "160k"]
         args += ["-c:v", "libx264", "-preset", "veryfast", *taxa, "-movflags", "+faststart", destino.name]
@@ -258,6 +306,9 @@ def _teste():
         assert a is None or a.count("Dialogue:") >= 2
     assert "{" not in _limpa("{\\pos(0,0)}x")
     assert saida_para(720, 1280) == (1080, 1920) and saida_para(1920, 1080) == (1920, 1080) and saida_para(800, 800) == (1080, 1080)
+    com = legendas_ass(p, s, "destaque", 1080, 1920, prefs={"legenda_cor": "verde", "legenda_tamanho": "grande", "legenda_posicao": "meio"})
+    assert LEGENDA_CORES["verde"] in com and ",90," in com and "pos(540,998)" in com, com[:900]
+    assert arquivo_da_musica(None) is None and arquivo_da_musica("../x") is None
     print("editar: ok")
 
 

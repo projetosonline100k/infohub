@@ -119,6 +119,7 @@ const titleForPath = (path: string) => {
   if (path === "/produtividade") return "Produtividade";
   if (path === "/agenda") return "Agenda";
   if (path === "/admin") return "Administração";
+  if (path === "/admin/zapcut") return "ZapCut";
   if (path === "/automacoes") return "Many Hub";
   if (path === "/ponte") return "Ponte";
   if (path === "/conversas") return "Conversas";

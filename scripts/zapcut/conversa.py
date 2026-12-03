@@ -20,6 +20,8 @@ def sem_acento(t):
 def estilo_escolhido(texto):
     """"2", "2 e tira o começo", "impacto", "Só cortes" → (estilo, pedido extra). None se não é escolha."""
     t = sem_acento(texto)
+    if quer_sem_fundo(t):
+        return None
     m = re.match(r"^(?:o |a |quero o |quero a |quero )?([1-4]|destaque|limpo|impacto|so cortes|cortes)\b[\s,.:;!-]*", t)
     if not m or re.match(r"^[1-4]\d", t):
         return None
@@ -28,6 +30,18 @@ def estilo_escolhido(texto):
     resto = texto.strip()[m.end():].strip() if len(sem_acento(texto)) == len(texto.strip()) else t[m.end():].strip()
     resto = re.sub(r"^(e|mas)\s+", "", resto, flags=re.I)
     return estilo, resto[:1000]
+
+
+def estilo_na_chegada(legenda, padrao=None):
+    """Vídeo acabou de chegar: (estilo, pedido) se a legenda já escolhe, ou o padrão da pessoa. None = perguntar."""
+    if quer_sem_fundo(legenda):
+        return None
+    return estilo_escolhido(legenda) or ((padrao, (legenda or "").strip()[:1000]) if padrao in ORDEM else None)
+
+
+def quer_sem_fundo(texto):
+    """"1.1" (ou "1,1"): a edição sem fundo. Sem isto, o "1." viraria o estilo Destaque."""
+    return bool(re.match(r"1[.,]1(?!\d)", sem_acento(texto)))
 
 
 def quer_link(texto):
@@ -87,6 +101,9 @@ def _teste():
     assert estilo_escolhido("só cortes") == ("cortes", "")
     assert estilo_escolhido("quero o 3 e tira o começo") == ("impacto", "tira o começo")
     assert estilo_escolhido("10 dicas de venda") is None and estilo_escolhido("5") is None and estilo_escolhido("oi") is None
+    assert quer_sem_fundo("1.1") and quer_sem_fundo("1,1 por favor") and estilo_escolhido("1.1") is None and not quer_sem_fundo("1.15") and not quer_sem_fundo("1, tira o preço")
+    assert estilo_na_chegada("") is None and estilo_na_chegada("", "limpo") == ("limpo", "") and estilo_na_chegada("3", "limpo") == ("impacto", "")
+    assert estilo_na_chegada("tira o começo", "limpo") == ("limpo", "tira o começo") and estilo_na_chegada("1.1", "limpo") is None
     assert quer_link("Link") and quer_cancelar("cancela") and quer_de_novo("tenta de novo") and not quer_link("manda o link do video")
     assert "https://x" in msg_boas_vindas("Ana Souza", "https://x", False) and "https://x" not in msg_boas_vindas(None, "https://x", True)
     assert recusa_de_video(10, 60, 0) is None and recusa_de_video(10, 400, 0) and recusa_de_video(10**9, 5, 0) and recusa_de_video(1, 5, 10)
