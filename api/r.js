@@ -10,8 +10,15 @@ const CHAVE = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_Dk8OE
 const ROBO = /facebookexternalhit|meta-external(agent|fetcher)|facebot|^whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|crawler|spider|\bbot\b/i;
 const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-async function paginaDePrevia(destino) {
-  let titulo = "", descricao = "", imagem = "";
+// Links para fora do Hub com prévia própria (o checkout da Kiwify mostraria o nome do vendedor, e sem isto sairia só "Abrir").
+const PREVIAS = {
+  "instalingo-ativar": { titulo: "Instalingo · Ative seu acesso", descricao: "Aprenda inglês assistindo Reels, com a professora Mariah", imagem: "https://infopro-hub.vercel.app/quiz/instalingo-ativar.jpg" },
+};
+
+async function paginaDePrevia(destino, codigo) {
+  const propria = PREVIAS[codigo];
+  let titulo = propria?.titulo || "", descricao = propria?.descricao || "", imagem = propria?.imagem || "";
+  const endereco = propria ? `https://infopro-hub.vercel.app/r/${codigo}` : destino;   // com o destino aqui, o robô iria buscar a prévia de lá
   try {
     const m = new URL(destino).pathname.match(/^\/quiz\/([a-z0-9-]+)\/?$/i);
     if (m) {
@@ -27,7 +34,7 @@ async function paginaDePrevia(destino) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo || "Abrir")}</title>
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(titulo || "Abrir")}">
 ${descricao ? `<meta property="og:description" content="${esc(descricao)}">` : ""}${imagem ? `<meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="summary_large_image">` : ""}
-<meta property="og:url" content="${esc(destino)}"><meta name="robots" content="noindex"></head><body></body></html>`;
+<meta property="og:url" content="${esc(endereco)}"><meta name="robots" content="noindex"></head><body></body></html>`;
 }
 
 // Identificadores de clique dos anúncios (Meta: fbclid, TikTok: ttclid, Google: gclid): precisam chegar até o quiz, senão o pixel e a API de
@@ -54,7 +61,7 @@ export default async function handler(req, res) {
     });
     const destino = r.ok ? await r.json() : null;
     if (typeof destino === "string" && /^https?:\/\//i.test(destino) && ehRobo) {
-      res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(await paginaDePrevia(destino)); return;
+      res.statusCode = 200; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.end(await paginaDePrevia(destino, codigo)); return;
     }
     if (typeof destino === "string" && /^https?:\/\//i.test(destino)) { res.statusCode = 302; res.setHeader("Location", comCliques(destino, req.query)); res.end(); return; }
   } catch { /* cai no 404 abaixo */ }
