@@ -107,6 +107,16 @@
 .quiz-skin:not(.qs-plano) .qp-galeria figure { flex: 0 0 66%; scroll-snap-align: center; margin: 0; }
 .quiz-skin:not(.qs-plano) .qp-galeria img { width: 100%; border-radius: 16px; border: 1px solid var(--qv-borda); box-shadow: 0 16px 34px rgba(0,0,0,.45); }
 .quiz-skin:not(.qs-plano) .qp-galeria figcaption { margin-top: 8px; font-size: 14px; font-weight: 700; }
+/* Abertura já com a pergunta de fotos: tudo precisa caber sem rolar, inclusive no navegador do Instagram */
+.qs-plano:has(.qp-capa-fotos) .qp-topo { gap: 8px; }
+.qs-plano:has(.qp-capa-fotos) .qp-topo img { width: 48px; height: 48px; }
+.qs-plano .qp-capa-fotos { gap: 8px; margin-top: -12px; }
+.qs-plano .qp-capa-fotos .qp-capa h1 { font-size: 21px; }
+.qs-plano .qp-capa-fotos .qp-capa p { margin-top: 5px; font-size: 12px; }
+.qs-plano .qp-capa-fotos .qp-chamada { font-size: 17px; }
+.qs-plano .qp-capa-fotos .qp-sub { margin-top: -3px; font-size: 12.5px; }
+.qs-plano .qp-capa-fotos .qp-grade img, .qs-plano .qp-capa-fotos .qp-grande { aspect-ratio: 4 / 3; object-position: 50% 25%; }
+.qs-plano .qp-capa-fotos .qp-legenda { gap: 6px; padding: 6px 7px; font-size: 12.5px; line-height: 1.2; }
 /* Abertura com Reels lado a lado */
 .qs-plano .qp-reels-capa { text-align: center; gap: 14px; }
 .qs-plano .qp-reels { display: flex; justify-content: center; align-items: center; padding: 6px 0; }

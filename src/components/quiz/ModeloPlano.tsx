@@ -75,7 +75,7 @@ export function PerguntaPlano({ q, base, marcada, marcadas, onEscolher, continua
     </>
   );
   return (
-    <div className="qp-pergunta">
+    <div className={q.cabecalho && grade ? "qp-pergunta qp-capa-fotos" : "qp-pergunta"}>
       {q.cabecalho && (
         <div className="qp-capa">
           <h1>{editar ? <T caminho={`${base}.cabecalho.titulo`} valor={q.cabecalho.titulo} /> : grifar(f(q.cabecalho.titulo))}</h1>
