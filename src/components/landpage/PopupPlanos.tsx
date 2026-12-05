@@ -81,7 +81,7 @@ export function PopupPlanos({ aberto, fechar, produto, vitrine, estilo, rotulo, 
                       {p.selo && <span className="pp-selo">{p.selo}</span>}
                       <span className="pp-linha"><b>{p.nome}</b>{p.economia >= 5 && <em>Economize {p.economia}%</em>}</span>
                       <span className="pp-valor"><strong>{p.porMes ?? p.preco}</strong>{p.porMes && <small>/mês</small>}</span>
-                      <span className="pp-total">{p.meses === 1 ? "Cobrado todo mês" : `${p.preco} a cada ${p.meses} meses`}{p.detalhe ? ` · ${p.detalhe}` : ""}</span>
+                      {p.meses > 1 && <span className="pp-total">{p.preco} a cada {p.meses} meses{p.detalhe ? ` · ${p.detalhe}` : ""}</span>}
                       {p.extra && <span className="pp-extra">{p.extra}</span>}
                       <span className="pp-escolher">{href === "#" ? "Link de compra ainda não definido" : `Quero o ${p.nome.toLowerCase()}`}</span>
                     </>
