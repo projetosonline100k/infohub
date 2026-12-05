@@ -55,6 +55,12 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     </div>
     </>
   );
+  const secaoVideo = video && (
+    <section className="ov-video">
+      <T caminho="oferta.video.titulo" valor={o.video?.titulo ?? "Veja o app por dentro"} as="h2" />
+      {video}
+    </section>
+  );
   return (
     <div className="ov" style={variaveisDaVitrine(v.cores)}>
       <header ref={topo} className="ov-topo">
@@ -82,12 +88,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         <p className="ov-desce"><T caminho={`${b}.chamada`} valor={v.chamada} /><ChevronDown /></p>
       </header>
 
-      {video && (
-        <section className="ov-video">
-          <T caminho="oferta.video.titulo" valor={o.video?.titulo ?? "Veja o app por dentro"} as="h2" />
-          {video}
-        </section>
-      )}
+      {!o.video_depois_do_preco && secaoVideo}
 
       {(["como", "porque"] as const).map((chave) => {
         const x = v[chave];
@@ -167,11 +168,13 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         </section>
       )}
 
+      {o.prints_antes_do_preco && depoimentos}
       <section>
         {!semPreco && <T caminho={`${b}.preco_titulo`} valor={v.preco_titulo} as="h2" />}
         {preco()}
       </section>
-      {depoimentos}
+      {o.video_depois_do_preco && secaoVideo}
+      {!o.prints_antes_do_preco && depoimentos}
 
       {o.mentora?.foto && (
         <section className="ov-mentora">

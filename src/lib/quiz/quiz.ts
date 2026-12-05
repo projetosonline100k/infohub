@@ -164,6 +164,10 @@ export interface OfertaQuiz {
   video?: { url: string; poster?: string; titulo?: string };   // vídeo no fim da oferta (arquivo leve, só carrega quando a pessoa aperta o play)
   /** Prints de depoimentos (WhatsApp, direct…), logo depois do bloco da oferta. A imagem aparece inteira; `legenda` diz de quem é. */
   prints?: { imagem?: string | null; legenda?: string }[]; prints_titulo?: string;
+  /** Na oferta em vitrine, mostra os depoimentos antes do preço (sem isto ficam depois). */
+  prints_antes_do_preco?: boolean;
+  /** Na oferta em vitrine, mostra o vídeo logo abaixo do preço (sem isto fica antes das explicações). */
+  video_depois_do_preco?: boolean;
   depoimentos_titulo?: string; recebe_titulo?: string; bonus_titulo?: string; bonus?: { id?: string; /** Capa pequena ao lado do texto (visual com `skin`). */ capa?: string; titulo: string; texto: string; preco_de?: string; preco_por?: string }[]; cupom?: { codigo: string; desconto?: string }; preco_de?: string; preco_por?: string; repetir?: boolean;
   headline?: string;   // headline no topo da oferta; ==trecho== vira grifo
   faq?: { pergunta: string; resposta: string }[];   // perguntas frequentes antes do preço e do botão
