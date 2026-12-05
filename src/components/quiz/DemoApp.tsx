@@ -83,7 +83,7 @@ export function DemoApp({ c, telaCheia, onFim, onEtapa }: { c: ConfigDemoApp; te
           <span className="dm-chip dm-palavras"><BookOpen /><b>{palavras}</b> palavras</span>
         </div>
         <div className="dm-anel"><b>0</b><small>/10 min</small></div>
-        {etapa !== "diagnostico" && etapa !== "conquista" && etapa !== "trilha_feita" && <button type="button" className="dm-selo" onClick={onFim}>{c.selo || "Demonstração · pular"}</button>}
+        {!c.termina_aqui && etapa !== "diagnostico" && etapa !== "conquista" && etapa !== "trilha_feita" && <button type="button" className="dm-selo" onClick={onFim}>{c.selo || "Demonstração · pular"}</button>}
 
         {linha && (
           <div className="dm-legenda">

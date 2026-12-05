@@ -20,6 +20,8 @@ export interface ConfigDemoApp {
   modos_liberados?: Modo[];
   /** Aviso do próximo nível, mostrado depois do primeiro bloco. */
   proximo_nivel?: { titulo: string; selo: string };
+  /** O quiz acaba na trilha concluída: sem botão de sair, sem botão final e sem oferta depois. */
+  termina_aqui?: boolean;
 }
 
 /** Linha de legenda que está sendo falada no instante `t` (a última que já começou). */

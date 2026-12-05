@@ -56,7 +56,7 @@ export function TrilhaDemo({ c, modo, feito, onAbrir, onSeguir }: { c: ConfigDem
           );
         })}
       </ol>
-      {feito && <div className="dm-j-rodape"><button type="button" className="dm-verde" onClick={onSeguir}>{t.botao}</button></div>}
+      {feito && !c.termina_aqui && <div className="dm-j-rodape"><button type="button" className="dm-verde" onClick={onSeguir}>{t.botao}</button></div>}
     </div>
   );
 }

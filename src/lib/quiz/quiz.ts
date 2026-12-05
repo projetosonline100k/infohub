@@ -389,6 +389,7 @@ export function laminasDoQuiz(e: EstruturaQuiz): Lamina[] {
   const pedir = e.captura?.ativa === false ? [] : (e.captura?.pedir ?? []);
   return montarPassos(e, pedir.length > 0).flatMap((p, i): Lamina[] => {
     if (p.tipo === "intro" && e.intro?.pular) return [];   // abertura pulada: não aparece como tela no editor/fluxo
+    if (p.tipo === "fim" && e.telas?.some((t) => t.demo?.termina_aqui)) return [];   // o quiz acaba na demonstração: não há oferta
     const indice = "indice" in p ? p.indice : undefined;
     if (p.tipo === "fim" && e.sem_resultado) return [{ chave: String(i), passo: i, tipo: p.tipo, rotulo: "Oferta" }];
     if (p.tipo === "fim" && e.perfis.length > 1) {
