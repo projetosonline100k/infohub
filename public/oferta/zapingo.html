@@ -11,8 +11,24 @@ body{background:#0b0a14;color:#f4f2fb;font:16px/1.5 -apple-system,BlinkMacSystem
 main{max-width:440px;margin:0 auto;padding:20px 18px 48px;text-align:center}
 .ok{display:inline-block;font-size:13px;font-weight:800;color:#86efac;background:rgba(34,197,94,.14);border-radius:99px;padding:6px 14px}
 h1{font-size:25px;line-height:1.22;margin:14px 0 6px}
-.sub{color:#b9b4cf;font-size:15px}
-video{width:100%;max-width:340px;aspect-ratio:9/16;display:block;margin:18px auto 0;border-radius:18px;background:#000;object-fit:cover}
+.sub{color:#b9b4cf;font-size:15px;margin-top:12px}
+.barra{height:12px;margin:12px 6px 0;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.barra i{display:block;height:100%;width:80%;border-radius:99px;background:repeating-linear-gradient(45deg,#22c55e 0 10px,#16a34a 10px 20px);background-size:28px 28px;animation:encher 1.8s ease-out,listras .9s linear infinite}
+.passo{margin-top:8px;font-size:13.5px;font-weight:700;color:#86efac}
+@keyframes encher{from{width:0}}
+@keyframes listras{to{background-position:28px 0}}
+@media (prefers-reduced-motion:reduce){.barra i{animation:none}}
+[hidden]{display:none!important}
+.vsl{position:relative;width:100%;max-width:340px;aspect-ratio:9/16;margin:18px auto 0;border-radius:18px;overflow:hidden;background:#000;user-select:none}
+.vsl video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#ouvir{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;border:0;background:transparent;color:#fff;cursor:pointer;font-family:inherit}
+#ouvir span{display:flex;width:100%;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border:2px solid rgba(255,255,255,.9);border-radius:8px;background:rgba(224,98,63,.85)}
+#ouvir strong{font-size:16px;font-weight:800;line-height:1.25}
+#ouvir svg{width:56px;height:56px}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
+.prog i{display:block;height:100%;width:0;background:#fff}
+#oferta:not([hidden]){animation:surgir .6s ease-out}
+@keyframes surgir{from{transform:translateY(18px)}}
 .caixa{margin-top:22px;padding:20px 16px;border:1px solid rgba(255,255,255,.13);border-radius:18px;background:rgba(255,255,255,.04)}
 .caixa h2{font-size:17px;margin-bottom:12px}
 .linha{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:#b9b4cf;padding:3px 0}
@@ -28,21 +44,25 @@ s{opacity:.75}
 [id^="kiwify-upsell-"] select,[id^="kiwify-upsell-"] option{color:#111827}
 .botoes [id^="kiwify-upsell-cancel-trigger"]{color:#b9b4cf!important}
 .nota{font-size:12.5px;color:#8f8aa8;margin-top:12px}
-ul{list-style:none;text-align:left;margin-top:26px;display:grid;gap:10px}
-li{background:rgba(255,255,255,.05);border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600}
 .bloco{margin-top:22px;font-size:14.5px;color:#cbc7de}
 .bloco strong{display:block;color:#fff;font-size:16px;margin-bottom:3px}
 </style>
 </head>
 <body>
 <main>
-  <span class="ok">✅ Compra do Instalingo aprovada</span>
-  <h1>Antes de entrar, veja o recado da Mariah</h1>
-  <p class="sub">Dê o play e ligue o som.</p>
-  <video controls playsinline preload="metadata" poster="https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy/47b90fb6-ab33-410a-bc63-6fc59371eba6/4d2bfb08-1879-4092-a6d8-01e9e4ac933e/upsell-zapingo-capa.webp" src="https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy/47b90fb6-ab33-410a-bc63-6fc59371eba6/4d2bfb08-1879-4092-a6d8-01e9e4ac933e/upsell-zapingo-leve.mp4"></video>
+  <h1>Seu acesso ainda não foi concluído</h1>
+  <div class="barra" role="progressbar" aria-label="Etapas do seu acesso" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p class="passo">Ainda falta um passo</p>
+  <div class="vsl" id="vsl">
+    <video id="v" muted loop autoplay playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback" poster="https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy/47b90fb6-ab33-410a-bc63-6fc59371eba6/4d2bfb08-1879-4092-a6d8-01e9e4ac933e/upsell-zapingo-capa.webp" src="https://ucjyobemrxqfcoopkcgb.supabase.co/storage/v1/object/public/quiz-imagens/roy/47b90fb6-ab33-410a-bc63-6fc59371eba6/4d2bfb08-1879-4092-a6d8-01e9e4ac933e/upsell-zapingo-leve.mp4"></video>
+    <button type="button" id="ouvir"><span><strong id="t1">Seu vídeo já começou</strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg><strong id="t2">Clique para ouvir</strong></span></button>
+    <div class="prog" id="prog" hidden><i></i></div>
+  </div>
+
+  <div id="oferta" hidden>
 
   <div class="caixa">
-    <h2>Condição para quem acabou de entrar no Instalingo</h2>
+    <h2>Condição especial para quem acabou de entrar no Instalingo</h2>
     <div class="linha"><span>Zapingo (1 ano)</span><s>R$ 194</s></div>
     <div class="linha"><span>Desconto do seu Instalingo</span><b>− R$ 47</b></div>
     <p class="preco">R$ 147 <small>por ano</small></p>
@@ -56,16 +76,42 @@ li{background:rgba(255,255,255,.05);border-radius:12px;padding:12px 14px;font-si
     <p class="nota">Assinatura anual com renovação automática. O Zapingo é um produto à parte do Instalingo.</p>
   </div>
 
-  <ul>
-    <li>👩‍🏫 Professor particular com IA no seu WhatsApp</li>
-    <li>🗣️ Para quem quer parar de travar na hora de falar</li>
-    <li>💬 Um contato que puxa assunto com você todo dia</li>
-    <li>🤝 Um espaço sem julgamento para errar e aprender</li>
-  </ul>
 
   <p class="bloco"><strong>📲 Como você recebe</strong>Depois do pagamento confirmado, nossa equipe te manda uma mensagem no WhatsApp com o acesso.</p>
   <p class="bloco"><strong>🛡️ 7 dias de garantia no Zapingo</strong>Teste. Se não gostar, devolvemos o seu dinheiro.</p>
+  </div>
 </main>
+<script>
+(function(){
+  var PRECO=193.8; // segundo em que a Mariah diz que o valor está embaixo do vídeo
+  var v=document.getElementById('v'),box=document.getElementById('vsl'),bt=document.getElementById('ouvir'),
+      prog=document.getElementById('prog'),of=document.getElementById('oferta'),ouvindo=false,CH='zapingo-oferta-vista';
+  function guardado(){try{return localStorage.getItem(CH)==='1'}catch(e){return false}}
+  function mostrar(rolar){
+    if(!of.hidden)return; of.hidden=false;
+    try{localStorage.setItem(CH,'1')}catch(e){}
+    if(rolar)setTimeout(function(){of.scrollIntoView({behavior:'smooth',block:'nearest'})},150);
+  }
+  if(guardado()||/[?&]preco=1/.test(location.search))mostrar(false);
+  function tocar(){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+  function aviso(a,b){document.getElementById('t1').textContent=a;document.getElementById('t2').textContent=b;bt.hidden=false}
+  bt.addEventListener('click',function(){
+    if(!ouvindo||v.ended){ouvindo=true;v.loop=false;v.muted=false;v.currentTime=0;prog.hidden=false}
+    bt.hidden=true;tocar();
+  });
+  v.addEventListener('timeupdate',function(){
+    if(!ouvindo)return;
+    prog.firstElementChild.style.width=(v.currentTime/(v.duration||1)*100)+'%';
+    if(v.currentTime>=PRECO)mostrar(true);
+  });
+  v.addEventListener('pause',function(){if(ouvindo&&!v.ended)aviso('O vídeo pausou','Toque para continuar')});
+  v.addEventListener('playing',function(){if(ouvindo)bt.hidden=true});
+  v.addEventListener('ended',function(){mostrar(true);aviso('Quer ver de novo?','Toque para assistir')});
+  v.addEventListener('error',function(){mostrar(false)});
+  box.addEventListener('contextmenu',function(e){e.preventDefault()});
+  tocar();
+})();
+</script>
 <script src="https://snippets.kiwify.com/upsell-v2/upsell.min.js"></script>
 </body>
 </html>
