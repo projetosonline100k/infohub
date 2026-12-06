@@ -54,6 +54,7 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
   const serie = useMemo(() => serieDiaria(prep, custos, gastoPorDia(insights.campanha, de, ate), de, ate), [prep, custos, insights, de, ate]);
   const ao_vivo = useMemo(() => vendasAoVivo(prep, est, 30), [prep, est]);
   const gastosNiv = useMemo(() => gastosPorNivel(insights, de, ate), [insights, de, ate]);
+  const herdadas = useMemo(() => prep.transacoes.filter((t) => t.status === "aprovada" && t.ev.herdada && t.dia >= de && t.dia <= ate).length, [prep, de, ate]);
   const dividir = (a: number | null, b: number) => (a !== null && b > 0 ? a / b : null);
   const convVisita = (x: Funil, aprov: number) => (x.visitas > 0 ? aprov / x.visitas : null);
 
@@ -97,6 +98,7 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
         <Cartao titulo="Taxa de aprovação" valor={pct(r.taxaAprovacao)} sub={`${r.aprovadas} de ${r.aprovadas + r.canceladas + r.pendentesVencidas} (por método: aba Pagamento)`} v={variacao(r.taxaAprovacao, ra.taxaAprovacao)} />
         <Cartao titulo="Reembolsos" valor={`${nf(r.reembolsosN)} · ${m(r.reembolsosValor)}`} sub={`${pct(r.pctReembolso)} do faturado`} v={variacao(r.reembolsosValor, ra.reembolsosValor)} menorMelhor />
         <Cartao titulo="Pendentes aguardando" valor={nf(r.pendentes)} sub={`Pix/boleto/cartão há menos de 24 h${r.pendentesVencidas ? ` · ${r.pendentesVencidas} vencidas` : ""}`} v={variacao(r.pendentes, ra.pendentes)} />
+        <Cartao titulo="Fechadas fora do anúncio" valor={nf(herdadas)} sub={herdadas ? `${pct(r.aprovadas ? herdadas / r.aprovadas : null)} das vendas · link sem UTM (ex.: WhatsApp); contam no anúncio de origem do comprador` : "link sem UTM (ex.: WhatsApp); contam no anúncio de origem do comprador"} />
         <Cartao titulo="Abandonos de checkout" valor={nf(r.abandonos)} v={variacao(r.abandonos, ra.abandonos)} menorMelhor />
         <Cartao titulo="Conversão visita → venda" valor={pct(convVisita(funil, r.aprovadas))} sub={`${nf(funil.visitas)} visitas no quiz`} v={variacao(convVisita(funil, r.aprovadas), convVisita(funilAnterior, ra.aprovadas))} />
         <Cartao titulo="Custo por visita" valor={m(dividir(r.gasto, funil.visitas))} v={variacao(dividir(r.gasto, funil.visitas), dividir(ra.gasto, funilAnterior.visitas))} menorMelhor />

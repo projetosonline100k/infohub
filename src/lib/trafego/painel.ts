@@ -1,7 +1,7 @@
 // Painel de Tráfego estilo UTMify (20/11/2026): custos e lucro líquido, aprovação por pagamento, reembolso, abandono, quebras por
 // método/plano/dia da semana/hora/UTM, série por dia, vendas ao vivo e ranking de criativos. Lógica pura (sem React): testável em Node.
 // Tudo que vem das vendas funciona sem a Meta; o que depende de gasto recebe `null` (a tela mostra "—").
-import { nomeDoUtm, normalizarNome, resolverOrigem, somarDias, type Estrutura, type InsightDia, type LinhaTrafego, type Nivel, type UtmBruta } from "./atribuicao";
+import { nomeDoUtm, normalizarNome, resolverOrigem, somarDias, type ComHeranca, type Estrutura, type InsightDia, type LinhaTrafego, type Nivel, type UtmBruta } from "./atribuicao";
 
 export interface Custos { taxaPct: number; impostoPct: number; outrosDia: number }
 export const custosZero = (): Custos => ({ taxaPct: 0, impostoPct: 0, outrosDia: 0 });
@@ -11,7 +11,7 @@ export function custosValidos(c: Partial<Custos> | null | undefined): Custos {
   return { taxaPct: n(c?.taxaPct, 100), impostoPct: n(c?.impostoPct, 100), outrosDia: n(c?.outrosDia, 1e9) };
 }
 
-export interface EventoVenda extends UtmBruta {
+export interface EventoVenda extends UtmBruta, ComHeranca {
   transacao_id: string; plataforma?: string | null; tipo: string; valor: number | string | null; data: string; recebido_em: string;
   produto_plataforma?: string | null; metodo_pagamento?: string | null; comprador_nome?: string | null;
 }

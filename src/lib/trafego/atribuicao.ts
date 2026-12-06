@@ -84,6 +84,15 @@ export function resolverOrigem(u: UtmBruta | null | undefined, est: Estrutura): 
 
 // ---------- vendas
 export interface VendaTrafego extends UtmBruta { tipo: string; valor: number | string | null; data: string; transacao_id?: string | null }
+
+/** Venda sem UTM de anúncio que o banco ligou ao mesmo comprador (checkout anterior ou quiz; migração 20261206210000):
+ *  usa a UTM herdada no lugar das vazias. `herdada` marca a venda fechada fora do anúncio (ex.: link mandado no WhatsApp). */
+export interface ComHeranca { utm_atribuida?: UtmBruta | null; atribuicao?: string | null; herdada?: boolean }
+export function aplicarUtmHerdada<T extends UtmBruta & ComHeranca>(v: T): T {
+  if (temUtmDeAnuncio(v) || !v.utm_atribuida || !temUtmDeAnuncio(v.utm_atribuida)) return v;
+  const h = v.utm_atribuida;
+  return { ...v, utm_source: v.utm_source ?? h.utm_source ?? null, utm_medium: h.utm_medium ?? null, utm_campaign: h.utm_campaign ?? null, utm_content: h.utm_content ?? null, utm_term: h.utm_term ?? null, herdada: true };
+}
 export interface Acumulo { vendas: number; faturamento: number }
 export type Nivel = "campanha" | "conjunto" | "anuncio";
 export interface VendasAtribuidas {

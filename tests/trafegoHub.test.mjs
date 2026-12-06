@@ -118,3 +118,15 @@ test('gerador de UTM', () => {
   assert.equal(t.urlComParametros('https://x.com/quiz/a', t.UTM_COM_IDS), 'https://x.com/quiz/a?' + t.UTM_COM_IDS);
   assert.equal(t.urlComParametros('https://x.com/q?ab=0', 'utm_source=FB'), 'https://x.com/q?ab=0&utm_source=FB');
 });
+
+test('venda sem UTM usa a origem herdada do comprador (link do WhatsApp) e cai no anúncio', () => {
+  const venda = { tipo: 'venda', valor: 47, data: '2026-12-06', transacao_id: 'h1', utm_source: null, utm_content: null, utm_atribuida: { utm_source: 'FB', utm_content: 'x|411111' }, atribuicao: 'quiz' };
+  const v = t.aplicarUtmHerdada(venda);
+  assert.equal(v.herdada, true);
+  assert.equal(v.utm_content, 'x|411111');
+  assert.equal(t.resolverOrigem(v, est).estado, 'anuncio');
+  const propria = { ...venda, utm_content: 'y|422222' };
+  assert.equal(t.aplicarUtmHerdada(propria).utm_content, 'y|422222');
+  assert.equal(t.aplicarUtmHerdada(propria).herdada, undefined);
+  assert.equal(t.aplicarUtmHerdada({ ...venda, utm_atribuida: null }).herdada, undefined);
+});

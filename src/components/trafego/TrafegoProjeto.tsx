@@ -9,7 +9,7 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  funilZero, hojeBrasilia, intervalo, montarTabela, ordenar, somarDias,
+  aplicarUtmHerdada, funilZero, hojeBrasilia, intervalo, montarTabela, ordenar, somarDias,
   type CampoOrdem, type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
@@ -24,7 +24,7 @@ import { separarRobos } from "@/lib/quiz/robos";
 const db = supabase as unknown as SupabaseClient;
 interface Status { conectado: boolean; nome: string | null; expira_em: string | null; configurado: boolean }
 type Visao = "resultados" | "painel" | "criativos" | "funil" | "utm";
-const COLUNAS_VENDA = "transacao_id, plataforma, tipo, valor, data, recebido_em, produto_plataforma, metodo_pagamento, comprador_nome, utm_source, utm_medium, utm_campaign, utm_content, utm_term";   // sem e-mail nem telefone do comprador
+const COLUNAS_VENDA = "transacao_id, plataforma, tipo, valor, data, recebido_em, produto_plataforma, metodo_pagamento, comprador_nome, utm_source, utm_medium, utm_campaign, utm_content, utm_term, utm_atribuida, atribuicao";   // sem e-mail nem telefone do comprador
 const PERIODOS: { id: PeriodoId; r: string }[] = [{ id: "hoje", r: "Hoje" }, { id: "ontem", r: "Ontem" }, { id: "7d", r: "7 dias" }, { id: "30d", r: "30 dias" }, { id: "custom", r: "Personalizado" }];
 const HISTORICO_DIAS = 90;   // busca 90 dias de uma vez: o filtro de período troca na tela sem nova consulta
 
@@ -79,7 +79,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const ids = prodIds.current; if (!ids.length) return;
     const de = somarDias(hojeBrasilia(), -HISTORICO_DIAS);
     const { data } = await db.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", ids).gte("data", de).order("recebido_em", { ascending: false }).limit(20000);
-    if (data) { setBase((b) => (b ? { ...b, vendas: data as EventoVenda[] } : b)); setAtualizadoEm(Date.now()); }
+    if (data) { setBase((b) => (b ? { ...b, vendas: (data as EventoVenda[]).map(aplicarUtmHerdada) } : b)); setAtualizadoEm(Date.now()); }
   }, []);
 
   const lerDados = useCallback(async () => {
@@ -115,7 +115,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
       conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura })),
-      insights, vendas: (vs.data ?? []) as EventoVenda[], eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
+      insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     });
