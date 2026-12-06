@@ -1,6 +1,6 @@
 // Facebook Ads pela API da Meta (dash do Kdu, 17/11/2026). Lógica pura (sem rede nem banco), usada pela edge `facebook-ads` e testada em tests/facebookAds.test.mjs.
 export const GRAPH = "https://graph.facebook.com/v21.0";
-export const ESCOPOS = "ads_management,ads_read,business_management,pages_show_list,pages_read_engagement,pages_manage_ads,instagram_basic";
+export const ESCOPOS = "ads_management,ads_read,business_management,pages_show_list,pages_read_engagement,pages_manage_ads";
 
 export const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 /** A API manda e recebe valores em centavos (menor unidade da moeda da conta). */
