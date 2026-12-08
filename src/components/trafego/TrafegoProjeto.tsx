@@ -40,6 +40,17 @@ interface Base {
 }
 
 /** Aba Tráfego do Escritório (20/11/2026, Davi: "UTMify Hub"): gasto da Meta + vendas por UTM + funil por anúncio + gerador de UTM + controles. */
+const MIN_AUTO = 15;
+/** Saiu versão nova do Hub desde que a tela abriu? Compara o script principal da página no ar com o desta tela. */
+async function temVersaoNova(): Promise<boolean> {
+  try {
+    const html = await (await fetch(`/?v=${Date.now()}`, { cache: "no-store" })).text();
+    const noAr = html.match(/assets\/index-[^"']+\.js/)?.[0];
+    const aqui = [...document.querySelectorAll("script[src]")].map((x) => x.getAttribute("src") ?? "").find((x) => /assets\/index-/.test(x));
+    return !!noAr && !!aqui && !aqui.includes(noAr);
+  } catch { return false; }
+}
+
 export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [erroStatus, setErroStatus] = useState<string | null>(null);
@@ -132,18 +143,32 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     if (error) toast.error("Não consegui salvar os custos"); else toast.success("Custos salvos");
   };
 
-  const sincronizar = useCallback(async () => {
+  /** Botão Atualizar (08/12/2026): puxa a Meta, relê tudo do banco (mesmo se a Meta falhar) e, se saiu versão nova do Hub, recarrega a tela (o ⌘R). */
+  const sincronizar = useCallback(async (manual = false) => {
     if (!contaRef || sincronizando) return;
     setSincronizando(true);
-    try { const r = await chamarFacebook<{ campanhas: number; conjuntos: number; anuncios: number }>("sync", { conta_ref: contaRef, dias: 30 }); toast.success(`Atualizado: ${r.campanhas} campanhas, ${r.conjuntos} conjuntos, ${r.anuncios} anúncios`); await lerContas(); await lerDados(); }
-    catch (e) { toast.error((e as Error).message); } finally { setSincronizando(false); }
-  }, [contaRef, sincronizando, lerContas, lerDados]);
+    try {
+      const velho = !conta?.sincronizada_em || Date.now() - Date.parse(conta.sincronizada_em) > 24 * 3600_000;
+      const r = await chamarFacebook<{ campanhas: number; conjuntos: number; anuncios: number }>("sync", { conta_ref: contaRef, dias: velho ? 30 : 3 });
+      if (manual) toast.success(`Atualizado: ${r.campanhas} campanhas, ${r.conjuntos} conjuntos, ${r.anuncios} anúncios`);
+    } catch (e) { toast.error(`Meta: ${(e as Error).message}`); }
+    try { await Promise.all([lerContas(), lerDados()]); } finally { setSincronizando(false); }
+    if (manual && await temVersaoNova()) window.location.reload();
+  }, [contaRef, conta?.sincronizada_em, sincronizando, lerContas, lerDados]);
   const sincAuto = useRef(false);
-  useEffect(() => {   // abre e os números têm mais de 30 min: atualiza sozinho (uma vez)
+  useEffect(() => {   // abre e os números têm mais de 15 min: atualiza sozinho (uma vez)
     if (!conta || sincAuto.current || sincronizando) return;
     sincAuto.current = true;
-    if (!conta.sincronizada_em || Date.now() - Date.parse(conta.sincronizada_em) > 30 * 60_000) void sincronizar();
+    if (!conta.sincronizada_em || Date.now() - Date.parse(conta.sincronizada_em) > MIN_AUTO * 60_000) void sincronizar();
   }, [conta, sincronizando, sincronizar]);
+  const [agora, setAgora] = useState(Date.now());
+  useEffect(() => { const t = window.setInterval(() => setAgora(Date.now()), 20_000); return () => window.clearInterval(t); }, []);
+  const tentouEm = useRef(Date.now());
+  useEffect(() => {   // tela aberta: a cada 15 min sem atualizar, atualiza sozinho (se a Meta falhar, só tenta de novo 15 min depois)
+    if (!conta?.sincronizada_em || sincronizando || document.hidden) return;
+    if (agora - Date.parse(conta.sincronizada_em) > MIN_AUTO * 60_000 && agora - tentouEm.current > MIN_AUTO * 60_000) { tentouEm.current = agora; void sincronizar(); }
+  }, [agora, conta?.sincronizada_em, sincronizando, sincronizar]);
+  const minutosSem = conta?.sincronizada_em ? Math.max(0, Math.floor((agora - Date.parse(conta.sincronizada_em)) / 60_000)) : null;
 
   const conectar = async () => { try { const r = await chamarFacebook<{ url: string }>("link"); setLinkConexao(r.url); } catch (e) { toast.error((e as Error).message); } };
   useEffect(() => {   // esperando a autorização: confere a cada 4 s
@@ -219,7 +244,10 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       <div className="mr-2"><h2 className="text-xl font-bold leading-tight">Tráfego</h2><p className="text-xs text-white/50">{status?.conectado ? `Facebook conectado${status.nome ? ` como ${status.nome}` : ""}${conta ? ` · conta ${conta.nome ?? conta.conta_ref}` : ""}` : "Gasto da Meta, vendas por UTM e funil por anúncio"}</p></div>
       {conta && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void sincronizar()} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Atualizar</button>
+          <span className={cn("text-xs tabular-nums", minutosSem !== null && minutosSem >= 30 ? "text-amber-300" : "text-white/50")} title={conta.sincronizada_em ? `Última atualização da Meta: ${new Date(conta.sincronizada_em).toLocaleString("pt-BR")}` : undefined}>
+            {sincronizando ? "atualizando…" : minutosSem === null ? "nunca atualizado" : minutosSem < 1 ? "atualizado agora" : minutosSem < 60 ? `há ${minutosSem} min sem atualizar` : `há ${Math.floor(minutosSem / 60)} h ${minutosSem % 60} min sem atualizar`}
+          </span>
+          <button type="button" onClick={() => void sincronizar(true)} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Atualizar</button>
           <button type="button" onClick={() => void abrirLinkExterno("https://adsmanager.facebook.com/adsmanager/manage/campaigns")} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm text-white/80 hover:bg-white/10"><ExternalLink className="h-4 w-4" />Gerenciador</button>
         </div>)}
     </div>
@@ -294,7 +322,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <section className={`${painel} space-y-3 p-6 text-center`}>
           <h3 className="text-base font-bold">Conta conectada, mas ainda sem campanhas aqui</h3>
           <p className="text-sm text-white/60">Clique em <b>Atualizar</b> para trazer campanhas, conjuntos, anúncios e o gasto dos últimos 30 dias da Meta.</p>
-          <button type="button" onClick={() => void sincronizar()} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Sincronizar agora</button>
+          <button type="button" onClick={() => void sincronizar(true)} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Sincronizar agora</button>
         </section>)
       : visao === "criativos" ? <RankingCriativos linhas={tabela?.linhas ?? []} custos={custos} ticketMedio={tabela && tabela.total.vendas > 0 ? tabela.total.faturamento / tabela.total.vendas : null} miniaturas={miniaturas} moeda={moeda} />
       : visao === "funil" ? <FunilAnuncios linhas={tabela?.linhas ?? []} extras={tabela?.extras ?? []} moeda={moeda} />
