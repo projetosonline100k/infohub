@@ -18,7 +18,7 @@ test('centavos e teto de verba', () => {
   const conjs = [{ nivel: 'conjunto', ref: 'j1', campanha_ref: 'c1', status: 'ACTIVE', orcamento_diario: 30 }, { nivel: 'conjunto', ref: 'j2', campanha_ref: 'c1', status: 'PAUSED', orcamento_diario: 20 }];
   assert.equal(f.verbaAtiva(camps, conjs), 30);                                              // ABO: só o conjunto ligado
   assert.equal(f.verbaAtiva(camps, conjs, { nivel: 'campanha', ref: 'c2' }), 130);           // ligar a c2 (verba de campanha)
-  assert.equal(f.podeLigar(null, 10).ok, false);
+  assert.equal(f.podeLigar(null, 10).ok, true);                                              // sem teto = sem limite
   assert.equal(f.podeLigar(100, 130).ok, false); assert.equal(f.podeLigar(200, 130).ok, true);
 });
 test('criação nasce pausada e valida o que falta', () => {

@@ -1,0 +1,218 @@
+// Aba Campanhas do Tráfego no estilo UTMify (06/12/2026): filtros, cartões do topo, abas Campanhas / Conjuntos / Anúncios
+// em tabela plana, seleção que filtra o nível de baixo, liga/pausa e verba no próprio quadro.
+import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowDownUp, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ordenar, type CampoOrdem, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
+import { brl, nf } from "./formato";
+
+type FiltroStatus = "todos" | "ativos" | "pausados";
+interface Props {
+  tabela: Tabela; moeda: string; miniaturas: Record<string, string | null>;
+  statusDe: (l: LinhaTrafego) => string | null | undefined;
+  mudarStatus: (l: LinhaTrafego, ligar: boolean) => Promise<void>;
+  mudarVerba: (l: LinhaTrafego, valor: string) => Promise<boolean>;
+  produtos: string[]; produto: string; setProduto: (p: string) => void;
+  sincronizadaEm: string | null | undefined;
+}
+
+const caixa = "rounded-2xl border border-white/10 bg-gradient-to-b from-[#101a2c] to-[#0b1220]";
+const seletor = "w-full appearance-none rounded-xl border border-white/15 bg-[#0b1220] px-3 py-2.5 text-sm outline-none focus:border-sky-400/60";
+const NIVEIS: { id: Nivel; r: string; plural: string; icone: ReactNode }[] = [
+  { id: "campanha", r: "Campanhas", plural: "campanhas", icone: <FolderPlus className="h-5 w-5" /> },
+  { id: "conjunto", r: "Conjuntos", plural: "conjuntos", icone: <LayoutGrid className="h-5 w-5" /> },
+  { id: "anuncio", r: "Anúncios", plural: "anúncios", icone: <Smartphone className="h-5 w-5" /> },
+];
+
+function haQuanto(iso: string | null | undefined): string {
+  if (!iso) return "Nunca atualizado";
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (min < 2) return "Atualizado agora mesmo";
+  if (min < 60) return `Atualizado há ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+}
+
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm }: Props) {
+  const [nivel, setNivel] = useState<Nivel>("campanha");
+  const [busca, setBusca] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
+  const [ordem, setOrdem] = useState<{ campo: CampoOrdem; desc: boolean }>({ campo: "gasto", desc: true });
+  const [selCamp, setSelCamp] = useState<Set<string>>(new Set());
+  const [selConj, setSelConj] = useState<Set<string>>(new Set());
+  const [editando, setEditando] = useState<string | null>(null);
+  const [verParados, setVerParados] = useState(false);
+  const [valorVerba, setValorVerba] = useState("");
+  const m = (v: number | null) => brl(v, moeda);
+
+  const nomeDe = useMemo(() => {
+    const mapa: Record<string, string> = {};
+    for (const l of tabela.linhas) mapa[`${l.nivel}:${l.ref}`] = l.nome;
+    return mapa;
+  }, [tabela]);
+  const campDoConj = useMemo(() => Object.fromEntries(tabela.linhas.filter((l) => l.nivel === "conjunto").map((l) => [l.ref, l.pai ?? ""])), [tabela]);
+
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    let ls = tabela.linhas.filter((l) => l.nivel === nivel);
+    if (nivel === "conjunto" && selCamp.size) ls = ls.filter((l) => selCamp.has(l.pai ?? ""));
+    if (nivel === "anuncio") {
+      if (selConj.size) ls = ls.filter((l) => selConj.has(l.pai ?? ""));
+      else if (selCamp.size) ls = ls.filter((l) => selCamp.has(campDoConj[l.pai ?? ""] ?? ""));
+    }
+    if (termo) ls = ls.filter((l) => l.nome.toLowerCase().includes(termo));
+    if (filtroStatus !== "todos") ls = ls.filter((l) => (statusDe(l) === "ACTIVE") === (filtroStatus === "ativos"));
+    const parado = (l: LinhaTrafego) => statusDe(l) !== "ACTIVE" && l.gasto === 0 && l.vendas === 0 && l.leads === 0;
+    const escondidos = verParados || termo ? 0 : ls.filter(parado).length;
+    if (!verParados && !termo) ls = ls.filter((l) => !parado(l));
+    return { ls: ordenar(ls, ordem.campo, ordem.desc), escondidos };
+  }, [tabela, nivel, selCamp, selConj, campDoConj, busca, filtroStatus, ordem, statusDe, verParados]);
+  const linhas = filtradas.ls;
+
+  // Cartões e rodapé: soma do que está na tela (com filtro), como a UTMify.
+  const soma = useMemo(() => {
+    const s = { gasto: 0, vendas: 0, faturamento: 0, leads: 0, cliquesOferta: 0, orcamento: 0, temOrcamento: false };
+    for (const l of linhas) {
+      s.gasto += l.gasto; s.vendas += l.vendas; s.faturamento += l.faturamento; s.leads += l.leads; s.cliquesOferta += l.cliquesOferta;
+      if (l.orcamento != null) { s.orcamento += l.orcamento; s.temOrcamento = true; }
+    }
+    return { ...s, lucro: s.faturamento - s.gasto, cpa: s.vendas ? s.gasto / s.vendas : null, roas: s.gasto > 0 ? s.faturamento / s.gasto : null };
+  }, [linhas]);
+  const semOrigem = tabela.extras.find((x) => x.chave === "sem_origem")?.vendas ?? 0;
+  const naoIdent = (tabela.extras.find((x) => x.chave === "nao_identificada")?.vendas ?? 0) + (tabela.extras.find((x) => x.chave === "ambiguo")?.vendas ?? 0);
+  const naoTrackeadas = semOrigem + naoIdent;
+
+  const sel = nivel === "campanha" ? selCamp : nivel === "conjunto" ? selConj : null;
+  const setSel = nivel === "campanha" ? setSelCamp : setSelConj;
+  const marcar = (ref: string) => setSel((s) => { const n = new Set(s); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
+  const todosMarcados = !!sel && linhas.length > 0 && linhas.every((l) => sel.has(l.ref));
+  const marcarTodos = () => setSel(todosMarcados ? new Set() : new Set(linhas.map((l) => l.ref)));
+  const filtrosAtivos = nivel !== "campanha" && (selCamp.size > 0 || (nivel === "anuncio" && selConj.size > 0));
+
+  const ordenarPor = (c: CampoOrdem) => setOrdem((o) => ({ campo: c, desc: o.campo === c ? !o.desc : c !== "nome" }));
+  const th = (r: string, c?: CampoOrdem, esquerda?: boolean) => (
+    <th className={cn("whitespace-nowrap px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-white/85", esquerda ? "text-left" : "text-right", c && "cursor-pointer select-none hover:text-white")} onClick={c ? () => ordenarPor(c) : undefined}>
+      <span className="inline-flex items-center gap-1.5">{r}{c && <ArrowDownUp className={cn("h-3.5 w-3.5", ordem.campo === c ? "text-sky-300" : "text-white/40")} />}</span>
+    </th>
+  );
+  const td = (v: string, cls?: string) => <td className={cn("px-3 py-3 text-right tabular-nums", cls)}>{v}</td>;
+  const cartao = (icone: ReactNode, titulo: string, valor: string, ruim?: boolean, bom?: boolean) => (
+    <div className={cn(caixa, "flex items-center gap-3 p-3.5", ruim && "border-rose-400/20 from-[#2a1420] to-[#160f1c]")}>
+      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", ruim ? "bg-rose-500/15 text-rose-300" : "bg-sky-500/15 text-sky-300")}>{icone}</span>
+      <div className="min-w-0"><p className="text-sm text-white/75">{titulo}</p><p className={cn("whitespace-nowrap text-xl font-extrabold tabular-nums 2xl:text-2xl", ruim ? "text-rose-400" : bom ? "text-emerald-300" : "text-white")}>{valor}</p></div>
+    </div>
+  );
+
+  const salvarVerba = async (l: LinhaTrafego) => { if (await mudarVerba(l, valorVerba)) setEditando(null); };
+
+  return (
+    <div className="space-y-4">
+      {/* Barra de filtros */}
+      <section className={cn(caixa, "space-y-4 p-4")}>
+        <div className="flex flex-wrap items-center gap-3">
+          {naoTrackeadas > 0 && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-1.5 text-sm font-bold text-black" title={`${semOrigem} sem UTM e ${naoIdent} com UTM que não bate com nenhum anúncio (ou com nome repetido). Venda fechada por link do WhatsApp herda a origem do comprador e não entra aqui.`}>
+              <AlertTriangle className="h-4 w-4" />{naoTrackeadas} {naoTrackeadas === 1 ? "venda não trackeada" : "vendas não trackeadas"}
+            </span>)}
+          <span className="ml-auto text-sm text-white/60">{haQuanto(sincronizadaEm)}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="space-y-1.5 text-sm text-white/80">Nome {nivel === "campanha" ? "da campanha" : nivel === "conjunto" ? "do conjunto" : "do anúncio"}
+            <span className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Filtrar por nome" className={cn(seletor, "pl-9")} /></span>
+          </label>
+          <label className="space-y-1.5 text-sm text-white/80">Status
+            <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value as FiltroStatus)} className={seletor}><option value="todos">Qualquer</option><option value="ativos">Ativos</option><option value="pausados">Pausados</option></select>
+          </label>
+          <label className="space-y-1.5 text-sm text-white/80">Produto
+            <select value={produto} onChange={(e) => setProduto(e.target.value)} className={seletor}><option value="">Qualquer</option>{produtos.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+          </label>
+        </div>
+      </section>
+
+      {/* Cartões */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {cartao(<Database className="h-5 w-5" />, "Gasto", m(soma.gasto))}
+        {cartao(<ShoppingCart className="h-5 w-5" />, "Vendas", nf(soma.vendas))}
+        {cartao(<BarChart3 className="h-5 w-5" />, "Faturamento", m(soma.faturamento))}
+        {cartao(<TrendingUp className="h-5 w-5" />, "Lucro", m(soma.lucro), soma.lucro < 0, soma.lucro > 0)}
+        {cartao(<Target className="h-5 w-5" />, "CPA", m(soma.cpa))}
+      </div>
+
+      {/* Abas de nível */}
+      <div className="grid grid-cols-3 gap-3">
+        {NIVEIS.map((n) => {
+          const qtd = n.id === "conjunto" ? selCamp.size : n.id === "anuncio" ? selConj.size || selCamp.size : 0;
+          return (
+            <button key={n.id} type="button" onClick={() => setNivel(n.id)} className={cn("flex items-center gap-3 rounded-t-2xl border border-b-[3px] px-5 py-3 text-left text-base font-semibold", nivel === n.id ? "border-white/15 border-b-sky-400 bg-[#12203a] text-sky-300" : "border-white/10 border-b-transparent bg-[#0e1626] text-white/80 hover:bg-[#13203a]")}>
+              {n.icone}{n.r}{n.id !== "campanha" && qtd > 0 && <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-xs text-sky-200">{qtd} selecionad{qtd === 1 ? "o" : "os"}</span>}
+            </button>);
+        })}
+      </div>
+      {filtrosAtivos && <p className="-mt-2 text-xs text-white/50">Mostrando só o que pertence ao que você marcou. <button type="button" className="text-sky-300 underline" onClick={() => { setSelCamp(new Set()); setSelConj(new Set()); }}>Limpar seleção</button></p>}
+
+      {/* Tabela */}
+      <section className={cn(caixa, "overflow-x-auto")}>
+        <table className="w-full min-w-[1250px] text-sm">
+          <thead className="bg-[#14213a]"><tr>
+            <th className="w-12 px-3 py-3.5">{sel && <input type="checkbox" checked={todosMarcados} onChange={marcarTodos} className="h-4 w-4 accent-sky-500" aria-label="Marcar todos" />}</th>
+            {th("Status", undefined, true)}
+            {th(nivel === "campanha" ? "Campanha" : nivel === "conjunto" ? "Conjunto" : "Anúncio", "nome", true)}
+            {nivel !== "anuncio" && th("Orçamento")}
+            {th("Gastos", "gasto")}{th("Faturamento", "faturamento")}{th("Lucro", "lucro")}{th("Vendas", "vendas")}{th("CPA", "custoPorVenda")}{th("ROAS", "roas")}
+            {th("Leads", "leads")}{th("Custo/lead", "custoPorLead")}{th("Cliques oferta", "cliquesOferta")}
+          </tr></thead>
+          <tbody>
+            {linhas.length === 0 && <tr><td colSpan={14} className="px-3 py-10 text-center text-white/50">Nada aqui com esses filtros.</td></tr>}
+            {linhas.map((l) => {
+              const ativo = statusDe(l) === "ACTIVE";
+              const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
+              const mini = nivel === "anuncio" ? miniaturas[l.ref] : null;
+              return (
+                <tr key={l.chave} className={cn("border-t border-white/5 hover:bg-white/[0.03]", sel?.has(l.ref) && "bg-sky-500/[0.06]")}>
+                  <td className="px-3 py-3 text-center">{sel && <input type="checkbox" checked={sel.has(l.ref)} onChange={() => marcar(l.ref)} className="h-4 w-4 accent-sky-500" aria-label={`Marcar ${l.nome}`} />}</td>
+                  <td className="px-3 py-3">
+                    <button type="button" role="switch" aria-checked={ativo} aria-label={ativo ? `Pausar ${l.nome}` : `Ligar ${l.nome}`} onClick={() => void mudarStatus(l, !ativo)} className={cn("relative h-7 w-12 rounded-full transition", ativo ? "bg-sky-500" : "bg-white/20")}>
+                      <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all", ativo ? "left-6" : "left-1")} />
+                    </button>
+                  </td>
+                  <td className="min-w-[280px] max-w-[380px] px-3 py-3">
+                    <div className="flex items-center gap-3">
+                      {nivel === "anuncio" && (mini ? <img src={mini} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : <span className="h-10 w-10 shrink-0 rounded-lg bg-white/5" />)}
+                      <div className="min-w-0"><p className="line-clamp-2 font-medium leading-snug" title={l.nome}>{l.nome}</p>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}</div>
+                    </div>
+                  </td>
+                  {nivel !== "anuncio" && (
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      {l.orcamento == null ? <span className="text-white/40">N/A</span>
+                        : editando === l.chave ? (
+                          <span className="inline-flex items-center gap-1"><input autoFocus value={valorVerba} onChange={(e) => setValorVerba(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void salvarVerba(l); if (e.key === "Escape") setEditando(null); }} className="w-20 rounded border border-white/20 bg-black/40 px-1.5 py-1 text-right" />
+                            <button type="button" onClick={() => void salvarVerba(l)} className="rounded bg-sky-500 px-2 py-1 text-xs font-semibold">OK</button></span>)
+                        : <button type="button" onClick={() => { setValorVerba(String(l.orcamento ?? "")); setEditando(l.chave); }} className="group text-right"><span className="inline-flex items-center gap-1">{m(l.orcamento)}<Pencil className="h-3 w-3 text-white/30 group-hover:text-white/70" /></span><span className="block text-xs text-white/45">Diário</span></button>}
+                    </td>)}
+                  {td(m(l.gasto))}{td(m(l.faturamento))}
+                  {td(m(l.lucro), cn("font-semibold", l.lucro < 0 ? "text-rose-400" : l.lucro > 0 ? "text-emerald-300" : "text-white/60"))}
+                  {td(nf(l.vendas))}{td(l.custoPorVenda === null ? "N/A" : m(l.custoPorVenda), l.custoPorVenda === null ? "text-white/40" : undefined)}
+                  {td(l.roas === null ? "—" : `${nf(l.roas, 2)}x`, "font-bold")}
+                  {td(nf(l.leads))}{td(l.custoPorLead === null ? "N/A" : m(l.custoPorLead), l.custoPorLead === null ? "text-white/40" : undefined)}{td(nf(l.cliquesOferta))}
+                </tr>);
+            })}
+          </tbody>
+          {linhas.length > 0 && (
+            <tfoot className="bg-[#14213a] font-bold"><tr>
+              <td className="px-3 py-3.5" /><td className="px-3 py-3.5" />
+              <td className="px-3 py-3.5 uppercase">{linhas.length} {NIVEIS.find((n) => n.id === nivel)?.plural}</td>
+              {nivel !== "anuncio" && td(soma.temOrcamento ? m(soma.orcamento) : "N/A")}
+              {td(m(soma.gasto))}{td(m(soma.faturamento))}{td(m(soma.lucro), soma.lucro < 0 ? "text-rose-400" : "text-emerald-300")}{td(nf(soma.vendas))}{td(m(soma.cpa))}{td(soma.roas === null ? "—" : `${nf(soma.roas, 2)}x`)}
+              {td(nf(soma.leads))}{td(m(soma.leads ? soma.gasto / soma.leads : null))}{td(nf(soma.cliquesOferta))}
+            </tr></tfoot>)}
+        </table>
+      </section>
+      {(filtradas.escondidos > 0 || verParados) && (
+        <button type="button" onClick={() => setVerParados((v) => !v)} className="text-xs text-sky-300 underline">{verParados ? "Esconder os pausados sem movimento" : `Mostrar ${filtradas.escondidos} pausado(s) sem gasto nem venda no período`}</button>)}
+      {naoTrackeadas > 0 && (
+        <p className="text-xs text-white/45">
+          Fora da tabela: {semOrigem > 0 && <>{nf(semOrigem)} venda(s) sem UTM</>}{semOrigem > 0 && naoIdent > 0 && " e "}{naoIdent > 0 && <>{nf(naoIdent)} com UTM que não bate com nenhum anúncio</>}. Venda fechada por link sem UTM (ex.: WhatsApp) já herda o anúncio do comprador e entra na linha certa.
+        </p>)}
+    </div>
+  );
+}

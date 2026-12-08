@@ -263,3 +263,40 @@ export function rankingCriativos(linhas: LinhaTrafego[], custos: Custos, ticketM
     return { ...i, selo: null, motivo: "" };
   });
 }
+
+// ---------- CPA de equilíbrio e diagnóstico automático (bloco "Inteligência da operação")
+/** Quanto dá para pagar por venda sem perder dinheiro: o que sobra de cada venda depois de reembolso, taxa, imposto e outros custos. */
+export function cpaEquilibrio(r: Resumo): number | null {
+  return r.aprovadas > 0 ? (r.receitaLiquida - r.outros) / r.aprovadas : null;
+}
+export type TomDiagnostico = "alerta" | "bom" | "info";
+export interface Diagnostico { tom: TomDiagnostico; titulo: string; detalhe: string }
+const fmtR = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const fmtP = (v: number) => `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+/** Regras simples e visíveis; volta no máximo `limite` itens, alertas primeiro. `conv` = visita → venda. */
+export function diagnosticar(r: Resumo, ra: Resumo, conv: number | null, convAnt: number | null, limite = 4): Diagnostico[] {
+  const d: Diagnostico[] = [];
+  const eq = cpaEquilibrio(r);
+  if (r.cpa !== null && eq !== null) {
+    if (r.cpa > eq) d.push({ tom: "alerta", titulo: "CPA acima do equilíbrio", detalhe: `${fmtR(r.cpa)} por venda vs. ${fmtR(eq)} que cada venda deixa` });
+    else d.push({ tom: "bom", titulo: "CPA abaixo do equilíbrio", detalhe: `sobra ${fmtR(eq - r.cpa)} por venda` });
+  }
+  if (r.lucro !== null) {
+    if (r.lucro < 0) d.push({ tom: "alerta", titulo: "Operação ainda não é lucrativa", detalhe: `Resultado de ${fmtR(r.lucro)}` });
+    else if (r.lucro > 0) d.push({ tom: "bom", titulo: "Operação lucrativa", detalhe: `Resultado de ${fmtR(r.lucro)}` });
+  }
+  if (conv !== null && convAnt !== null && convAnt > 0) {
+    const v = conv / convAnt - 1;
+    if (v >= 0.1) d.push({ tom: "bom", titulo: "Conversão em melhora", detalhe: `+${fmtP(v)} vs. período anterior` });
+    else if (v <= -0.1) d.push({ tom: "alerta", titulo: "Conversão caindo", detalhe: `${fmtP(v)} vs. período anterior` });
+  }
+  if (r.pctReembolso !== null && r.pctReembolso >= 0.1) d.push({ tom: "alerta", titulo: "Reembolso alto", detalhe: `${fmtP(r.pctReembolso)} do faturado` });
+  if (r.taxaAprovacao !== null) {
+    const v = ra.taxaAprovacao ? r.taxaAprovacao / ra.taxaAprovacao - 1 : null;
+    const ctx = v === null ? "" : ` (${v >= 0 ? "↑" : "↓"} ${fmtP(Math.abs(v))} vs. período anterior)`;
+    if (r.taxaAprovacao >= 0.6) d.push({ tom: "info", titulo: "Taxa de aprovação saudável", detalhe: `${fmtP(r.taxaAprovacao)}${ctx}` });
+    else d.push({ tom: "alerta", titulo: "Aprovação baixa", detalhe: `${fmtP(r.taxaAprovacao)}${ctx}: veja Pix/cartão recusados na aba Pagamento` });
+  }
+  const ordem: Record<TomDiagnostico, number> = { alerta: 0, bom: 1, info: 2 };
+  return d.sort((a, b) => ordem[a.tom] - ordem[b.tom]).slice(0, limite);
+}

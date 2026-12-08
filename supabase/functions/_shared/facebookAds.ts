@@ -45,7 +45,7 @@ export function verbaAtiva(campanhas: ItemOrcamento[], conjuntos: ItemOrcamento[
   return total;
 }
 export function podeLigar(limite: number | null, verbaDepois: number): { ok: boolean; motivo?: string } {
-  if (limite == null || limite <= 0) return { ok: false, motivo: "Defina o teto de verba diária desta conta antes de ligar algo (Contas › teto diário)." };
+  if (limite == null || limite <= 0) return { ok: true };   // sem teto definido = sem limite (pedido do Davi, 07/12/2026)
   if (verbaDepois > limite) return { ok: false, motivo: `Ligar isso levaria a verba diária ligada a R$ ${verbaDepois.toFixed(2)}, acima do teto de R$ ${limite.toFixed(2)} da conta.` };
   return { ok: true };
 }

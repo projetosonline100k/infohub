@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDesktop } from "@/lib/platform";
-import { editarPelaWeb, enviarPelaWeb, enviarProntaPelaWeb, fotoPelaWeb, type Pronta } from "@/lib/whatsapp/web";
+import { editarPelaWeb, enviarPelaWeb, enviarProntaPelaWeb, enviarArquivoPelaWeb, fotoPelaWeb, midiaPelaWeb, type Pronta } from "@/lib/whatsapp/web";
 import { faltaPreencher, preencher as preencherPronta, primeiroNome } from "@/lib/whatsapp/prontas";
 import { mesmoTelefone, semInformacao } from "@/lib/whatsapp/ficha";
 import { IconeDaPronta, RespostasProntas, tamanhoLegivel } from "./RespostasProntas";
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { ehComODavi, esperaSuaResposta, type ConversaResumo } from "@/lib/whatsapp/shirley";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { AudioMensagem } from "./AudioMensagem";
+import { MidiaWeb } from "./MidiaWeb";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent,
@@ -43,6 +44,7 @@ interface Conversa {
 interface Pendente { id: string; tipo: "texto" | "audio" | "arquivo"; responderA?: string; enviado?: string; mencoes?: string[]; texto: string; criada: string; estado: "enviando" | "enviada" | "erro"; erro?: string; audio?: Blob; audioUrl?: string; arquivo?: File; arquivoUrl?: string; pronta?: Pronta }
 // Até onde o WhatsApp do Mac aguenta mandar de uma vez (o arquivo vai inteiro em base64).
 const LIMITE_ARQUIVO = 64 * 1024 * 1024;
+const LIMITE_ARQUIVO_WEB = 50 * 1024 * 1024;   // limite da pasta do Hub (whatsapp-prontas)
 // No 2º número em diante o id guardado leva a conta na frente ("instalingo:true_…"); o WhatsApp só conhece o resto.
 // O WhatsApp deixa editar mensagem de texto própria por 15 minutos.
 const daPraEditar = (m: Pick<Mensagem, "de_mim" | "tipo" | "enviada_em" | "id">) =>
@@ -323,9 +325,14 @@ function DocumentoMensagem({ id, nome }: { id: string; nome: string | null }) {
   const [estado, setEstado] = useState<"parado" | "abrindo">("parado");
   const [nomeArquivo, setNomeArquivo] = useState(nome);
   const abrir = async () => {
-    if (!isDesktop()) { toast.info("Abra pelo app do Mac (o WhatsApp está conectado nele)."); return; }
     setEstado("abrindo");
     try {
+      if (!isDesktop()) {   // navegador: o servidor sobe o arquivo e ele cai nos Downloads
+        const link = document.createElement("a");
+        link.href = await midiaPelaWeb(id, nomeArquivo || "documento");
+        link.click();
+        return;
+      }
       const cfg = await midiaBaseDe(conta);
       if (!cfg) throw new Error("o receptor do WhatsApp não respondeu");
       const r = await fetch(`${cfg.base.replace(/\/midia\/$/, "/abrir/")}${encodeURIComponent(id)}?k=${cfg.chave}`).then((x) => x.json());
@@ -339,7 +346,7 @@ function DocumentoMensagem({ id, nome }: { id: string; nome: string | null }) {
       }
       toast.success(`Abrindo ${r.nome} (fica em Downloads › WhatsApp (Infopro))`);
     } catch (e) {
-      toast.error(`Não abri o documento: ${e instanceof Error ? e.message : "erro"}`);
+      toast.error(`Não abri o documento: ${typeof e === "string" ? e : e instanceof Error ? e.message : "erro"}`);
     } finally {
       setEstado("parado");
     }
@@ -919,6 +926,11 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
         if (conversa.total === 0) onPrimeiraMensagem(onde);
         return;
       }
+      if (!isDesktop() && p.tipo === "arquivo" && p.arquivo) {   // navegador: sobe no Hub e o servidor manda
+        await enviarArquivoPelaWeb({ id: p.id, conta, chatId: conversa.chat_id, arquivo: p.arquivo, legenda: p.texto });
+        mudarPendente(p.id, { estado: "enviada" });
+        return;
+      }
       // Navegador, ou conversa que ainda não existe: só texto, pela fila do servidor (que confere o número). O id do pedido é o da bolha: repetir não duplica.
       if (!isDesktop() || (conversa.total === 0 && p.tipo === "texto")) {
         const onde = await enviarPelaWeb({ id: p.id, conta, chatId: conversa.chat_id, texto: p.texto, responderA: p.responderA });
@@ -955,6 +967,8 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
   };
   const fimRef = useRef<HTMLDivElement>(null);
   const podeEnviar = isDesktop() && conversa.total > 0;   // conversa nova começa por texto (o servidor confere o número)
+  // Foto, vídeo e documento avulso também pelo navegador (07/12/2026): sobe no Hub e o servidor manda.
+  const podeAnexar = conversa.total > 0;
 
   useEffect(() => {
     let cancelado = false;
@@ -1189,7 +1203,8 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
   };
   const anexar = (lista: FileList | File[] | null | undefined) => {
     const novos = [...(lista ?? [])].filter((f) => {
-      if (f.size > LIMITE_ARQUIVO) { toast.error(`"${f.name}" passa de 64 MB`); return false; }
+      const limite = isDesktop() ? LIMITE_ARQUIVO : LIMITE_ARQUIVO_WEB;
+      if (f.size > limite) { toast.error(`"${f.name}" passa de ${limite / 1024 / 1024} MB`); return false; }
       return f.size > 0;
     });
     if (novos.length) setAnexos((l) => [...l, ...novos.map((arquivo) => ({ id: crypto.randomUUID(), arquivo, url: URL.createObjectURL(arquivo) }))]);
@@ -1247,9 +1262,9 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
   let diaAnterior = "";
   return (
     <div className={cn("relative flex h-full flex-col", ficha && "xl:pr-[340px]")}
-      onDragOver={podeEnviar ? (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setSoltando(true); } } : undefined}
+      onDragOver={podeAnexar ? (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); setSoltando(true); } } : undefined}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSoltando(false); }}
-      onDrop={podeEnviar ? (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); anexar(e.dataTransfer.files); } setSoltando(false); } : undefined}>
+      onDrop={podeAnexar ? (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); anexar(e.dataTransfer.files); } setSoltando(false); } : undefined}>
       {ficha && temFicha && (
         <FichaDoContato conta={conta} telefone={conversa.chat_id.split("@")[0]} nome={conversa.chat_nome} onFechar={() => setFicha(false)}
           foto={<FotoChat chatId={conversa.chat_id} nome={conversa.chat_nome} grupo={false} tamanho="h-20 w-20" />} />
@@ -1323,9 +1338,16 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
                     <p className="italic text-muted-foreground">🚫 Você apagou esta mensagem</p>
                   ) : editadas[m.id] ? (
                     <p className="whitespace-pre-wrap break-words">{editadas[m.id]}</p>
+                  ) : !isDesktop() && (m.tipo === "imagem" || m.tipo === "figurinha" || m.tipo === "video") ? (
+                    <div className="space-y-1">
+                      <MidiaWeb id={m.id} tipo={m.tipo} guardada={!!m.midia_arquivo} deMim={m.de_mim} onAmpliar={setAmpliada} />
+                      {m.texto && <p className="whitespace-pre-wrap break-words"><TextoComMencoes texto={m.texto} nomes={nomesDoChat} /></p>}
+                    </div>
                   ) : m.tipo === "audio" ? (
                     <div className="space-y-1">
-                      {urlDe(m.midia_arquivo) ? (
+                      {!isDesktop() && (m.midia_arquivo || m.transcricao_status != null) ? (
+                        <MidiaWeb id={m.id} tipo="audio" guardada={!!m.midia_arquivo} deMim={m.de_mim} onAmpliar={setAmpliada} />
+                      ) : urlDe(m.midia_arquivo) ? (
                         <AudioMensagem url={urlDe(m.midia_arquivo)!} deMim={m.de_mim} />
                       ) : (
                         <span className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-muted-foreground"><Mic className="h-3 w-3" />Áudio{m.transcricao_status == null ? " (antigo, não guardado)" : ""}</span>
@@ -1485,7 +1507,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
             className={cn("flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground", mostrarProntas && "bg-accent text-foreground")}>
             <Zap className="h-4 w-4" />
           </button>
-          {podeEnviar && (
+          {podeAnexar && (
             <button type="button" onClick={() => entradaArquivo.current?.click()} aria-label="Anexar foto, vídeo ou arquivo" title="Anexar (ou arraste / cole aqui)"
               className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
               <Paperclip className="h-4 w-4" />
@@ -1507,7 +1529,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
             </div>
           )}
           <textarea ref={campoTexto} value={texto} onChange={(e) => { setTexto(e.target.value); olharArroba(e.target.value, e.target.selectionStart ?? e.target.value.length); }} rows={1}
-            onPaste={(e) => { const fs = [...e.clipboardData.files]; if (fs.length && podeEnviar) { e.preventDefault(); anexar(fs); } }}
+            onPaste={(e) => { const fs = [...e.clipboardData.files]; if (fs.length && podeAnexar) { e.preventDefault(); anexar(fs); } }}
             onKeyDown={(e) => {
               if (mostrarProntas) {
                 const n = prontasVisiveis.current.length;
@@ -1540,7 +1562,7 @@ function Conversa({ conversa, novidade, onVoltar, onVista, onPrimeiraMensagem }:
             </button>
           )}
           </div>
-          {!podeEnviar && <p className="mt-1 text-center text-[10.5px] text-muted-foreground">{conversa.total === 0 ? "Conversa nova: a primeira mensagem vai em texto." : "Pelo navegador: texto e arquivos salvos no ⚡. Anexo avulso e áudio, pelo app do computador."}</p>}
+          {!podeEnviar && <p className="mt-1 text-center text-[10.5px] text-muted-foreground">{conversa.total === 0 ? "Conversa nova: a primeira mensagem vai em texto." : "Pelo navegador: texto, fotos, vídeos e arquivos (até 50 MB). Áudio gravado, pelo app do computador."}</p>}
         </form>
       )}
     </div>

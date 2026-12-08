@@ -28,6 +28,7 @@ import { PixelsQuiz } from "./PixelsQuiz";
 import { separarRobos } from "@/lib/quiz/robos";
 import { Funil } from "./FunilConversao";
 import { LeadsKanban } from "./LeadsKanban";
+import { ConversaAvulsa } from "@/components/assistant/tabs/WhatsappConversas";
 import { ChamarLead, abrirNoAparelho } from "./ChamarLead";
 import { DonoDoLead, SeloDoLead } from "./SeloDoLead";
 import { EVENTO_SAIR_DA_FRENTE, chamarContato, temNumeroProprio } from "@/lib/whatsapp/chamar";
@@ -182,8 +183,11 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
     });
     return () => { vivo = false; };
   }, [quiz.id]);
+  // 07/12/2026 (Davi: "ao clicar no número, só abrisse a lateral para mandar mensagem, com as info"): a conversa abre numa
+  // lateral por cima do painel, sem trocar de guia, e o painel fica do jeito que estava. "Abrir na guia do WhatsApp" segue no topo dela.
+  const [conversaLead, setConversaLead] = useState<{ telefone: string; nome: string | null } | null>(null);
   const chamarLead = useCallback((telefone: string, nome?: string | null) => {
-    if (donoDoZap && temNumeroProprio(donoDoZap.conta)) chamarContato({ clienteId: donoDoZap.clienteId, telefone, nome });
+    if (donoDoZap && temNumeroProprio(donoDoZap.conta)) setConversaLead({ telefone, nome: nome ?? null });
     else abrirNoAparelho(telefone);
   }, [donoDoZap]);
   // As telas e as respostas dos leads vêm da versão PUBLICADA (é a que as pessoas veem); o rascunho pode ter outra ordem e desalinhar a jornada.
@@ -308,6 +312,12 @@ export function PainelQuiz({ quiz, preencher = false }: { quiz: Pick<QuizResumo,
       {aba === "afiliados" && <AfiliadosQuiz quizId={raizId} slug={slugRaiz || slug} estrutura={estrutura} eventos={familia?.eventos ?? eventos ?? []} leads={familia?.leads ?? leads} vendas={vendas} />}
       {aba === "links" && <Links quizId={raizId} slug={slugRaiz || slug} onSlug={quiz.variante_de ? setSlugRaiz : setSlug} eventos={familia?.eventos ?? eventos ?? []} leads={familia?.leads ?? leads} />}
       {aba === "config" && <Config quiz={{ ...quiz, slug }} total={leads.length} />}
+      {conversaLead && donoDoZap?.conta && createPortal(
+        <LateralConversaLead telefone={conversaLead.telefone} nome={conversaLead.nome} conta={donoDoZap.conta} leads={leads} estados={estados} eventos={eventos ?? []} passos={passos}
+          origem={(l) => origemDoLead(l.utm, nomesDeOrigem).rotulo} onStatus={mudarStatus} cheia={x1Cheia}
+          onGuia={() => { const t = conversaLead; setConversaLead(null); chamarContato({ clienteId: donoDoZap.clienteId, telefone: t.telefone, nome: t.nome }); }}
+          onFechar={() => setConversaLead(null)} />,
+        ancora.current?.closest<HTMLElement>('[role="dialog"]') ?? document.body)}
     </div>
     </ChamarLead.Provider>
     </DonoDoLead.Provider>
@@ -578,6 +588,59 @@ export function Leads({ leads, estados, perguntas, perfis, eventos, passos, onAp
         </div>
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- Conversa na lateral
+
+const soDigitos = (t: string | null | undefined) => (t ?? "").replace(/\D/g, "");
+/** Mesmo número com ou sem 55 / nono dígito: compara pelos 8 últimos. */
+const mesmoNumero = (a: string, b: string) => { const x = soDigitos(a), y = soDigitos(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
+
+function LateralConversaLead({ telefone, nome, conta, leads, estados, eventos, passos, origem, onStatus, onGuia, onFechar, cheia }: {
+  telefone: string; nome: string | null; conta: string; leads: LeadQuiz[]; estados: Map<string, EstadoCompra>; eventos: EventoQuiz[]; passos: PassoInfo[];
+  origem: (l: LeadQuiz) => string; onStatus: (l: LeadQuiz, s: StatusLead) => void; onGuia: () => void; onFechar: () => void; cheia: boolean;
+}) {
+  const lead = useMemo(() => leads.filter((l) => l.whatsapp && mesmoNumero(l.whatsapp, telefone)).sort((a, b) => b.criada_em.localeCompare(a.criada_em))[0] ?? null, [leads, telefone]);
+  const [info, setInfo] = useState(false);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest?.("textarea, input")) onFechar(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onFechar]);
+  const titulo = lead?.nome || nome || telefone;
+  return (
+    // z abaixo de 50 fora da tela cheia: os menus da conversa (popovers) abrem por cima do painel.
+    <aside className={cn("dark fixed inset-y-0 right-0 flex w-full flex-col border-l border-white/10 bg-[#060a12] text-white shadow-2xl sm:w-[480px]", cheia ? "z-[160]" : "z-[45]")} aria-label={`Conversa com ${titulo}`}
+      onPointerDown={(e) => e.stopPropagation()}>
+      <header className="space-y-2 border-b border-white/10 p-3">
+        <div className="flex items-start gap-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/25 text-sm font-bold text-cyan-100">{titulo.slice(0, 1).toUpperCase()}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{titulo}</p>
+            <p className="break-all text-xs text-white/55">{lead?.whatsapp ?? telefone}{lead?.email ? ` · ${lead.email}` : ""}</p>
+          </div>
+          <button type="button" onClick={onGuia} title="Abrir na guia do WhatsApp" className="rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"><ExternalLink className="h-4 w-4" /></button>
+          <button type="button" onClick={onFechar} title="Fechar (Esc)" className="rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"><FecharIcone className="h-4 w-4" /></button>
+        </div>
+        {lead && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <SeletorStatus l={lead} onStatus={onStatus} />
+            <BadgeCompra estado={estados.get(lead.id)} />
+            <span className="text-white/50">{origem(lead)}</span>
+            <span className="text-white/40">· lead em {format(new Date(lead.criada_em), "d MMM HH:mm", { locale: ptBR })}</span>
+            {lead.email && <button type="button" onClick={() => { void navigator.clipboard.writeText(lead.email!); toast.success("E-mail copiado"); }} className="ml-auto flex items-center gap-1 text-white/55 hover:text-white"><Copy className="h-3 w-3" />e-mail</button>}
+          </div>
+        )}
+        {lead && (
+          <button type="button" onClick={() => setInfo((v) => !v)} className="flex items-center gap-1 text-xs text-cyan-300 hover:underline">
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", info && "rotate-180")} />{info ? "Esconder" : "Ver"} respostas e jornada no quiz
+          </button>
+        )}
+        {lead && info && <div className="max-h-[38vh] overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2.5"><DetalheLead l={lead} eventos={eventos} passos={passos} /></div>}
+      </header>
+      <div className="min-h-0 flex-1"><ConversaAvulsa key={telefone} conta={conta} telefone={telefone} nome={titulo} onFechar={onFechar} /></div>
+    </aside>
   );
 }
 

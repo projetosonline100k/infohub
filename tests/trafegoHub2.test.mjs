@@ -152,3 +152,18 @@ test('gasto da Meta: sem dados = null; com dados soma só o período', () => {
   assert.equal(p.gastosPorNivel({ campanha: ins, conjunto: [], anuncio: [] }, '2026-11-19', '2026-11-20').campanha.get('c'), 15);
   assert.equal(p.gastosPorNivel({ campanha: [], conjunto: [], anuncio: [] }, '2026-11-19', '2026-11-20'), null);
 });
+
+test('CPA de equilíbrio e diagnóstico da operação', () => {
+  const pr = p.preparar([ev({ valor: 100 }), ev({ valor: 100 })], AGORA);
+  const r = p.calcularResumo(pr, { taxaPct: 10, impostoPct: 0, outrosDia: 0 }, 300, '2026-11-20', '2026-11-20');
+  assert.equal(p.cpaEquilibrio(r), 90);           // 200 − 20 de taxa, ÷ 2 vendas
+  const ra = p.calcularResumo(p.preparar([], AGORA), zero, null, '2026-11-19', '2026-11-19');
+  const d = p.diagnosticar(r, ra, 0.03, 0.02);
+  assert.equal(d[0].tom, 'alerta');
+  assert.ok(d.some((x) => x.titulo === 'CPA acima do equilíbrio'));
+  assert.ok(d.some((x) => x.titulo === 'Operação ainda não é lucrativa'));
+  assert.ok(d.some((x) => x.titulo === 'Conversão em melhora'));
+  assert.ok(d.length <= 4);
+  assert.equal(p.cpaEquilibrio(ra), null);
+  assert.deepEqual(p.diagnosticar(ra, ra, null, null), []);
+});

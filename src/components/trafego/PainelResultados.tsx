@@ -5,10 +5,12 @@ import { cn } from "@/lib/utils";
 import type { Estrutura, Funil, InsightDia, Nivel } from "@/lib/trafego/atribuicao";
 import {
   CAMPOS_UTM, NOMES_SEMANA, calcularResumo, gastoPorDia, gastosPorNivel, periodoAnterior, preparar, quebrarPorDiaSemana, quebrarPorHora, quebrarPorMetodo, quebrarPorProduto, quebrarPorUtm,
-  serieDiaria, somaGasto, variacao, vendasAoVivo, type Custos, type CampoUtm, type EventoVenda, type LinhaQuebra, type StatusAoVivo,
+  serieDiaria, somaGasto, vendasAoVivo, type Custos, type CampoUtm, type EventoVenda, type LinhaQuebra, type StatusAoVivo,
 } from "@/lib/trafego/painel";
 import { brl, campo, nf, painel, pct } from "./formato";
+import { ResumoVisual } from "./ResumoVisual";
 
+type Visao = "aquisicao" | "caixa";
 type Aba = "pagamento" | "plano" | "semana" | "hora" | "utm" | "dia";
 const ABAS: { id: Aba; r: string }[] = [{ id: "pagamento", r: "Pagamento" }, { id: "plano", r: "Produto / plano" }, { id: "semana", r: "Dia da semana" }, { id: "hora", r: "Hora do dia" }, { id: "utm", r: "UTMs" }, { id: "dia", r: "Por dia" }];
 const STATUS: Record<StatusAoVivo, { r: string; cor: string }> = {
@@ -22,23 +24,6 @@ interface Props {
   custos: Custos; custosDisponivel: boolean; salvarCustos: (c: Custos) => Promise<void>; atualizadoEm: number;
 }
 
-function Variacao({ v, menorMelhor }: { v: number | null; menorMelhor?: boolean }) {
-  if (v === null) return <span className="text-[11px] text-white/30">sem comparação</span>;
-  if (Math.abs(v) < 0.005) return <span className="text-[11px] text-white/50">= igual ao período anterior</span>;
-  const bom = menorMelhor ? v < 0 : v > 0;
-  return <span className={cn("text-[11px] font-semibold", bom ? "text-emerald-300" : "text-rose-300")}>{v > 0 ? "▲" : "▼"} {Math.abs(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs. período anterior</span>;
-}
-function Cartao({ titulo, valor, sub, v, menorMelhor, destaque, negativo }: { titulo: string; valor: string; sub?: string; v?: number | null; menorMelhor?: boolean; destaque?: boolean; negativo?: boolean }) {
-  return (
-    <div className={cn(painel, "p-3.5", destaque && "border-emerald-400/40")}>
-      <p className="text-xs font-medium text-white/60">{titulo}</p>
-      <p className={cn("mt-1 text-xl font-bold tabular-nums", negativo ? "text-rose-300" : "text-white")}>{valor}</p>
-      {sub && <p className="text-[11px] text-white/45">{sub}</p>}
-      {v !== undefined && <div className="mt-0.5"><Variacao v={v} menorMelhor={menorMelhor} /></div>}
-    </div>
-  );
-}
-
 export function PainelResultados({ vendas, est, insights, temMeta, funil, funilAnterior, de, ate, moeda, custos, custosDisponivel, salvarCustos, atualizadoEm }: Props) {
   const [aba, setAba] = useState<Aba>("pagamento");
   const [campoUtm, setCampoUtm] = useState<CampoUtm>("utm_campaign");
@@ -46,7 +31,16 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
   const [salvando, setSalvando] = useState(false);
   const [editado, setEditado] = useState(false);
 
-  const prep = useMemo(() => preparar(vendas), [vendas, atualizadoEm]);   // eslint-disable-line react-hooks/exhaustive-deps -- o relógio muda o "pendente vencida"
+  const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem("trafego:visao") === "caixa" ? "caixa" : "aquisicao"));
+  const escolherVisao = (v: Visao) => { setVisao(v); localStorage.setItem("trafego:visao", v); };
+  const prepTudo = useMemo(() => preparar(vendas), [vendas, atualizadoEm]);   // eslint-disable-line react-hooks/exhaustive-deps -- o relógio muda o "pendente vencida"
+  // Aquisição (padrão, 07/12/2026): só a venda do período contra o gasto, sem descontar reembolso (que costuma ser de venda antiga). Caixa: com reembolso.
+  const prep = useMemo(() => (visao === "aquisicao" ? { ...prepTudo, reembolsos: [] } : prepTudo), [prepTudo, visao]);
+  const fora = useMemo(() => {
+    if (visao === "caixa") return null;
+    const l = prepTudo.reembolsos.filter((x) => x.dia >= de && x.dia <= ate);
+    return { n: l.length, valor: l.reduce((a, x) => a + x.valor, 0) };
+  }, [prepTudo, visao, de, ate]);
   const ant = useMemo(() => periodoAnterior(de, ate), [de, ate]);
   const gasto = somaGasto(insights.campanha, de, ate), gastoAnt = somaGasto(insights.campanha, ant.de, ant.ate);
   const r = useMemo(() => calcularResumo(prep, custos, gasto, de, ate), [prep, custos, gasto, de, ate]);
@@ -55,8 +49,6 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
   const ao_vivo = useMemo(() => vendasAoVivo(prep, est, 30), [prep, est]);
   const gastosNiv = useMemo(() => gastosPorNivel(insights, de, ate), [insights, de, ate]);
   const herdadas = useMemo(() => prep.transacoes.filter((t) => t.status === "aprovada" && t.ev.herdada && t.dia >= de && t.dia <= ate).length, [prep, de, ate]);
-  const dividir = (a: number | null, b: number) => (a !== null && b > 0 ? a / b : null);
-  const convVisita = (x: Funil, aprov: number) => (x.visitas > 0 ? aprov / x.visitas : null);
 
   const linhas: LinhaQuebra[] = useMemo(() => {
     if (aba === "pagamento") return quebrarPorMetodo(prep, de, ate);
@@ -84,27 +76,15 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
       {!temMeta && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100"><AlertTriangle className="mr-1.5 inline h-4 w-4" />A Meta ainda não trouxe o gasto de anúncios. Faturamento, vendas, aprovação, reembolso e quebras já usam as vendas reais; lucro, margem, ROI, ROAS e custo por venda aparecem como “—” até conectar a conta de anúncios.</p>}
       {semVendas && <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white/60">Nenhuma venda, pendência ou abandono neste período. Escolha outro período acima.</p>}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-        <Cartao titulo="Faturamento bruto" valor={m(r.bruto)} v={variacao(r.bruto, ra.bruto)} />
-        <Cartao titulo="Faturamento líquido" valor={m(r.receitaLiquida)} sub="sem reembolso, taxa e imposto" v={variacao(r.receitaLiquida, ra.receitaLiquida)} />
-        <Cartao titulo="Lucro líquido" valor={m(r.lucro)} sub={r.lucro === null ? "precisa do gasto da Meta" : "depois do gasto e dos custos"} v={variacao(r.lucro, ra.lucro)} destaque negativo={r.lucro !== null && r.lucro < 0} />
-        <Cartao titulo="Margem" valor={pct(r.margem)} v={variacao(r.margem, ra.margem)} negativo={r.margem !== null && r.margem < 0} />
-        <Cartao titulo="ROI" valor={r.roi === null ? "—" : `${nf(r.roi * 100, 1)}%`} sub="lucro ÷ custo total" v={variacao(r.roi, ra.roi)} negativo={r.roi !== null && r.roi < 0} />
-        <Cartao titulo="ROAS" valor={r.roas === null ? "—" : `${nf(r.roas, 2)}x`} sub="faturamento ÷ gasto" v={variacao(r.roas, ra.roas)} />
-        <Cartao titulo="Gasto com anúncios" valor={m(r.gasto)} v={variacao(r.gasto, ra.gasto)} menorMelhor />
-        <Cartao titulo="Vendas aprovadas" valor={nf(r.aprovadas)} v={variacao(r.aprovadas, ra.aprovadas)} />
-        <Cartao titulo="Ticket médio" valor={m(r.ticketMedio)} v={variacao(r.ticketMedio, ra.ticketMedio)} />
-        <Cartao titulo="Custo por venda (CPA)" valor={m(r.cpa)} v={variacao(r.cpa, ra.cpa)} menorMelhor />
-        <Cartao titulo="Taxa de aprovação" valor={pct(r.taxaAprovacao)} sub={`${r.aprovadas} de ${r.aprovadas + r.canceladas + r.pendentesVencidas} (por método: aba Pagamento)`} v={variacao(r.taxaAprovacao, ra.taxaAprovacao)} />
-        <Cartao titulo="Reembolsos" valor={`${nf(r.reembolsosN)} · ${m(r.reembolsosValor)}`} sub={`${pct(r.pctReembolso)} do faturado`} v={variacao(r.reembolsosValor, ra.reembolsosValor)} menorMelhor />
-        <Cartao titulo="Pendentes aguardando" valor={nf(r.pendentes)} sub={`Pix/boleto/cartão há menos de 24 h${r.pendentesVencidas ? ` · ${r.pendentesVencidas} vencidas` : ""}`} v={variacao(r.pendentes, ra.pendentes)} />
-        <Cartao titulo="Fechadas fora do anúncio" valor={nf(herdadas)} sub={herdadas ? `${pct(r.aprovadas ? herdadas / r.aprovadas : null)} das vendas · link sem UTM (ex.: WhatsApp); contam no anúncio de origem do comprador` : "link sem UTM (ex.: WhatsApp); contam no anúncio de origem do comprador"} />
-        <Cartao titulo="Abandonos de checkout" valor={nf(r.abandonos)} v={variacao(r.abandonos, ra.abandonos)} menorMelhor />
-        <Cartao titulo="Conversão visita → venda" valor={pct(convVisita(funil, r.aprovadas))} sub={`${nf(funil.visitas)} visitas no quiz`} v={variacao(convVisita(funil, r.aprovadas), convVisita(funilAnterior, ra.aprovadas))} />
-        <Cartao titulo="Custo por visita" valor={m(dividir(r.gasto, funil.visitas))} v={variacao(dividir(r.gasto, funil.visitas), dividir(ra.gasto, funilAnterior.visitas))} menorMelhor />
-        <Cartao titulo="Custo por lead" valor={m(dividir(r.gasto, funil.leads))} sub={`${nf(funil.leads)} leads`} v={variacao(dividir(r.gasto, funil.leads), dividir(ra.gasto, funilAnterior.leads))} menorMelhor />
-        <Cartao titulo="Custo por checkout" valor={m(dividir(r.gasto, funil.cliquesOferta))} sub={`${nf(funil.cliquesOferta)} cliques na oferta`} v={variacao(dividir(r.gasto, funil.cliquesOferta), dividir(ra.gasto, funilAnterior.cliquesOferta))} menorMelhor />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-xl border border-white/15 p-1">
+          {([["aquisicao", "Aquisição"], ["caixa", "Caixa"]] as const).map(([v, rot]) => (
+            <button key={v} type="button" onClick={() => escolherVisao(v)} className={cn("rounded-lg px-4 py-1.5 text-sm font-semibold", visao === v ? "bg-sky-500 text-white" : "text-white/60 hover:bg-white/10")}>{rot}</button>))}
+        </div>
+        <p className="text-xs text-white/45">{visao === "aquisicao" ? "Vendas do período contra o gasto em anúncios. Reembolsos ficam fora (veja em Caixa)." : "Situação real: vendas do período menos os reembolsos que caíram nele (de qualquer venda, antiga ou não)."}</p>
       </div>
+
+      <ResumoVisual r={r} ra={ra} serie={serie} funil={funil} funilAnterior={funilAnterior} moeda={moeda} herdadas={herdadas} reembolsosFora={fora} />
 
       <section className={`${painel} space-y-3 p-4`}>
         <div className="flex flex-wrap items-baseline gap-x-3"><h3 className="text-sm font-bold">Custos do projeto</h3><p className="text-xs text-white/45">Entram no lucro líquido. Taxa sobre as vendas aprovadas; imposto sobre o faturamento depois do reembolso; outros custos × dias do período.</p></div>

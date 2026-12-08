@@ -196,7 +196,7 @@ async function acao(req: Request, admin: Admin, supabaseUrl: string) {
         const v = podeLigar(c.limite_diario, depois);
         if (!v.ok) { await registrar(admin, user.id, ref, "ligar_recusado", String(d.ref), { depois }, v.motivo); return json({ error: v.motivo }, 409); }
       } else if (d.status === "ACTIVE") {
-        const v = podeLigar(c.limite_diario, 1);   // anúncio: só confere que a conta tem teto definido
+        const v = podeLigar(c.limite_diario, 1);   // anúncio: sem teto definido passa direto
         if (!v.ok) return json({ error: v.motivo }, 409);
       }
       await graph(String(d.ref), token, { corpo: { status: d.status } });

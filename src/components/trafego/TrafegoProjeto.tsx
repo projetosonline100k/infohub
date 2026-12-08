@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, ExternalLink, Loader2, Megaphone, Pencil, RefreshCw } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, Loader2, Megaphone, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { confirmar } from "@/components/DialogosGlobais";
@@ -9,15 +9,16 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  aplicarUtmHerdada, funilZero, hojeBrasilia, intervalo, montarTabela, ordenar, somarDias,
-  type CampoOrdem, type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
+  aplicarUtmHerdada, funilZero, hojeBrasilia, intervalo, montarTabela, somarDias,
+  type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
+import { CampanhasTabela } from "./CampanhasTabela";
 import { PainelResultados } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
-import { brl, campo, nf, painel, pct } from "./formato";
+import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
 import { separarRobos } from "@/lib/quiz/robos";
 
@@ -52,12 +53,9 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const prodIds = useRef<string[]>([]);
   const [periodo, setPeriodo] = useState<PeriodoId>("7d");
   const [custom, setCustom] = useState<{ de: string; ate: string }>({ de: somarDias(hojeBrasilia(), -6), ate: hojeBrasilia() });
-  const [ordem, setOrdem] = useState<{ campo: CampoOrdem; desc: boolean }>({ campo: "gasto", desc: true });
-  const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [sincronizando, setSincronizando] = useState(false);
   const [linkConexao, setLinkConexao] = useState<string | null>(null);
-  const [editando, setEditando] = useState<string | null>(null);
-  const valorVerba = useRef<Record<string, string>>({});
+  const [produto, setProduto] = useState("");   // aba Campanhas: só as vendas deste produto/plano
   const [otimista, setOtimista] = useState<Record<string, string>>({});   // status mostrado enquanto a Meta confirma
 
   const conta = contas[0] ?? null;
@@ -175,24 +173,34 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     return montarTabela({ est: { campanhas: [], conjuntos: [], anuncios: [] }, insights: { campanha: [], conjunto: [], anuncio: [] }, vendas: base.vendas, eventos: base.eventos, leads: base.leads, de: ant.de, ate: ant.ate, minimoComecou: base.minimoComecou });
   }, [base, de, ate]);
   const estrutura = useMemo(() => ({ campanhas: base?.campanhas ?? [], conjuntos: base?.conjuntos ?? [], anuncios: base?.anuncios ?? [] }), [base]);
+  const produtos = useMemo(() => [...new Set((base?.vendas ?? []).map((v) => String(v.produto_plataforma ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [base]);
+  const tabelaCamp: Tabela | null = useMemo(() => {   // mesma tabela, com as vendas filtradas pelo produto escolhido
+    if (!base || !tabela || !produto) return tabela;
+    const statusDe: Record<string, { status: string | null; orcamento: number | null }> = {};
+    for (const c of base.campanhas) statusDe[`campanha:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
+    for (const c of base.conjuntos) statusDe[`conjunto:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
+    for (const a of base.anuncios) statusDe[`anuncio:${a.ref}`] = { status: a.status, orcamento: null };
+    const vendas = base.vendas.filter((v) => String(v.produto_plataforma ?? "").trim() === produto);
+    return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
+  }, [base, tabela, produto, de, ate]);
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
   const statusDe = (l: LinhaTrafego) => otimista[l.chave] ?? l.status;
   const mudarStatus = async (l: LinhaTrafego, ligar: boolean) => {
     const nivel = l.nivel as Nivel;
-    if (ligar && !(await confirmar(`Ligar “${l.nome}”?`, { botao: "Ligar", destrutivo: false, descricao: `Isso volta a gastar dinheiro (${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "a verba do conjunto/campanha"}). Só liga se couber no teto diário da conta (${conta?.limite_diario ? brl(conta.limite_diario, moeda) : "não definido: sem teto a função recusa ligar"}).` }))) return;
+    if (ligar && !(await confirmar(`Ligar “${l.nome}”?`, { botao: "Ligar", destrutivo: false, descricao: `Isso volta a gastar dinheiro (${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "a verba do conjunto/campanha"}). Só liga se couber no teto diário da conta (${conta?.limite_diario ? brl(conta.limite_diario, moeda) : "sem teto"}).` }))) return;
     const anterior = statusDe(l);
     setOtimista((o) => ({ ...o, [l.chave]: ligar ? "ACTIVE" : "PAUSED" }));
     try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "status", nivel, ref: l.ref, status: ligar ? "ACTIVE" : "PAUSED" }); toast.success(ligar ? "Ligado" : "Pausado"); await lerDados(); setOtimista((o) => { const n = { ...o }; delete n[l.chave]; return n; }); }
     catch (e) { setOtimista((o) => ({ ...o, [l.chave]: anterior ?? "PAUSED" })); toast.error((e as Error).message); }
   };
-  const mudarVerba = async (l: LinhaTrafego) => {
-    const novo = Number(String(valorVerba.current[l.chave] ?? "").replace(",", "."));
-    if (!(novo >= 6)) { toast.error("A verba diária mínima é R$ 6,00."); return; }
-    if (!(await confirmar(`Mudar a verba de “${l.nome}” para ${brl(novo, moeda)}/dia?`, { botao: "Mudar verba", destrutivo: false, descricao: `Verba atual: ${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "—"}. Gasta de verdade na sua conta de anúncios, dentro do teto diário (${conta?.limite_diario ? brl(conta.limite_diario, moeda) : "não definido"}).` }))) return;
-    try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success("Verba mudada"); setEditando(null); await lerDados(); }
-    catch (e) { toast.error((e as Error).message); }
+  const mudarVerba = async (l: LinhaTrafego, valor: string): Promise<boolean> => {
+    const novo = Number(String(valor ?? "").replace(",", "."));
+    if (!(novo >= 6)) { toast.error("A verba diária mínima é R$ 6,00."); return false; }
+    if (!(await confirmar(`Mudar a verba de “${l.nome}” para ${brl(novo, moeda)}/dia?`, { botao: "Mudar verba", destrutivo: false, descricao: `Verba atual: ${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "—"}. Gasta de verdade na sua conta de anúncios, ${conta?.limite_diario ? `dentro do teto diário (${brl(conta.limite_diario, moeda)})` : "sem teto diário definido"}.` }))) return false;
+    try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success("Verba mudada"); await lerDados(); return true; }
+    catch (e) { toast.error((e as Error).message); return false; }
   };
 
   // ---------- telas de estado
@@ -251,69 +259,6 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const urlQuiz = base?.slugQuiz ? linkDoQuiz(base.slugQuiz) : null;
   const nomeCampanha = base?.campanhas[0]?.nome ?? "";
 
-  const t = tabela?.total;
-  const kpi = (titulo: string, valor: string, destaque?: boolean) => (
-    <div key={titulo} className={cn(painel, "p-3.5", destaque && "border-emerald-400/40")}>
-      <p className="text-xs font-medium text-white/60">{titulo}</p>
-      <p className={cn("mt-1 text-xl font-bold tabular-nums", destaque && t && t.lucro < 0 ? "text-rose-300" : "text-white")}>{valor}</p>
-    </div>
-  );
-
-  const ordenarPor = (c: CampoOrdem) => setOrdem((o) => ({ campo: c, desc: o.campo === c ? !o.desc : c !== "nome" }));
-  const cabecalho = (c: CampoOrdem, r: string) => (
-    <th key={c} className={cn("cursor-pointer select-none whitespace-nowrap pb-2 pr-3 text-[11px] font-semibold uppercase tracking-wide text-white/40 hover:text-white/70", c === "nome" ? "text-left" : "text-right")} onClick={() => ordenarPor(c)}>
-      {r}{ordem.campo === c && (ordem.desc ? <ArrowDown className="ml-0.5 inline h-3 w-3" /> : <ArrowUp className="ml-0.5 inline h-3 w-3" />)}
-    </th>
-  );
-  const alternar = (chave: string) => setFechados((s) => { const n = new Set(s); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });
-  const num = (v: string, neg?: boolean) => <td className={cn("py-2 pr-3 text-right tabular-nums", neg && "text-rose-300")}>{v}</td>;
-  const linhaTabela = (l: LinhaTrafego, recuo: number, filhos: boolean) => {
-    const ativo = statusDe(l) === "ACTIVE";
-    const podeVerba = l.nivel !== "anuncio" && l.orcamento != null;
-    return (
-      <tr key={l.chave} className="border-t border-white/5 text-sm hover:bg-white/[0.03]">
-        <td className="py-2 pr-3" style={{ paddingLeft: recuo * 18 }}>
-          <div className="flex items-center gap-2">
-            {filhos ? <button type="button" onClick={() => alternar(l.chave)} className="text-white/50 hover:text-white">{fechados.has(l.chave) ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</button> : <span className="w-4" />}
-            <button type="button" role="switch" aria-checked={ativo} aria-label={ativo ? `Pausar ${l.nome}` : `Ligar ${l.nome}`} onClick={() => void mudarStatus(l, !ativo)} className={cn("relative h-5 w-9 shrink-0 rounded-full transition", ativo ? "bg-emerald-500" : "bg-white/20")}><span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", ativo ? "left-[18px]" : "left-0.5")} /></button>
-            <span className="max-w-[320px] truncate font-medium" title={l.nome}>{l.nome}</span>
-          </div>
-        </td>
-        <td className="py-2 pr-3 text-right tabular-nums">
-          {podeVerba ? (editando === l.chave
-            ? <span className="inline-flex gap-1"><input autoFocus defaultValue={l.orcamento ?? ""} onChange={(e) => { valorVerba.current[l.chave] = e.target.value; }} className="w-20 rounded border border-white/20 bg-black/40 px-1.5 py-0.5 text-right text-sm" /><button type="button" onClick={() => void mudarVerba(l)} className="rounded bg-sky-500 px-2 text-xs font-semibold">OK</button><button type="button" onClick={() => setEditando(null)} className="text-xs text-white/50">x</button></span>
-            : <button type="button" onClick={() => { valorVerba.current[l.chave] = String(l.orcamento ?? ""); setEditando(l.chave); }} className="inline-flex items-center gap-1 text-white/80 hover:text-white">{brl(l.orcamento, moeda)}<Pencil className="h-3 w-3 text-white/40" /></button>) : <span className="text-white/30">—</span>}
-        </td>
-        {num(brl(l.gasto, moeda))}{num(nf(l.vendas))}{num(brl(l.faturamento, moeda))}{num(brl(l.lucro, moeda), l.lucro < 0)}
-        {num(l.roas === null ? "—" : `${nf(l.roas, 2)}x`)}{num(brl(l.custoPorVenda, moeda))}{num(nf(l.leads))}{num(brl(l.custoPorLead, moeda))}{num(nf(l.cliquesOferta))}{num(brl(l.custoPorCliqueOferta, moeda))}
-      </tr>
-    );
-  };
-  const linhaExtra = (l: LinhaTrafego) => (
-    <tr key={l.chave} className="border-t border-white/5 text-sm text-white/70">
-      <td className="py-2 pr-3 pl-6 italic">{l.nome}</td><td className="py-2 pr-3 text-right text-white/30">—</td>
-      {num("—")}{num(nf(l.vendas))}{num(brl(l.faturamento, moeda))}{num("—")}{num("—")}{num("—")}{num(nf(l.leads))}{num("—")}{num(nf(l.cliquesOferta))}{num("—")}
-    </tr>
-  );
-  const corpoTabela = () => {
-    if (!tabela || !base) return null;
-    const ord = (ls: LinhaTrafego[]) => ordenar(ls, ordem.campo, ordem.desc);
-    const camps = ord(tabela.linhas.filter((l) => l.nivel === "campanha"));
-    const saida: React.ReactNode[] = [];
-    for (const c of camps) {
-      const conjs = ord(tabela.linhas.filter((l) => l.nivel === "conjunto" && l.pai === c.ref));
-      saida.push(linhaTabela(c, 0, conjs.length > 0));
-      if (fechados.has(c.chave)) continue;
-      for (const j of conjs) {
-        const ads = ord(tabela.linhas.filter((l) => l.nivel === "anuncio" && l.pai === j.ref));
-        saida.push(linhaTabela(j, 1, ads.length > 0));
-        if (fechados.has(j.chave)) continue;
-        for (const a of ads) saida.push(linhaTabela(a, 2, false));
-      }
-    }
-    return saida;
-  };
-
   return casca(<>
     {cabeca}
     {expiraEm && expiraEm - Date.now() < 7 * 86_400_000 && aviso("amber", <>A conexão com o Facebook vence em breve. Reconecte no dash do Kdu (aba Contas).</>)}
@@ -345,33 +290,10 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         </section>)
       : visao === "criativos" ? <RankingCriativos linhas={tabela?.linhas ?? []} custos={custos} ticketMedio={tabela && tabela.total.vendas > 0 ? tabela.total.faturamento / tabela.total.vendas : null} miniaturas={miniaturas} moeda={moeda} />
       : visao === "funil" ? <FunilAnuncios linhas={tabela?.linhas ?? []} extras={tabela?.extras ?? []} moeda={moeda} />
-      : (<>
-        {t && <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {kpi("Gasto", brl(t.gasto, moeda))}{kpi("Vendas", nf(t.vendas))}{kpi("Faturamento", brl(t.faturamento, moeda))}{kpi("Lucro", brl(t.lucro, moeda), true)}{kpi("ROAS", t.roas === null ? "—" : `${nf(t.roas, 2)}x`)}
-          {kpi("Custo por venda", brl(t.custoPorVenda, moeda))}{kpi("Leads", nf(t.leads))}{kpi("Custo por lead", brl(t.custoPorLead, moeda))}{kpi("Cliques na oferta", nf(t.cliquesOferta))}{kpi("Custo por clique na oferta", brl(t.custoPorCliqueOferta, moeda))}
-        </div>}
-        {tabela && tabela.total.vendas === 0 && tabela.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
-        {tabela && tabela.extras.some((x) => x.chave === "ambiguo") && aviso("amber", <>Tem venda “ambígua”: o mesmo nome de anúncio existe em mais de um lugar. Ela não foi somada em nenhum anúncio. Use o formato com IDs nos anúncios novos.</>)}
-        <section className={`${painel} overflow-x-auto p-4`}>
-          <table className="w-full min-w-[1100px]">
-            <thead><tr>
-              {cabecalho("nome", "Campanha › conjunto › anúncio")}
-              <th className="pb-2 pr-3 text-right text-[11px] font-semibold uppercase tracking-wide text-white/40">Verba/dia</th>
-              {cabecalho("gasto", "Gasto")}{cabecalho("vendas", "Vendas")}{cabecalho("faturamento", "Faturamento")}{cabecalho("lucro", "Lucro")}{cabecalho("roas", "ROAS")}{cabecalho("custoPorVenda", "Custo/venda")}
-              {cabecalho("leads", "Leads")}{cabecalho("custoPorLead", "Custo/lead")}{cabecalho("cliquesOferta", "Cliques oferta")}{cabecalho("custoPorCliqueOferta", "Custo/clique")}
-            </tr></thead>
-            <tbody>
-              {corpoTabela()}
-              {tabela?.extras.map(linhaExtra)}
-              {tabela && (
-                <tr className="border-t-2 border-white/20 text-sm font-bold">
-                  <td className="py-2 pr-3">Total</td><td />{num(brl(tabela.total.gasto, moeda))}{num(nf(tabela.total.vendas))}{num(brl(tabela.total.faturamento, moeda))}{num(brl(tabela.total.lucro, moeda), tabela.total.lucro < 0)}
-                  {num(tabela.total.roas === null ? "—" : `${nf(tabela.total.roas, 2)}x`)}{num(brl(tabela.total.custoPorVenda, moeda))}{num(nf(tabela.total.leads))}{num(brl(tabela.total.custoPorLead, moeda))}{num(nf(tabela.total.cliquesOferta))}{num(brl(tabela.total.custoPorCliqueOferta, moeda))}
-                </tr>)}
-            </tbody>
-          </table>
-          <p className="mt-3 text-xs text-white/40">Gasto e verba vêm da Meta (atualizado {conta?.sincronizada_em ? new Date(conta.sincronizada_em).toLocaleString("pt-BR") : "nunca"}). Vendas, leads e cliques na oferta vêm do quiz e das plataformas de venda, casados por UTM (por ID ou por nome). Taxa de clique na oferta: {pct(tabela && tabela.total.funil.visitas ? tabela.total.funil.cliquesOferta / tabela.total.funil.visitas : null)} das visitas.</p>
-        </section>
+      : tabelaCamp && (<>
+        {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
+        <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} />
       </>)}
   </>);
 }
