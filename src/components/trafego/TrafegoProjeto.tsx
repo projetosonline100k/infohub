@@ -9,7 +9,7 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  aplicarUtmHerdada, funilZero, hojeBrasilia, intervalo, montarTabela, somarDias,
+  aplicarUtmHerdada, funilZero, historicoPorDia, hojeBrasilia, intervalo, montarTabela, somarDias,
   type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
@@ -186,6 +186,11 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const vendas = vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto);
     return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
   }, [base, tabela, vendasVisao, produto, de, ate]);
+  const historico = useMemo(() => {   // últimos 7 dias até o fim do período escolhido (cartão ao passar o mouse)
+    if (!base) return new Map();
+    const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
+    return historicoPorDia(vendas, estrutura, base.insights, ate);
+  }, [base, vendasVisao, produto, estrutura, ate]);
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -297,7 +302,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} />
       </>)}
   </>);
 }

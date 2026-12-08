@@ -3,7 +3,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownUp, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ordenar, type CampoOrdem, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
+import { ordenar, type CampoOrdem, type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { brl, nf } from "./formato";
 
 type FiltroStatus = "todos" | "ativos" | "pausados";
@@ -14,6 +15,37 @@ interface Props {
   mudarVerba: (l: LinhaTrafego, valor: string) => Promise<boolean>;
   produtos: string[]; produto: string; setProduto: (p: string) => void;
   sincronizadaEm: string | null | undefined;
+  /** "nivel:ref" → últimos 7 dias (vendas, faturamento, gasto). */
+  historico: Map<string, DiaHistorico[]>;
+}
+
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** Cartão dos últimos 7 dias, enfileirados (passar o mouse no nome). */
+function Ultimos7({ nome, dias, m }: { nome: string; dias: DiaHistorico[] | undefined; m: (v: number | null) => string }) {
+  const lista = dias ?? [];
+  const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, gasto: 0 });
+  const maxV = Math.max(1, ...lista.map((d) => d.vendas));
+  return (
+    <div className="space-y-3">
+      <p className="line-clamp-2 text-xs font-semibold text-white/80">{nome} · últimos 7 dias</p>
+      <div className="grid grid-cols-7 gap-1.5">
+        {lista.map((d) => {
+          const lucro = d.faturamento - d.gasto;
+          const sem = SEMANA[new Date(`${d.dia}T12:00:00Z`).getUTCDay()];
+          return (
+            <div key={d.dia} className="flex flex-col items-center gap-1 rounded-lg bg-white/[0.04] px-1 py-2 text-center">
+              <span className="text-[10px] uppercase text-white/45">{sem}</span>
+              <span className="text-[10px] text-white/45">{d.dia.slice(8)}/{d.dia.slice(5, 7)}</span>
+              <div className="flex h-10 w-full items-end justify-center"><div className={cn("w-4 rounded-t", d.vendas > 0 ? "bg-emerald-400" : "bg-white/10")} style={{ height: `${Math.max(8, (Math.max(0, d.vendas) / maxV) * 100)}%` }} /></div>
+              <span className={cn("text-base font-bold tabular-nums", d.vendas > 0 ? "text-white" : "text-white/35")}>{d.vendas}</span>
+              <span className="text-[10px] tabular-nums text-white/55">{d.gasto > 0 ? `gasto ${m(d.gasto).replace("R$", "").trim()}` : "sem gasto"}</span>
+              <span className={cn("text-[10px] font-semibold tabular-nums", lucro < 0 ? "text-rose-300" : lucro > 0 ? "text-emerald-300" : "text-white/35")}>{lucro === 0 ? "—" : m(lucro).replace("R$", "").trim()}</span>
+            </div>);
+        })}
+      </div>
+      <p className="text-xs text-white/60">Total: <b className="text-white">{tot.vendas} venda{tot.vendas === 1 ? "" : "s"}</b> · {m(tot.faturamento)} · gasto {m(tot.gasto)} · <span className={tot.faturamento - tot.gasto < 0 ? "text-rose-300" : "text-emerald-300"}>lucro {m(tot.faturamento - tot.gasto)}</span></p>
+    </div>
+  );
 }
 
 const caixa = "rounded-2xl border border-white/10 bg-gradient-to-b from-[#101a2c] to-[#0b1220]";
@@ -33,7 +65,7 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico }: Props) {
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -178,7 +210,11 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                   <td className="min-w-[280px] max-w-[380px] px-3 py-3">
                     <div className="flex items-center gap-3">
                       {nivel === "anuncio" && (mini ? <img src={mini} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : <span className="h-10 w-10 shrink-0 rounded-lg bg-white/5" />)}
-                      <div className="min-w-0"><p className="line-clamp-2 font-medium leading-snug" title={l.nome}>{l.nome}</p>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}</div>
+                      <div className="min-w-0">
+                        <HoverCard openDelay={150} closeDelay={80}>
+                          <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
+                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} m={m} /></HoverCardContent>
+                        </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}</div>
                     </div>
                   </td>
                   {nivel !== "anuncio" && (

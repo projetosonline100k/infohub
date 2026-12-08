@@ -307,3 +307,30 @@ export function urlComParametros(base: string, parametros: string): string {
   return `${b}${b.includes("?") ? "&" : "?"}${parametros.replace(/^[?&]+/, "")}`;
 }
 export const parametrosSemId = (campanha: string) => `utm_source=instagram&utm_medium=anuncio&utm_campaign=${encodeURIComponent(campanha)}&utm_content={{ad.name}}&utm_term={{adset.name}}`;
+
+// ---------- últimos 7 dias de cada campanha/conjunto/anúncio (cartão ao passar o mouse no nome, 07/12/2026)
+export interface DiaHistorico { dia: string; vendas: number; faturamento: number; gasto: number }
+/** Dia a dia (de `ate` − 6 até `ate`) de vendas, faturamento e gasto, por "nivel:ref". Mesmas regras de atribuição da tabela. */
+export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights: Record<Nivel, InsightDia[]>, ate: string, dias = 7): Map<string, DiaHistorico[]> {
+  const de = somarDias(ate, -(dias - 1));
+  const lista: string[] = []; for (let d = de; d <= ate; d = somarDias(d, 1)) lista.push(d);
+  const mapa = new Map<string, DiaHistorico[]>();
+  const pegar = (nivel: Nivel, ref: string, dia: string) => {
+    const k = `${nivel}:${ref}`;
+    let l = mapa.get(k);
+    if (!l) { l = lista.map((d) => ({ dia: d, vendas: 0, faturamento: 0, gasto: 0 })); mapa.set(k, l); }
+    return l[lista.indexOf(dia)];
+  };
+  const atrib = atribuirVendas(vendas, est, de, ate);
+  atrib.consideradas.forEach((v, i) => {
+    const o = atrib.origens[i]; const dia = String(v.data ?? "").slice(0, 10);
+    if (!lista.includes(dia)) return;
+    const sinal = v.tipo === "reembolso" ? -1 : 1; const valor = Math.abs(Number(v.valor) || 0);
+    for (const [nivel, ref] of [["campanha", o.campanha_ref], ["conjunto", o.conjunto_ref], ["anuncio", o.anuncio_ref]] as const) {
+      if (!ref) continue;
+      const x = pegar(nivel, ref, dia); x.vendas += sinal; x.faturamento += sinal * valor;
+    }
+  });
+  for (const nivel of ["campanha", "conjunto", "anuncio"] as const) for (const i of insights[nivel] ?? []) if (lista.includes(i.dia)) pegar(nivel, i.ref, i.dia).gasto += +i.gasto || 0;
+  return mapa;
+}

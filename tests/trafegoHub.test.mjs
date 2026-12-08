@@ -130,3 +130,20 @@ test('venda sem UTM usa a origem herdada do comprador (link do WhatsApp) e cai n
   assert.equal(t.aplicarUtmHerdada(propria).herdada, undefined);
   assert.equal(t.aplicarUtmHerdada({ ...venda, utm_atribuida: null }).herdada, undefined);
 });
+
+test('historicoPorDia: 7 dias enfileirados com vendas, faturamento e gasto por campanha', () => {
+  const vendas = [
+    { tipo: 'venda', valor: 47, data: '2026-12-07', utm_content: 'ad-2|411111' },
+    { tipo: 'venda', valor: 47, data: '2026-12-05', utm_content: 'ad-2|411111' },
+    { tipo: 'venda', valor: 47, data: '2026-11-30', utm_content: 'ad-2|411111' },   // fora dos 7 dias
+  ];
+  const insights = { campanha: [{ ref: '111111', dia: '2026-12-07', gasto: 30, impressoes: 0, cliques: 0 }], conjunto: [], anuncio: [] };
+  const h = t.historicoPorDia(vendas, est, insights, '2026-12-07');
+  const c = h.get('campanha:111111');
+  assert.equal(c.length, 7);
+  assert.equal(c[0].dia, '2026-12-01');
+  assert.deepEqual(c[6], { dia: '2026-12-07', vendas: 1, faturamento: 47, gasto: 30 });
+  assert.equal(c[4].vendas, 1);
+  assert.equal(c.reduce((a, d) => a + d.vendas, 0), 2);
+  assert.equal(h.get('anuncio:411111')[6].vendas, 1);
+});
