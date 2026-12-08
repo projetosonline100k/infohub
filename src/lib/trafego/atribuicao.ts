@@ -334,3 +334,19 @@ export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights
   for (const nivel of ["campanha", "conjunto", "anuncio"] as const) for (const i of insights[nivel] ?? []) if (lista.includes(i.dia)) pegar(nivel, i.ref, i.dia).gasto += +i.gasto || 0;
   return mapa;
 }
+
+// ---------- vendas novas por linha (selo "+1" na tabela, 08/12/2026)
+/** Vendas aprovadas do período por "nivel:ref", com o anúncio de onde vieram. */
+export function vendasPorLinha<T extends VendaTrafego>(vendas: T[], est: Estrutura, de: string, ate: string): Map<string, { venda: T; anuncio_ref?: string }[]> {
+  const mapa = new Map<string, { venda: T; anuncio_ref?: string }[]>();
+  const atrib = atribuirVendas(vendas, est, de, ate);
+  atrib.consideradas.forEach((v, i) => {
+    if (v.tipo !== "venda") return;
+    const o = atrib.origens[i];
+    for (const [nivel, ref] of [["campanha", o.campanha_ref], ["conjunto", o.conjunto_ref], ["anuncio", o.anuncio_ref]] as const) {
+      if (!ref) continue;
+      const k = `${nivel}:${ref}`; const l = mapa.get(k) ?? []; l.push({ venda: v as T, anuncio_ref: o.anuncio_ref }); mapa.set(k, l);
+    }
+  });
+  return mapa;
+}

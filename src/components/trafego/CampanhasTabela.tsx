@@ -1,6 +1,6 @@
 // Aba Campanhas do Tráfego no estilo UTMify (06/12/2026): filtros, cartões do topo, abas Campanhas / Conjuntos / Anúncios
 // em tabela plana, seleção que filtra o nível de baixo, liga/pausa e verba no próprio quadro.
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownUp, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
@@ -19,6 +19,50 @@ interface Props {
   sincronizadaEm: string | null | undefined;
   /** "nivel:ref" → últimos 7 dias (vendas, faturamento, gasto). */
   historico: Map<string, DiaHistorico[]>;
+  /** "nivel:ref" → vendas do período (mais nova primeiro), para o selo "+1". */
+  vendasDaLinha: Map<string, VendaNova[]>;
+}
+export interface VendaNova { id: string; quando: string; comprador: string | null; valor: number; produto: string | null; metodo: string | null; anuncio: string | null; herdada: boolean }
+
+const CHAVE_VISTAS = "trafego:vendas-vistas", CHAVE_DESDE = "trafego:vendas-novas-desde";
+/** Vendas já vistas (passou o mouse no "+1"). Só conta como nova a venda que chegou depois da 1ª vez que esta tela abriu com o selo. */
+function useVendasVistas() {
+  const [desde] = useState(() => { let d = localStorage.getItem(CHAVE_DESDE); if (!d) { d = new Date().toISOString(); localStorage.setItem(CHAVE_DESDE, d); } return d; });
+  const [vistas, setVistas] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(CHAVE_VISTAS) ?? "[]") as string[]); } catch { return new Set(); } });
+  const marcar = useCallback((novas: string[]) => setVistas((v) => {
+    const n = new Set(v); for (const id of novas) n.add(id);
+    localStorage.setItem(CHAVE_VISTAS, JSON.stringify([...n].slice(-3000))); return n;
+  }), []);
+  const ehNova = useCallback((v: VendaNova) => Date.parse(v.quando) > Date.parse(desde) && !vistas.has(v.id), [desde, vistas]);
+  return { ehNova, marcar };
+}
+
+/** Selo verde "+N" ao lado das vendas; passando o mouse mostra de onde veio cada uma; ao tirar o mouse, some. */
+function SeloNovas({ novas, m, marcar }: { novas: VendaNova[]; m: (v: number | null) => string; marcar: (ids: string[]) => void }) {
+  if (!novas.length) return null;
+  return (
+    <HoverCard openDelay={80} closeDelay={150} onOpenChange={(aberto) => { if (!aberto) marcar(novas.map((v) => v.id)); }}>
+      <HoverCardTrigger asChild>
+        <span className="ml-2 inline-flex animate-pulse cursor-default items-center rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-extrabold text-black">+{novas.length}</span>
+      </HoverCardTrigger>
+      <HoverCardContent side="left" align="center" className="w-[380px] border-white/15 bg-[#0c1320] p-3 text-white">
+        <p className="mb-2 text-xs font-semibold text-white/70">{novas.length === 1 ? "Venda nova" : `${novas.length} vendas novas`}</p>
+        <div className="max-h-[320px] space-y-2 overflow-y-auto">
+          {novas.map((v) => (
+            <div key={v.id} className="rounded-lg bg-white/[0.04] p-2.5 text-left text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-emerald-300">{m(v.valor)}</span>
+                <span className="text-white/60">{new Date(v.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+              </div>
+              <p className="mt-1 text-sm font-medium">{v.comprador || "Comprador sem nome"}</p>
+              <p className="text-white/55">{[v.produto, v.metodo].filter(Boolean).join(" · ")}</p>
+              {v.anuncio && <p className="mt-1 truncate text-white/70" title={v.anuncio}>Anúncio: <b>{v.anuncio}</b></p>}
+              {v.herdada && <p className="mt-1 text-amber-200/80">Fechou fora do anúncio (link sem UTM); origem herdada do comprador</p>}
+            </div>))}
+        </div>
+      </HoverCardContent>
+    </HoverCard>
+  );
 }
 
 const GRUPOS: GrupoMetrica[] = ["Resultado", "Anúncio (Meta)", "Funil do quiz"];
@@ -108,7 +152,7 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha }: Props) {
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -116,6 +160,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const [colunas, setColunasEstado] = useState<string[]>(() => { try { return colunasValidas(JSON.parse(localStorage.getItem("trafego:colunas") ?? "null")); } catch { return colunasValidas(null); } });
   const setColunas = (c: string[]) => { const v = colunasValidas(c); setColunasEstado(v); localStorage.setItem("trafego:colunas", JSON.stringify(v)); };
   const cols = colunas.map((id) => METRICA[id]);
+  const { ehNova, marcar: marcarVistas } = useVendasVistas();
   const [selCamp, setSelCamp] = useState<Set<string>>(new Set());
   const [selConj, setSelConj] = useState<Set<string>>(new Set());
   const [editando, setEditando] = useState<string | null>(null);
@@ -282,7 +327,9 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                             <button type="button" onClick={() => void salvarVerba(l)} className="rounded bg-sky-500 px-2 py-1 text-xs font-semibold">OK</button></span>)
                         : <button type="button" onClick={() => { setValorVerba(String(l.orcamento ?? "")); setEditando(l.chave); }} className="group text-right"><span className="inline-flex items-center gap-1">{m(l.orcamento)}<Pencil className="h-3 w-3 text-white/30 group-hover:text-white/70" /></span><span className="block text-xs text-white/45">Diário</span></button>}
                     </td>)}
-                  {cols.map((c) => <Fragment key={c.id}>{celula(c, c.valor(l))}</Fragment>)}
+                  {cols.map((c) => <Fragment key={c.id}>{c.id === "vendas"
+                    ? <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{nf(l.vendas)}<SeloNovas novas={(vendasDaLinha.get(`${l.nivel}:${l.ref}`) ?? []).filter(ehNova)} m={m} marcar={marcarVistas} /></td>
+                    : celula(c, c.valor(l))}</Fragment>)}
                 </tr>);
             })}
           </tbody>

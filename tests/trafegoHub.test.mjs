@@ -147,3 +147,14 @@ test('historicoPorDia: 7 dias enfileirados com vendas, faturamento e gasto por c
   assert.equal(c.reduce((a, d) => a + d.vendas, 0), 2);
   assert.equal(h.get('anuncio:411111')[6].vendas, 1);
 });
+
+test('vendasPorLinha: venda aprovada aparece na campanha, no conjunto e no anúncio; reembolso não', () => {
+  const vendas = [
+    { tipo: 'venda', valor: 47, data: '2026-12-08', transacao_id: 'a', utm_content: 'ad-2|411111' },
+    { tipo: 'reembolso', valor: 47, data: '2026-12-08', transacao_id: 'b', utm_content: 'ad-2|411111' },
+  ];
+  const m = t.vendasPorLinha(vendas, est, '2026-12-08', '2026-12-08');
+  assert.equal(m.get('campanha:111111').length, 1);
+  assert.equal(m.get('conjunto:311111')[0].venda.transacao_id, 'a');
+  assert.equal(m.get('anuncio:411111')[0].anuncio_ref, '411111');
+});

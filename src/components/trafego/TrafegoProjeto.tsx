@@ -9,13 +9,13 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  aplicarUtmHerdada, funilZero, historicoPorDia, hojeBrasilia, intervalo, montarTabela, somarDias,
+  aplicarUtmHerdada, funilZero, historicoPorDia, vendasPorLinha, hojeBrasilia, intervalo, montarTabela, somarDias,
   type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
-import { CampanhasTabela } from "./CampanhasTabela";
+import { CampanhasTabela, type VendaNova } from "./CampanhasTabela";
 import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, painel } from "./formato";
@@ -216,6 +216,17 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
     return historicoPorDia(vendas, estrutura, base.insights, ate);
   }, [base, vendasVisao, produto, estrutura, ate]);
+  const vendasDaLinha = useMemo(() => {   // selo "+1": vendas do período por linha, com hora, comprador e anúncio
+    const mapa = new Map<string, VendaNova[]>();
+    if (!base) return mapa;
+    const nomeAnuncio = new Map(base.anuncios.map((a) => [a.ref, a.nome]));
+    const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
+    for (const [k, l] of vendasPorLinha(vendas, estrutura, de, ate)) mapa.set(k, l.map(({ venda: v, anuncio_ref }) => ({
+      id: `${v.plataforma ?? ""}|${v.transacao_id}`, quando: v.recebido_em, comprador: v.comprador_nome ?? null, valor: Number(v.valor) || 0,
+      produto: v.produto_plataforma ?? null, metodo: v.metodo_pagamento ?? null, anuncio: anuncio_ref ? nomeAnuncio.get(anuncio_ref) ?? null : null, herdada: !!v.herdada,
+    })).sort((a, b) => b.quando.localeCompare(a.quando)));
+    return mapa;
+  }, [base, vendasVisao, produto, estrutura, de, ate]);
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -330,7 +341,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} vendasDaLinha={vendasDaLinha} />
       </>)}
   </>);
 }
