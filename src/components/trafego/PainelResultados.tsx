@@ -10,7 +10,22 @@ import {
 import { brl, campo, nf, painel, pct } from "./formato";
 import { ResumoVisual } from "./ResumoVisual";
 
-type Visao = "aquisicao" | "caixa";
+export type Visao = "aquisicao" | "caixa";
+export const lerVisao = (): Visao => (localStorage.getItem("trafego:visao") === "caixa" ? "caixa" : "aquisicao");
+export const gravarVisao = (v: Visao) => localStorage.setItem("trafego:visao", v);
+
+/** Aquisição (padrão, 07/12/2026): venda do período × gasto, sem reembolso (que costuma ser de venda antiga). Caixa: com reembolso. */
+export function SeletorVisao({ visao, mudar }: { visao: Visao; mudar: (v: Visao) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="inline-flex rounded-xl border border-white/15 p-1">
+        {([["aquisicao", "Aquisição"], ["caixa", "Caixa"]] as const).map(([v, rot]) => (
+          <button key={v} type="button" onClick={() => mudar(v)} className={cn("rounded-lg px-4 py-1.5 text-sm font-semibold", visao === v ? "bg-sky-500 text-white" : "text-white/60 hover:bg-white/10")}>{rot}</button>))}
+      </div>
+      <p className="text-xs text-white/45">{visao === "aquisicao" ? "Vendas do período contra o gasto em anúncios. Reembolsos ficam fora (veja em Caixa)." : "Situação real: vendas do período menos os reembolsos que caíram nele (de qualquer venda, antiga ou não)."}</p>
+    </div>
+  );
+}
 type Aba = "pagamento" | "plano" | "semana" | "hora" | "utm" | "dia";
 const ABAS: { id: Aba; r: string }[] = [{ id: "pagamento", r: "Pagamento" }, { id: "plano", r: "Produto / plano" }, { id: "semana", r: "Dia da semana" }, { id: "hora", r: "Hora do dia" }, { id: "utm", r: "UTMs" }, { id: "dia", r: "Por dia" }];
 const STATUS: Record<StatusAoVivo, { r: string; cor: string }> = {
@@ -22,19 +37,17 @@ interface Props {
   vendas: EventoVenda[]; est: Estrutura; insights: Record<Nivel, InsightDia[]>; temMeta: boolean;
   funil: Funil; funilAnterior: Funil; de: string; ate: string; moeda: string;
   custos: Custos; custosDisponivel: boolean; salvarCustos: (c: Custos) => Promise<void>; atualizadoEm: number;
+  visao: Visao; escolherVisao: (v: Visao) => void;
 }
 
-export function PainelResultados({ vendas, est, insights, temMeta, funil, funilAnterior, de, ate, moeda, custos, custosDisponivel, salvarCustos, atualizadoEm }: Props) {
+export function PainelResultados({ vendas, est, insights, temMeta, funil, funilAnterior, de, ate, moeda, custos, custosDisponivel, salvarCustos, atualizadoEm, visao, escolherVisao }: Props) {
   const [aba, setAba] = useState<Aba>("pagamento");
   const [campoUtm, setCampoUtm] = useState<CampoUtm>("utm_campaign");
   const [rascunho, setRascunho] = useState({ taxa: String(custos.taxaPct), imposto: String(custos.impostoPct), outros: String(custos.outrosDia) });
   const [salvando, setSalvando] = useState(false);
   const [editado, setEditado] = useState(false);
 
-  const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem("trafego:visao") === "caixa" ? "caixa" : "aquisicao"));
-  const escolherVisao = (v: Visao) => { setVisao(v); localStorage.setItem("trafego:visao", v); };
   const prepTudo = useMemo(() => preparar(vendas), [vendas, atualizadoEm]);   // eslint-disable-line react-hooks/exhaustive-deps -- o relógio muda o "pendente vencida"
-  // Aquisição (padrão, 07/12/2026): só a venda do período contra o gasto, sem descontar reembolso (que costuma ser de venda antiga). Caixa: com reembolso.
   const prep = useMemo(() => (visao === "aquisicao" ? { ...prepTudo, reembolsos: [] } : prepTudo), [prepTudo, visao]);
   const fora = useMemo(() => {
     if (visao === "caixa") return null;
@@ -76,13 +89,7 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
       {!temMeta && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100"><AlertTriangle className="mr-1.5 inline h-4 w-4" />A Meta ainda não trouxe o gasto de anúncios. Faturamento, vendas, aprovação, reembolso e quebras já usam as vendas reais; lucro, margem, ROI, ROAS e custo por venda aparecem como “—” até conectar a conta de anúncios.</p>}
       {semVendas && <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm text-white/60">Nenhuma venda, pendência ou abandono neste período. Escolha outro período acima.</p>}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-xl border border-white/15 p-1">
-          {([["aquisicao", "Aquisição"], ["caixa", "Caixa"]] as const).map(([v, rot]) => (
-            <button key={v} type="button" onClick={() => escolherVisao(v)} className={cn("rounded-lg px-4 py-1.5 text-sm font-semibold", visao === v ? "bg-sky-500 text-white" : "text-white/60 hover:bg-white/10")}>{rot}</button>))}
-        </div>
-        <p className="text-xs text-white/45">{visao === "aquisicao" ? "Vendas do período contra o gasto em anúncios. Reembolsos ficam fora (veja em Caixa)." : "Situação real: vendas do período menos os reembolsos que caíram nele (de qualquer venda, antiga ou não)."}</p>
-      </div>
+      <SeletorVisao visao={visao} mudar={escolherVisao} />
 
       <ResumoVisual r={r} ra={ra} serie={serie} funil={funil} funilAnterior={funilAnterior} moeda={moeda} herdadas={herdadas} reembolsosFora={fora} />
 

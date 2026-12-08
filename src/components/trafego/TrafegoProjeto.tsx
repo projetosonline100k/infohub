@@ -16,7 +16,7 @@ import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVen
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
 import { CampanhasTabela } from "./CampanhasTabela";
-import { PainelResultados } from "./PainelResultados";
+import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
@@ -158,6 +158,9 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   };
 
   // ---------- números
+  const [visaoCaixa, setVisaoCaixa] = useState<VisaoCaixa>(lerVisao);
+  const escolherVisaoCaixa = (v: VisaoCaixa) => { setVisaoCaixa(v); gravarVisao(v); };
+  const vendasVisao = useMemo(() => (!base ? [] : visaoCaixa === "caixa" ? base.vendas : base.vendas.filter((v) => v.tipo !== "reembolso")), [base, visaoCaixa]);
   const { de, ate } = useMemo(() => intervalo(periodo, hojeBrasilia(), custom), [periodo, custom]);
   const tabela: Tabela | null = useMemo(() => {
     if (!base) return null;
@@ -165,8 +168,8 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     for (const c of base.campanhas) statusDe[`campanha:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const c of base.conjuntos) statusDe[`conjunto:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const a of base.anuncios) statusDe[`anuncio:${a.ref}`] = { status: a.status, orcamento: null };
-    return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas: base.vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
-  }, [base, de, ate]);
+    return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas: vendasVisao, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
+  }, [base, vendasVisao, de, ate]);
   const tabelaAnt: Tabela | null = useMemo(() => {   // só para comparar o funil com o período anterior
     if (!base) return null;
     const ant = periodoAnterior(de, ate);
@@ -180,9 +183,9 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     for (const c of base.campanhas) statusDe[`campanha:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const c of base.conjuntos) statusDe[`conjunto:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const a of base.anuncios) statusDe[`anuncio:${a.ref}`] = { status: a.status, orcamento: null };
-    const vendas = base.vendas.filter((v) => String(v.produto_plataforma ?? "").trim() === produto);
+    const vendas = vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto);
     return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
-  }, [base, tabela, produto, de, ate]);
+  }, [base, tabela, vendasVisao, produto, de, ate]);
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -280,7 +283,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       : !base ? <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-white/50" />
       : visao === "resultados" ? (
         <PainelResultados vendas={base.vendas} est={estrutura} insights={base.insights} temMeta={metaPronta && base.insights.campanha.length > 0} funil={tabela?.total.funil ?? funilZero()} funilAnterior={tabelaAnt?.total.funil ?? funilZero()}
-          de={de} ate={ate} moeda={moeda} custos={custos} custosDisponivel={custosDisponivel} salvarCustos={salvarCustos} atualizadoEm={atualizadoEm} />)
+          de={de} ate={ate} moeda={moeda} custos={custos} custosDisponivel={custosDisponivel} salvarCustos={salvarCustos} atualizadoEm={atualizadoEm} visao={visaoCaixa} escolherVisao={escolherVisaoCaixa} />)
       : !metaPronta ? blocoMeta
       : semDados ? (
         <section className={`${painel} space-y-3 p-6 text-center`}>
@@ -291,6 +294,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       : visao === "criativos" ? <RankingCriativos linhas={tabela?.linhas ?? []} custos={custos} ticketMedio={tabela && tabela.total.vendas > 0 ? tabela.total.faturamento / tabela.total.vendas : null} miniaturas={miniaturas} moeda={moeda} />
       : visao === "funil" ? <FunilAnuncios linhas={tabela?.linhas ?? []} extras={tabela?.extras ?? []} moeda={moeda} />
       : tabelaCamp && (<>
+        <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
           produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} />
