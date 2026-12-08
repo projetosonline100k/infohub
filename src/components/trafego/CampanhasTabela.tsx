@@ -1,9 +1,11 @@
 // Aba Campanhas do Tráfego no estilo UTMify (06/12/2026): filtros, cartões do topo, abas Campanhas / Conjuntos / Anúncios
 // em tabela plana, seleção que filtra o nível de baixo, liga/pausa e verba no próprio quadro.
-import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDownUp, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, ArrowDownUp, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ordenar, type CampoOrdem, type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
+import { type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
+import { METRICA, METRICAS, colunasValidas, somarBase, type GrupoMetrica, type Metrica } from "@/lib/trafego/metricas";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { brl, nf } from "./formato";
 
@@ -17,6 +19,47 @@ interface Props {
   sincronizadaEm: string | null | undefined;
   /** "nivel:ref" → últimos 7 dias (vendas, faturamento, gasto). */
   historico: Map<string, DiaHistorico[]>;
+}
+
+const GRUPOS: GrupoMetrica[] = ["Resultado", "Anúncio (Meta)", "Funil do quiz"];
+/** Engrenagem: marcar/desmarcar métricas e mudar a ordem das colunas (fica salvo neste computador). */
+function SeletorColunas({ colunas, setColunas }: { colunas: string[]; setColunas: (c: string[]) => void }) {
+  const alternar = (id: string) => setColunas(colunas.includes(id) ? colunas.filter((x) => x !== id) : [...colunas, id]);
+  const mover = (id: string, d: -1 | 1) => { const i = colunas.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= colunas.length) return; const n = [...colunas]; [n[i], n[j]] = [n[j], n[i]]; setColunas(n); };
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm text-white/80 hover:bg-white/10"><Settings2 className="h-4 w-4" />Métricas</button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[560px] border-white/15 bg-[#0c1320] p-4 text-white">
+        <div className="grid grid-cols-[1fr_200px] gap-4">
+          <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+            {GRUPOS.map((g) => (
+              <div key={g} className="space-y-1">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-white/40">{g}</p>
+                {METRICAS.filter((x) => x.grupo === g).map((x) => (
+                  <label key={x.id} className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1 hover:bg-white/5">
+                    <input type="checkbox" checked={colunas.includes(x.id)} onChange={() => alternar(x.id)} className="mt-0.5 h-4 w-4 accent-sky-500" />
+                    <span className="text-sm leading-tight">{x.rotulo}<span className="block text-[11px] text-white/40">{x.ajuda}</span></span>
+                  </label>))}
+              </div>))}
+          </div>
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-white/40">Ordem na tabela</p>
+            <div className="max-h-[380px] space-y-1 overflow-y-auto">
+              {colunas.map((id, i) => (
+                <div key={id} className="flex items-center gap-1 rounded-lg bg-white/[0.04] px-2 py-1 text-sm">
+                  <span className="flex-1 truncate">{METRICA[id].rotulo}</span>
+                  <button type="button" disabled={i === 0} onClick={() => mover(id, -1)} className="px-1 text-white/60 hover:text-white disabled:opacity-20" aria-label="Subir">↑</button>
+                  <button type="button" disabled={i === colunas.length - 1} onClick={() => mover(id, 1)} className="px-1 text-white/60 hover:text-white disabled:opacity-20" aria-label="Descer">↓</button>
+                </div>))}
+            </div>
+            <button type="button" onClick={() => setColunas([])} className="pt-1 text-xs text-sky-300 underline">Voltar ao padrão</button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -69,7 +112,10 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
-  const [ordem, setOrdem] = useState<{ campo: CampoOrdem; desc: boolean }>({ campo: "gasto", desc: true });
+  const [ordem, setOrdem] = useState<{ campo: string; desc: boolean }>({ campo: "gasto", desc: true });
+  const [colunas, setColunasEstado] = useState<string[]>(() => { try { return colunasValidas(JSON.parse(localStorage.getItem("trafego:colunas") ?? "null")); } catch { return colunasValidas(null); } });
+  const setColunas = (c: string[]) => { const v = colunasValidas(c); setColunasEstado(v); localStorage.setItem("trafego:colunas", JSON.stringify(v)); };
+  const cols = colunas.map((id) => METRICA[id]);
   const [selCamp, setSelCamp] = useState<Set<string>>(new Set());
   const [selConj, setSelConj] = useState<Set<string>>(new Set());
   const [editando, setEditando] = useState<string | null>(null);
@@ -97,19 +143,25 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
     const parado = (l: LinhaTrafego) => statusDe(l) !== "ACTIVE" && l.gasto === 0 && l.vendas === 0 && l.leads === 0;
     const escondidos = verParados || termo ? 0 : ls.filter(parado).length;
     if (!verParados && !termo) ls = ls.filter((l) => !parado(l));
-    return { ls: ordenar(ls, ordem.campo, ordem.desc), escondidos };
+    const met = METRICA[ordem.campo];
+    const ordenadas = [...ls].sort((a, b) => {
+      if (!met) return ordem.desc ? b.nome.localeCompare(a.nome, "pt-BR") : a.nome.localeCompare(b.nome, "pt-BR");
+      const x = met.valor(a), y = met.valor(b);
+      if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+      return ordem.desc ? y - x : x - y;
+    });
+    return { ls: ordenadas, escondidos };
   }, [tabela, nivel, selCamp, selConj, campDoConj, busca, filtroStatus, ordem, statusDe, verParados]);
   const linhas = filtradas.ls;
 
   // Cartões e rodapé: soma do que está na tela (com filtro), como a UTMify.
+  const total = useMemo(() => somarBase(linhas), [linhas]);
   const soma = useMemo(() => {
-    const s = { gasto: 0, vendas: 0, faturamento: 0, leads: 0, cliquesOferta: 0, orcamento: 0, temOrcamento: false };
-    for (const l of linhas) {
-      s.gasto += l.gasto; s.vendas += l.vendas; s.faturamento += l.faturamento; s.leads += l.leads; s.cliquesOferta += l.cliquesOferta;
-      if (l.orcamento != null) { s.orcamento += l.orcamento; s.temOrcamento = true; }
-    }
-    return { ...s, lucro: s.faturamento - s.gasto, cpa: s.vendas ? s.gasto / s.vendas : null, roas: s.gasto > 0 ? s.faturamento / s.gasto : null };
-  }, [linhas]);
+    let orcamento = 0, temOrcamento = false;
+    for (const l of linhas) if (l.orcamento != null) { orcamento += l.orcamento; temOrcamento = true; }
+    const lucro = total.faturamento - total.gasto;
+    return { gasto: total.gasto, vendas: total.vendas, faturamento: total.faturamento, lucro, cpa: total.vendas ? total.gasto / total.vendas : null, orcamento, temOrcamento };
+  }, [linhas, total]);
   const semOrigem = tabela.extras.find((x) => x.chave === "sem_origem")?.vendas ?? 0;
   const naoIdent = (tabela.extras.find((x) => x.chave === "nao_identificada")?.vendas ?? 0) + (tabela.extras.find((x) => x.chave === "ambiguo")?.vendas ?? 0);
   const naoTrackeadas = semOrigem + naoIdent;
@@ -121,13 +173,18 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const marcarTodos = () => setSel(todosMarcados ? new Set() : new Set(linhas.map((l) => l.ref)));
   const filtrosAtivos = nivel !== "campanha" && (selCamp.size > 0 || (nivel === "anuncio" && selConj.size > 0));
 
-  const ordenarPor = (c: CampoOrdem) => setOrdem((o) => ({ campo: c, desc: o.campo === c ? !o.desc : c !== "nome" }));
-  const th = (r: string, c?: CampoOrdem, esquerda?: boolean) => (
-    <th className={cn("whitespace-nowrap px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-white/85", esquerda ? "text-left" : "text-right", c && "cursor-pointer select-none hover:text-white")} onClick={c ? () => ordenarPor(c) : undefined}>
+  const ordenarPor = (c: string) => setOrdem((o) => ({ campo: c, desc: o.campo === c ? !o.desc : c !== "nome" }));
+  const th = (r: string, c?: string, esquerda?: boolean, ajuda?: string) => (
+    <th className={cn("whitespace-nowrap px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-white/85", esquerda ? "text-left" : "text-right", c && "cursor-pointer select-none hover:text-white")} onClick={c ? () => ordenarPor(c) : undefined} title={ajuda}>
       <span className="inline-flex items-center gap-1.5">{r}{c && <ArrowDownUp className={cn("h-3.5 w-3.5", ordem.campo === c ? "text-sky-300" : "text-white/40")} />}</span>
     </th>
   );
   const td = (v: string, cls?: string) => <td className={cn("px-3 py-3 text-right tabular-nums", cls)}>{v}</td>;
+  const celula = (c: Metrica, v: number | null) => {
+    if (v === null) return td(c.formato === "vezes" ? "—" : "N/A", "text-white/40");
+    const txt = c.formato === "moeda" ? m(v) : c.formato === "pct" ? `${nf(v * 100, 1)}%` : c.formato === "vezes" ? `${nf(v, 2)}x` : nf(v);
+    return td(txt, cn(c.cor === "lucro" && cn("font-semibold", v < 0 ? "text-rose-400" : v > 0 ? "text-emerald-300" : "text-white/60"), c.id === "roas" && "font-bold"));
+  };
   const cartao = (icone: ReactNode, titulo: string, valor: string, ruim?: boolean, bom?: boolean) => (
     <div className={cn(caixa, "flex items-center gap-3 p-3.5", ruim && "border-rose-400/20 from-[#2a1420] to-[#160f1c]")}>
       <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", ruim ? "bg-rose-500/15 text-rose-300" : "bg-sky-500/15 text-sky-300")}>{icone}</span>
@@ -147,6 +204,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
               <AlertTriangle className="h-4 w-4" />{naoTrackeadas} {naoTrackeadas === 1 ? "venda não trackeada" : "vendas não trackeadas"}
             </span>)}
           <span className="ml-auto text-sm text-white/60">{haQuanto(sincronizadaEm)}</span>
+          <SeletorColunas colunas={colunas} setColunas={setColunas} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1.5 text-sm text-white/80">Nome {nivel === "campanha" ? "da campanha" : nivel === "conjunto" ? "do conjunto" : "do anúncio"}
@@ -190,11 +248,10 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
             {th("Status", undefined, true)}
             {th(nivel === "campanha" ? "Campanha" : nivel === "conjunto" ? "Conjunto" : "Anúncio", "nome", true)}
             {nivel !== "anuncio" && th("Orçamento")}
-            {th("Gastos", "gasto")}{th("Faturamento", "faturamento")}{th("Lucro", "lucro")}{th("Vendas", "vendas")}{th("CPA", "custoPorVenda")}{th("ROAS", "roas")}
-            {th("Leads", "leads")}{th("Custo/lead", "custoPorLead")}{th("Cliques oferta", "cliquesOferta")}
+            {cols.map((c) => <Fragment key={c.id}>{th(c.rotulo, c.id, false, c.ajuda)}</Fragment>)}
           </tr></thead>
           <tbody>
-            {linhas.length === 0 && <tr><td colSpan={14} className="px-3 py-10 text-center text-white/50">Nada aqui com esses filtros.</td></tr>}
+            {linhas.length === 0 && <tr><td colSpan={4 + cols.length} className="px-3 py-10 text-center text-white/50">Nada aqui com esses filtros.</td></tr>}
             {linhas.map((l) => {
               const ativo = statusDe(l) === "ACTIVE";
               const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
@@ -225,11 +282,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                             <button type="button" onClick={() => void salvarVerba(l)} className="rounded bg-sky-500 px-2 py-1 text-xs font-semibold">OK</button></span>)
                         : <button type="button" onClick={() => { setValorVerba(String(l.orcamento ?? "")); setEditando(l.chave); }} className="group text-right"><span className="inline-flex items-center gap-1">{m(l.orcamento)}<Pencil className="h-3 w-3 text-white/30 group-hover:text-white/70" /></span><span className="block text-xs text-white/45">Diário</span></button>}
                     </td>)}
-                  {td(m(l.gasto))}{td(m(l.faturamento))}
-                  {td(m(l.lucro), cn("font-semibold", l.lucro < 0 ? "text-rose-400" : l.lucro > 0 ? "text-emerald-300" : "text-white/60"))}
-                  {td(nf(l.vendas))}{td(l.custoPorVenda === null ? "N/A" : m(l.custoPorVenda), l.custoPorVenda === null ? "text-white/40" : undefined)}
-                  {td(l.roas === null ? "—" : `${nf(l.roas, 2)}x`, "font-bold")}
-                  {td(nf(l.leads))}{td(l.custoPorLead === null ? "N/A" : m(l.custoPorLead), l.custoPorLead === null ? "text-white/40" : undefined)}{td(nf(l.cliquesOferta))}
+                  {cols.map((c) => <Fragment key={c.id}>{celula(c, c.valor(l))}</Fragment>)}
                 </tr>);
             })}
           </tbody>
@@ -238,8 +291,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
               <td className="px-3 py-3.5" /><td className="px-3 py-3.5" />
               <td className="px-3 py-3.5 uppercase">{linhas.length} {NIVEIS.find((n) => n.id === nivel)?.plural}</td>
               {nivel !== "anuncio" && td(soma.temOrcamento ? m(soma.orcamento) : "N/A")}
-              {td(m(soma.gasto))}{td(m(soma.faturamento))}{td(m(soma.lucro), soma.lucro < 0 ? "text-rose-400" : "text-emerald-300")}{td(nf(soma.vendas))}{td(m(soma.cpa))}{td(soma.roas === null ? "—" : `${nf(soma.roas, 2)}x`)}
-              {td(nf(soma.leads))}{td(m(soma.leads ? soma.gasto / soma.leads : null))}{td(nf(soma.cliquesOferta))}
+              {cols.map((c) => <Fragment key={c.id}>{celula(c, c.valor(total))}</Fragment>)}
             </tr></tfoot>)}
         </table>
       </section>
