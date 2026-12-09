@@ -5,10 +5,11 @@ import { cn } from "@/lib/utils";
 import type { Estrutura, Funil, InsightDia, Nivel } from "@/lib/trafego/atribuicao";
 import {
   CAMPOS_UTM, NOMES_SEMANA, calcularResumo, gastoPorDia, gastosPorNivel, periodoAnterior, preparar, quebrarPorDiaSemana, quebrarPorHora, quebrarPorMetodo, quebrarPorProduto, quebrarPorUtm,
-  serieDiaria, somaGasto, vendasAoVivo, type Custos, type CampoUtm, type EventoVenda, type LinhaQuebra, type StatusAoVivo,
+  serieDiaria, somaGasto, vendasAoVivo, vendasPorHora, fluxoOfertas, type Custos, type CampoUtm, type EventoVenda, type LinhaQuebra, type StatusAoVivo,
 } from "@/lib/trafego/painel";
 import { brl, campo, nf, painel, pct } from "./formato";
 import { ResumoVisual } from "./ResumoVisual";
+import { HorarioEOfertas } from "./HorarioEOfertas";
 
 export type Visao = "aquisicao" | "caixa";
 export const lerVisao = (): Visao => (localStorage.getItem("trafego:visao") === "caixa" ? "caixa" : "aquisicao");
@@ -59,6 +60,8 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
   const r = useMemo(() => calcularResumo(prep, custos, gasto, de, ate), [prep, custos, gasto, de, ate]);
   const ra = useMemo(() => calcularResumo(prep, custos, gastoAnt, ant.de, ant.ate), [prep, custos, gastoAnt, ant.de, ant.ate]);
   const serie = useMemo(() => serieDiaria(prep, custos, gastoPorDia(insights.campanha, de, ate), de, ate), [prep, custos, insights, de, ate]);
+  const horas = useMemo(() => vendasPorHora(prep, de, ate), [prep, de, ate]);
+  const fluxo = useMemo(() => fluxoOfertas(prep, de, ate), [prep, de, ate]);
   const ao_vivo = useMemo(() => vendasAoVivo(prep, est, 30), [prep, est]);
   const gastosNiv = useMemo(() => gastosPorNivel(insights, de, ate), [insights, de, ate]);
   const herdadas = useMemo(() => prep.transacoes.filter((t) => t.status === "aprovada" && t.ev.herdada && t.dia >= de && t.dia <= ate).length, [prep, de, ate]);
@@ -92,6 +95,8 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
       <SeletorVisao visao={visao} mudar={escolherVisao} />
 
       <ResumoVisual r={r} ra={ra} serie={serie} funil={funil} funilAnterior={funilAnterior} moeda={moeda} herdadas={herdadas} reembolsosFora={fora} />
+
+      <HorarioEOfertas horas={horas} fluxo={fluxo} moeda={moeda} />
 
       <section className={`${painel} space-y-3 p-4`}>
         <div className="flex flex-wrap items-baseline gap-x-3"><h3 className="text-sm font-bold">Custos do projeto</h3><p className="text-xs text-white/45">Entram no lucro líquido. Taxa sobre as vendas aprovadas; imposto sobre o faturamento depois do reembolso; outros custos × dias do período.</p></div>

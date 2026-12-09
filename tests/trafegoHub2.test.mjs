@@ -167,3 +167,23 @@ test('CPA de equilíbrio e diagnóstico da operação', () => {
   assert.equal(p.cpaEquilibrio(ra), null);
   assert.deepEqual(p.diagnosticar(ra, ra, null, null), []);
 });
+
+test('fluxoOfertas: Zapingo 5 min depois = upsell; outro produto em 1 min = bump; mesmo produto de novo = principal', () => {
+  const v = (id, nome, prod, quando, valor = 67) => ({ transacao_id: id, tipo: 'venda', valor, data: quando.slice(0, 10), recebido_em: quando, produto_plataforma: prod, comprador_nome: nome });
+  const pr = p.preparar([
+    v('1', 'Eniel Santo', 'Insta lingo (1 ano de acesso)', '2026-12-08T09:11:40Z'),
+    v('2', 'Eniel  santo', 'Zapingo', '2026-12-08T09:16:08Z', 147),
+    v('3', 'Ana', 'Insta lingo', '2026-12-08T10:00:00Z', 47),
+    v('4', 'Ana', 'Guia bônus', '2026-12-08T10:00:50Z', 17),
+    v('5', 'Bia', 'Insta lingo', '2026-12-08T11:00:00Z', 47),
+    v('6', 'Bia', 'Insta lingo', '2026-12-08T11:30:00Z', 47),
+    v('7', '', 'Insta lingo', '2026-12-08T12:00:00Z', 47),
+  ], Date.parse('2026-12-09T00:00:00Z'));
+  const f = p.fluxoOfertas(pr, '2026-12-08', '2026-12-08');
+  assert.equal(f.principal.compras, 5);
+  assert.equal(f.upsell.compras, 1); assert.equal(f.upsell.faturamento, 147); assert.equal(f.upsell.produtos[0].nome, 'Zapingo');
+  assert.equal(f.bump.compras, 1); assert.equal(f.bump.produtos[0].nome, 'Guia bônus');
+  const h = p.vendasPorHora(pr, '2026-12-08', '2026-12-08');
+  assert.equal(h[6].vendas, 2);   // 09:11 e 09:16 UTC = 06h em Brasília
+  assert.equal(h.reduce((a, x) => a + x.vendas, 0), 7);
+});

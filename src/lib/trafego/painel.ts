@@ -300,3 +300,43 @@ export function diagnosticar(r: Resumo, ra: Resumo, conv: number | null, convAnt
   const ordem: Record<TomDiagnostico, number> = { alerta: 0, bom: 1, info: 2 };
   return d.sort((a, b) => ordem[a.tom] - ordem[b.tom]).slice(0, limite);
 }
+
+// ---------- horário das vendas e fluxo de ofertas (09/12/2026)
+/** Vendas aprovadas e faturamento por hora de Brasília (0h a 23h). */
+export function vendasPorHora(p: Preparado, de: string, ate: string): { hora: number; vendas: number; faturamento: number }[] {
+  const l = Array.from({ length: 24 }, (_, hora) => ({ hora, vendas: 0, faturamento: 0 }));
+  for (const t of p.transacoes) if (t.status === "aprovada" && noPeriodo(t.dia, de, ate)) { const x = l[horaBrasilia(t.ev.recebido_em)]; x.vendas++; x.faturamento += t.valor; }
+  return l;
+}
+
+export interface EtapaOferta { compras: number; faturamento: number; produtos: { nome: string; compras: number }[] }
+export interface FluxoOfertas { principal: EtapaOferta; bump: EtapaOferta; upsell: EtapaOferta }
+export const BUMP_MAX_MIN = 2, UPSELL_MAX_H = 24;
+/** Mesmo comprador (pelo nome), outro produto: até 2 min depois da compra principal = order bump (sai junto no checkout);
+ *  até 24 h depois = upsell. Sem nome, a compra conta só como principal. */
+export function fluxoOfertas(p: Preparado, de: string, ate: string): FluxoOfertas {
+  const nova = (): EtapaOferta & { m: Map<string, number> } => ({ compras: 0, faturamento: 0, produtos: [], m: new Map() });
+  const et = { principal: nova(), bump: nova(), upsell: nova() };
+  const por = new Map<string, Transacao[]>();
+  const aprovadas = p.transacoes.filter((t) => t.status === "aprovada" && noPeriodo(t.dia, de, ate)).sort((a, b) => Date.parse(a.ev.recebido_em) - Date.parse(b.ev.recebido_em));
+  const somar = (e: keyof typeof et, t: Transacao) => {
+    const x = et[e]; x.compras++; x.faturamento += t.valor;
+    const n = String(t.ev.produto_plataforma ?? "").trim() || "Sem nome"; x.m.set(n, (x.m.get(n) ?? 0) + 1);
+  };
+  for (const t of aprovadas) {
+    const k = normalizarNome(String(t.ev.comprador_nome ?? ""));
+    if (!k) { somar("principal", t); continue; }
+    const l = por.get(k) ?? []; l.push(t); por.set(k, l);
+  }
+  for (const l of por.values()) {
+    let base: Transacao | null = null;
+    for (const t of l) {
+      const prod = normalizarNome(String(t.ev.produto_plataforma ?? ""));
+      const min = base ? (Date.parse(t.ev.recebido_em) - Date.parse(base.ev.recebido_em)) / 60_000 : Infinity;
+      if (base && prod !== normalizarNome(String(base.ev.produto_plataforma ?? "")) && min <= UPSELL_MAX_H * 60) somar(min <= BUMP_MAX_MIN ? "bump" : "upsell", t);
+      else { base = t; somar("principal", t); }
+    }
+  }
+  const fechar = ({ m, ...e }: EtapaOferta & { m: Map<string, number> }): EtapaOferta => ({ ...e, produtos: [...m].map(([nome, compras]) => ({ nome, compras })).sort((a, b) => b.compras - a.compras) });
+  return { principal: fechar(et.principal), bump: fechar(et.bump), upsell: fechar(et.upsell) };
+}
