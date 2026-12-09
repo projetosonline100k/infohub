@@ -15,7 +15,7 @@ import {
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
-import { CampanhasTabela, type VendaNova } from "./CampanhasTabela";
+import { CampanhasTabela, type Mudanca, type VendaNova } from "./CampanhasTabela";
 import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, painel } from "./formato";
@@ -37,6 +37,7 @@ interface Base {
   vendas: EventoVenda[]; eventos: EventoSimples[]; leads: LeadSimples[];
   slugQuiz: string | null;
   minimoComecou: number;
+  acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string } | null; criado_em: string }[];
 }
 
 /** Aba Tráfego do Escritório (20/11/2026, Davi: "UTMify Hub"): gasto da Meta + vendas por UTM + funil por anúncio + gerador de UTM + controles. */
@@ -99,6 +100,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       db.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, status_efetivo, orcamento_diario").eq("conta_ref", contaRef),
       db.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome, status, status_efetivo, miniatura").eq("conta_ref", contaRef),
       db.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques, resultados").eq("conta_ref", contaRef).gte("dia", de).limit(50000),
+      db.from("ads_acoes").select("acao, alvo, detalhe, criado_em").eq("conta_ref", contaRef).eq("ok", true).in("acao", ["ligar", "pausar", "verba", "criar_campanha", "criar_conjunto", "criar_anuncio"]).gte("criado_em", `${somarDias(hojeBrasilia(), -60)}T00:00:00Z`).order("criado_em").limit(2000),
     ]) : Promise.resolve(null);
     const [meta, prods, quizzes, custosRes] = await Promise.all([
       metaP,
@@ -108,7 +110,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     ]);
     if (custosRes.error) setCustosDisponivel(false);
     else { setCustosDisponivel(true); const c = custosRes.data as { taxa_plataforma_pct: number | string; imposto_pct: number | string; outros_custos_dia: number | string } | null; if (c) setCustos(custosValidos({ taxaPct: +c.taxa_plataforma_pct, impostoPct: +c.imposto_pct, outrosDia: +c.outros_custos_dia })); }
-    const [camp, conj, anu, ins] = meta ?? [null, null, null, null];
+    const [camp, conj, anu, ins, acs] = meta ?? [null, null, null, null, null];
     const insights: Base["insights"] = { campanha: [], conjunto: [], anuncio: [] };
     for (const x of (ins?.data ?? []) as (InsightDia & { nivel: Nivel })[]) insights[x.nivel]?.push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques, resultados: +x.resultados });
     prodIds.current = ((prods.data ?? []) as { id: string }[]).map((p) => p.id);
@@ -126,6 +128,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura })),
       insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
+      acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     });
     setAtualizadoEm(Date.now());
@@ -227,6 +230,25 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     })).sort((a, b) => b.quando.localeCompare(a.quando)));
     return mapa;
   }, [base, vendasVisao, produto, estrutura, de, ate]);
+  const mudancas = useMemo(() => {   // histórico de mudanças por linha ("nivel:ref"), mais nova primeiro
+    const mapa = new Map<string, Mudanca[]>();
+    const ultimaVerba = new Map<string, number>();
+    for (const a of base?.acoes ?? []) {
+      const nivel = a.detalhe?.nivel ?? (a.acao === "criar_campanha" ? "campanha" : a.acao === "criar_conjunto" ? "conjunto" : a.acao === "criar_anuncio" ? "anuncio" : null);
+      if (!nivel || !a.alvo) continue;
+      const k = `${nivel}:${a.alvo}`;
+      let texto = "";
+      if (a.acao === "ligar") texto = "Ligou";
+      else if (a.acao === "pausar") texto = "Pausou";
+      else if (a.acao === "verba") {
+        const para = Number(a.detalhe?.valor), de = a.detalhe?.antes ?? ultimaVerba.get(k) ?? null;
+        texto = de != null && Number.isFinite(de) ? `Verba ${brl(de, moeda)} → ${brl(para, moeda)}` : `Verba para ${brl(para, moeda)}`;
+        if (Number.isFinite(para)) ultimaVerba.set(k, para);
+      } else texto = "Criou pelo Hub";
+      const l = mapa.get(k) ?? []; l.unshift({ quando: a.criado_em, acao: a.acao, texto }); mapa.set(k, l);
+    }
+    return mapa;
+  }, [base, moeda]);
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -341,7 +363,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} vendasDaLinha={vendasDaLinha} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} />
       </>)}
   </>);
 }

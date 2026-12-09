@@ -21,7 +21,12 @@ interface Props {
   historico: Map<string, DiaHistorico[]>;
   /** "nivel:ref" → vendas do período (mais nova primeiro), para o selo "+1". */
   vendasDaLinha: Map<string, VendaNova[]>;
+  /** "nivel:ref" → mudanças feitas (liga/pausa/verba), mais nova primeiro. */
+  mudancas: Map<string, Mudanca[]>;
 }
+export interface Mudanca { quando: string; acao: string; texto: string }
+const diaBr = (iso: string) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString().slice(0, 10);
+const COR_ACAO: Record<string, string> = { ligar: "bg-emerald-400", pausar: "bg-rose-400", verba: "bg-amber-300" };
 export interface VendaNova { id: string; quando: string; comprador: string | null; valor: number; produto: string | null; metodo: string | null; anuncio: string | null; herdada: boolean }
 
 const CHAVE_VISTAS = "trafego:vendas-vistas", CHAVE_DESDE = "trafego:vendas-novas-desde";
@@ -108,7 +113,8 @@ function SeletorColunas({ colunas, setColunas }: { colunas: string[]; setColunas
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** Cartão dos últimos 7 dias, enfileirados (passar o mouse no nome). */
-function Ultimos7({ nome, dias, m }: { nome: string; dias: DiaHistorico[] | undefined; m: (v: number | null) => string }) {
+function Ultimos7({ nome, dias, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
+  const diasComMudanca = new Set(mudancas.map((x) => diaBr(x.quando)));
   const lista = dias ?? [];
   const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, gasto: 0 });
   const maxV = Math.max(1, ...lista.map((d) => d.vendas));
@@ -122,7 +128,7 @@ function Ultimos7({ nome, dias, m }: { nome: string; dias: DiaHistorico[] | unde
           return (
             <div key={d.dia} className="flex flex-col items-center gap-1 rounded-lg bg-white/[0.04] px-1 py-2 text-center">
               <span className="text-[10px] uppercase text-white/45">{sem}</span>
-              <span className="text-[10px] text-white/45">{d.dia.slice(8)}/{d.dia.slice(5, 7)}</span>
+              <span className={cn("rounded px-1 text-[10px]", diasComMudanca.has(d.dia) ? "bg-amber-300/20 font-bold text-amber-200" : "text-white/45")} title={diasComMudanca.has(d.dia) ? "Teve mudança neste dia" : undefined}>{d.dia.slice(8)}/{d.dia.slice(5, 7)}</span>
               <div className="flex h-10 w-full items-end justify-center"><div className={cn("w-4 rounded-t", d.vendas > 0 ? "bg-emerald-400" : "bg-white/10")} style={{ height: `${Math.max(8, (Math.max(0, d.vendas) / maxV) * 100)}%` }} /></div>
               <span className={cn("text-base font-bold tabular-nums", d.vendas > 0 ? "text-white" : "text-white/35")}>{d.vendas}</span>
               <span className="text-[10px] tabular-nums text-white/55">{d.gasto > 0 ? `gasto ${m(d.gasto).replace("R$", "").trim()}` : "sem gasto"}</span>
@@ -131,6 +137,18 @@ function Ultimos7({ nome, dias, m }: { nome: string; dias: DiaHistorico[] | unde
         })}
       </div>
       <p className="text-xs text-white/60">Total: <b className="text-white">{tot.vendas} venda{tot.vendas === 1 ? "" : "s"}</b> · {m(tot.faturamento)} · gasto {m(tot.gasto)} · <span className={tot.faturamento - tot.gasto < 0 ? "text-rose-300" : "text-emerald-300"}>lucro {m(tot.faturamento - tot.gasto)}</span></p>
+      <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-white/45">Histórico de mudanças</p>
+        {mudancas.length === 0 ? <p className="text-xs text-white/40">Nenhuma mudança feita pelo Hub nos últimos 60 dias.</p> : (
+          <ul className="max-h-40 space-y-1 overflow-y-auto pr-1">
+            {mudancas.slice(0, 20).map((x, i) => (
+              <li key={i} className="flex items-center gap-2 text-xs">
+                <span className={cn("h-2 w-2 shrink-0 rounded-full", COR_ACAO[x.acao] ?? "bg-sky-400")} />
+                <span className="w-24 shrink-0 tabular-nums text-white/50">{new Date(x.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="text-white/85">{x.texto}</span>
+              </li>))}
+          </ul>)}
+      </div>
     </div>
   );
 }
@@ -152,7 +170,7 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha, mudancas }: Props) {
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -315,7 +333,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                       <div className="min-w-0">
                         <HoverCard openDelay={150} closeDelay={80}>
                           <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
-                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} m={m} /></HoverCardContent>
+                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
                         </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}</div>
                     </div>
                   </td>

@@ -210,7 +210,9 @@ async function acao(req: Request, admin: Admin, supabaseUrl: string) {
     if (d.tipo === "orcamento") {
       if (!["campanha", "conjunto"].includes(d.nivel) || !/^\d+$/.test(String(d.ref)) || num(d.valor) < 6) return json({ error: "Informe uma verba diária de pelo menos R$ 6,00." }, 400);
       const { camp, conj } = await orcamentos(admin, ref);
-      const ligado = (d.nivel === "campanha" ? camp : conj).find((i) => i.ref === String(d.ref))?.status === "ACTIVE";
+      const atual = (d.nivel === "campanha" ? camp : conj).find((i) => i.ref === String(d.ref));
+      const ligado = atual?.status === "ACTIVE";
+      const antes = atual?.orcamento_diario != null ? num(atual.orcamento_diario) : null;   // histórico mostra "de → para"
       if (ligado) {
         const lista = d.nivel === "campanha" ? camp : conj;
         const novos = lista.map((i) => (i.ref === String(d.ref) ? { ...i, orcamento_diario: num(d.valor) } : i));
@@ -220,7 +222,7 @@ async function acao(req: Request, admin: Admin, supabaseUrl: string) {
       await graph(String(d.ref), token, { corpo: { daily_budget: String(centavos(d.valor)) } });
       if (d.nivel === "campanha") await admin.from("ads_campanhas").update({ orcamento_diario: num(d.valor) }).eq("conta", ref).eq("campanha_ref", String(d.ref));
       else await admin.from("ads_conjuntos").update({ orcamento_diario: num(d.valor) }).eq("conta_ref", ref).eq("conjunto_ref", String(d.ref));
-      await registrar(admin, user.id, ref, "verba", String(d.ref), { nivel: d.nivel, valor: d.valor });
+      await registrar(admin, user.id, ref, "verba", String(d.ref), { nivel: d.nivel, valor: d.valor, antes });
       return json({ ok: true });
     }
     if (d.tipo === "criar_campanha") {
