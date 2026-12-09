@@ -265,8 +265,19 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const novo = Number(String(valor ?? "").replace(",", "."));
     if (!(novo >= 6)) { toast.error("A verba diária mínima é R$ 6,00."); return false; }
     if (!(await confirmar(`Mudar a verba de “${l.nome}” para ${brl(novo, moeda)}/dia?`, { botao: "Mudar verba", destrutivo: false, descricao: `Verba atual: ${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "—"}. Gasta de verdade na sua conta de anúncios, ${conta?.limite_diario ? `dentro do teto diário (${brl(conta.limite_diario, moeda)})` : "sem teto diário definido"}.` }))) return false;
-    try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success("Verba mudada"); await lerDados(); return true; }
-    catch (e) { toast.error((e as Error).message); return false; }
+    // Fecha a edição na hora e já mostra a verba nova; se a Meta recusar, volta a antiga.
+    const trocar = (v: number | null) => setBase((b) => b ? {
+      ...b,
+      campanhas: l.nivel === "campanha" ? b.campanhas.map((c) => c.ref === l.ref ? { ...c, orcamento: v } : c) : b.campanhas,
+      conjuntos: l.nivel === "conjunto" ? b.conjuntos.map((c) => c.ref === l.ref ? { ...c, orcamento: v } : c) : b.conjuntos,
+    } : b);
+    const anterior = l.orcamento;
+    trocar(novo);
+    void (async () => {
+      try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success(`Verba de “${l.nome}” agora é ${brl(novo, moeda)}/dia`); void lerDados(); }
+      catch (e) { trocar(anterior); toast.error((e as Error).message); }
+    })();
+    return true;
   };
 
   // ---------- telas de estado
