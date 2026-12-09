@@ -146,3 +146,10 @@ test('Telefone do comprador (20/11): Eduzz manda buyer.cellphone; Kiwify manda C
   const semEmail = interpretarWebhook({ order_id: 'k2', webhook_event_type: 'order_approved', order_status: 'paid', Customer: { mobile: '+5511912345678' }, Commissions: { charge_amount: 1000 } }, agora);
   assert.equal(semEmail.comprador_telefone, undefined);
 });
+
+test('Kiwify parcelado: vale o preço do produto, sem os juros do parcelamento', () => {
+  const e = interpretarWebhook({ order_id: 'k9', webhook_event_type: 'order_approved', installments: 12, Commissions: { charge_amount: 8315, product_base_price: 6700 } }, agora);
+  assert.equal(e.valor, 67);
+  assert.equal(interpretarWebhook({ order_id: 'k8', webhook_event_type: 'order_approved', installments: 1, Commissions: { charge_amount: 6700, product_base_price: 6700 } }, agora).valor, 67);
+  assert.equal(interpretarWebhook({ order_id: 'k7', webhook_event_type: 'order_refunded', installments: '12', Commissions: { charge_amount: '18244', product_base_price: '14700' } }, agora).valor, 147);
+});

@@ -112,8 +112,11 @@ function kiwify(corpo: Json, agora: Date): EventoVenda | null {
   else if (evento === "order_rejected" || (!evento && status === "refused")) tipo = "recusada";
   if (!tipo) return null;
   const c = o.Commissions ?? {};
-  // A Kiwify manda em centavos.
-  const valor = numero(c.charge_amount ?? c.product_base_price) / 100;
+  // A Kiwify manda em centavos. Parcelado (installments > 1): charge_amount traz os juros que o comprador paga à Kiwify,
+  // que não são do produtor; vale o preço do produto (product_base_price, já com cupom). 09/12/2026.
+  const cobrado = numero(c.charge_amount ?? c.product_base_price), base = numero(c.product_base_price);
+  const parcelado = numero(o.installments) > 1 && base > 0 && cobrado > base;
+  const valor = (parcelado ? base : cobrado) / 100;
   return {
     plataforma: "kiwify",
     transacao_id: String(id),
