@@ -116,14 +116,14 @@ const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 function Ultimos7({ nome, dias, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
   const diasComMudanca = new Set(mudancas.map((x) => diaBr(x.quando)));
   const lista = dias ?? [];
-  const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, gasto: 0 });
+  const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, liquido: a.liquido + d.liquido, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, liquido: 0, gasto: 0 });
   const maxV = Math.max(1, ...lista.map((d) => d.vendas));
   return (
     <div className="space-y-3">
       <p className="line-clamp-2 text-xs font-semibold text-white/80">{nome} · últimos 7 dias</p>
       <div className="grid grid-cols-7 gap-1.5">
         {lista.map((d) => {
-          const lucro = d.faturamento - d.gasto;
+          const lucro = d.liquido - d.gasto;
           const sem = SEMANA[new Date(`${d.dia}T12:00:00Z`).getUTCDay()];
           return (
             <div key={d.dia} className="flex flex-col items-center gap-1 rounded-lg bg-white/[0.04] px-1 py-2 text-center">
@@ -136,7 +136,7 @@ function Ultimos7({ nome, dias, m, mudancas = [] }: { nome: string; dias: DiaHis
             </div>);
         })}
       </div>
-      <p className="text-xs text-white/60">Total: <b className="text-white">{tot.vendas} venda{tot.vendas === 1 ? "" : "s"}</b> · {m(tot.faturamento)} · gasto {m(tot.gasto)} · <span className={tot.faturamento - tot.gasto < 0 ? "text-rose-300" : "text-emerald-300"}>lucro {m(tot.faturamento - tot.gasto)}</span></p>
+      <p className="text-xs text-white/60">Total: <b className="text-white">{tot.vendas} venda{tot.vendas === 1 ? "" : "s"}</b> · {m(tot.faturamento)} · gasto {m(tot.gasto)} · <span className={tot.liquido - tot.gasto < 0 ? "text-rose-300" : "text-emerald-300"}>lucro {m(tot.liquido - tot.gasto)}</span></p>
       <div className="space-y-1.5 border-t border-white/10 pt-2.5">
         <p className="text-[11px] font-bold uppercase tracking-wide text-white/45">Histórico de mudanças</p>
         {mudancas.length === 0 ? <p className="text-xs text-white/40">Nenhuma mudança feita pelo Hub nos últimos 60 dias.</p> : (
@@ -222,7 +222,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const soma = useMemo(() => {
     let orcamento = 0, temOrcamento = false;
     for (const l of linhas) if (l.orcamento != null) { orcamento += l.orcamento; temOrcamento = true; }
-    const lucro = total.faturamento - total.gasto;
+    const lucro = total.liquido - total.gasto;
     return { gasto: total.gasto, vendas: total.vendas, faturamento: total.faturamento, lucro, cpa: total.vendas ? total.gasto / total.vendas : null, orcamento, temOrcamento };
   }, [linhas, total]);
   const semOrigem = tabela.extras.find((x) => x.chave === "sem_origem")?.vendas ?? 0;

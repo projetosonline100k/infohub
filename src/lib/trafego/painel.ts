@@ -1,7 +1,7 @@
 // Painel de Tráfego estilo UTMify (20/11/2026): custos e lucro líquido, aprovação por pagamento, reembolso, abandono, quebras por
 // método/plano/dia da semana/hora/UTM, série por dia, vendas ao vivo e ranking de criativos. Lógica pura (sem React): testável em Node.
 // Tudo que vem das vendas funciona sem a Meta; o que depende de gasto recebe `null` (a tela mostra "—").
-import { nomeDoUtm, normalizarNome, resolverOrigem, somarDias, type ComHeranca, type Estrutura, type InsightDia, type LinhaTrafego, type Nivel, type UtmBruta } from "./atribuicao";
+import { liquidoDe, nomeDoUtm, normalizarNome, resolverOrigem, somarDias, type ComHeranca, type Estrutura, type InsightDia, type LinhaTrafego, type Nivel, type UtmBruta } from "./atribuicao";
 
 export interface Custos { taxaPct: number; impostoPct: number; outrosDia: number }
 export const custosZero = (): Custos => ({ taxaPct: 0, impostoPct: 0, outrosDia: 0 });
@@ -14,6 +14,7 @@ export function custosValidos(c: Partial<Custos> | null | undefined): Custos {
 export interface EventoVenda extends UtmBruta, ComHeranca {
   transacao_id: string; plataforma?: string | null; tipo: string; valor: number | string | null; data: string; recebido_em: string;
   produto_plataforma?: string | null; metodo_pagamento?: string | null; comprador_nome?: string | null;
+  liquido_centavos?: number | string | null;   // líquido que a Kiwify informa (centavos); ver liquidoDe
 }
 
 // ---------- fuso (America/Sao_Paulo = UTC−3, sem horário de verão desde 2019)
@@ -74,14 +75,15 @@ export interface Resumo {
   canceladas: number; pendentes: number; pendentesVencidas: number; taxaAprovacao: number | null;
   abandonos: number;
 }
-/** Regras: taxa da plataforma sobre as vendas aprovadas (o reembolso não devolve a taxa); imposto sobre o faturamento depois do reembolso;
+/** Regras: taxa da plataforma sobre as vendas aprovadas (o reembolso não devolve a taxa) — exata quando a venda traz o líquido da Kiwify
+ *  (bruto − líquido), senão a % cadastrada; imposto sobre o faturamento depois do reembolso;
  *  "outros custos" = valor por dia × dias do período. Lucro líquido = receita líquida − gasto − outros. ROI = lucro ÷ (gasto + taxas + impostos + outros). */
 export function calcularResumo(p: Preparado, custos: Custos, gasto: number | null, de: string, ate: string): Resumo {
   const c = custosValidos(custos);
-  let bruto = 0, aprovadas = 0, canceladas = 0, pendentes = 0, vencidas = 0;
+  let bruto = 0, aprovadas = 0, canceladas = 0, pendentes = 0, vencidas = 0, taxas = 0;
   for (const t of p.transacoes) {
     if (!noPeriodo(t.dia, de, ate)) continue;
-    if (t.status === "aprovada") { aprovadas++; bruto += t.valor; }
+    if (t.status === "aprovada") { aprovadas++; bruto += t.valor; const liq = liquidoDe(t.ev); taxas += liq !== null ? Math.max(0, t.valor - liq) : t.valor * c.taxaPct / 100; }
     else if (t.status === "cancelada") canceladas++;
     else if (t.status === "vencida") vencidas++;
     else pendentes++;
@@ -90,7 +92,7 @@ export function calcularResumo(p: Preparado, custos: Custos, gasto: number | nul
   for (const r of p.reembolsos) if (noPeriodo(r.dia, de, ate)) { reembolsosN++; reembolsosValor += r.valor; }
   const abandonos = p.abandonos.filter((a) => noPeriodo(a.dia, de, ate)).length;
   const faturamento = bruto - reembolsosValor;
-  const taxas = bruto * c.taxaPct / 100, impostos = faturamento * c.impostoPct / 100, outros = c.outrosDia * diasEntre(de, ate);
+  const impostos = faturamento * c.impostoPct / 100, outros = c.outrosDia * diasEntre(de, ate);
   const receitaLiquida = faturamento - taxas - impostos;
   const lucro = gasto === null ? null : receitaLiquida - gasto - outros;
   const custoTotal = (gasto ?? 0) + taxas + impostos + outros;
@@ -100,7 +102,7 @@ export function calcularResumo(p: Preparado, custos: Custos, gasto: number | nul
     faturamento, taxas, impostos, outros, receitaLiquida, gasto, lucro,
     margem: lucro !== null && faturamento > 0 ? lucro / faturamento : null,
     roi: lucro !== null && custoTotal > 0 ? lucro / custoTotal : null,
-    roas: gasto !== null && gasto > 0 ? faturamento / gasto : null,
+    roas: gasto !== null && gasto > 0 ? receitaLiquida / gasto : null,
     cpa: gasto !== null && aprovadas > 0 ? gasto / aprovadas : null,
     canceladas, pendentes, pendentesVencidas: vencidas, taxaAprovacao: denom > 0 ? aprovadas / denom : null, abandonos,
   };
@@ -245,7 +247,7 @@ export const MULTIPLO_SEM_VENDA = 2;   // regra visível na tela: gastou mais qu
 export const QTD_MELHORES = 3;
 export function rankingCriativos(linhas: LinhaTrafego[], custos: Custos, ticketMedio: number | null, criterio: CriterioRanking): CriativoRank[] {
   const c = custosValidos(custos);
-  const itens = linhas.filter((l) => l.nivel === "anuncio" && (l.gasto > 0 || l.vendas > 0)).map((l) => ({ linha: l, lucroLiquido: l.faturamento * (1 - (c.taxaPct + c.impostoPct) / 100) - l.gasto }));
+  const itens = linhas.filter((l) => l.nivel === "anuncio" && (l.gasto > 0 || l.vendas > 0)).map((l) => ({ linha: l, lucroLiquido: l.liquido * (1 - ((l.liquido < l.faturamento ? 0 : c.taxaPct) + c.impostoPct) / 100) - l.gasto }));
   const valor = (x: { linha: LinhaTrafego; lucroLiquido: number }) => (criterio === "roas" ? x.linha.roas : criterio === "lucro" ? x.lucroLiquido : x.linha.custoPorVenda);
   itens.sort((a, b) => {
     const x = valor(a), y = valor(b);

@@ -142,7 +142,7 @@ test('historicoPorDia: 7 dias enfileirados com vendas, faturamento e gasto por c
   const c = h.get('campanha:111111');
   assert.equal(c.length, 7);
   assert.equal(c[0].dia, '2026-12-01');
-  assert.deepEqual(c[6], { dia: '2026-12-07', vendas: 1, faturamento: 47, gasto: 30 });
+  assert.deepEqual(c[6], { dia: '2026-12-07', vendas: 1, faturamento: 47, liquido: 47, gasto: 30 });
   assert.equal(c[4].vendas, 1);
   assert.equal(c.reduce((a, d) => a + d.vendas, 0), 2);
   assert.equal(h.get('anuncio:411111')[6].vendas, 1);
@@ -157,4 +157,23 @@ test('vendasPorLinha: venda aprovada aparece na campanha, no conjunto e no anún
   assert.equal(m.get('campanha:111111').length, 1);
   assert.equal(m.get('conjunto:311111')[0].venda.transacao_id, 'a');
   assert.equal(m.get('anuncio:411111')[0].anuncio_ref, '411111');
+});
+
+test('líquido da Kiwify: lucro e ROAS da tabela saem do que cai na conta; sem líquido usa o bruto; reembolso desconta o bruto', () => {
+  const vendas = [
+    { tipo: 'venda', valor: 67, liquido_centavos: '5849', data: '2026-12-09', transacao_id: 'k1', utm_content: 'ad-2|411111' },
+    { tipo: 'venda', valor: 47, data: '2026-12-09', transacao_id: 'e1', utm_content: 'ad-2|411111' },          // Eduzz: sem líquido
+    { tipo: 'venda', valor: 67, liquido_centavos: '5849', data: '2026-12-09', transacao_id: 'k2', utm_content: 'ad-2|411111' },
+    { tipo: 'reembolso', valor: 67, liquido_centavos: '5849', data: '2026-12-09', transacao_id: 'k2' },
+  ];
+  assert.equal(t.liquidoDe({ liquido_centavos: '5849' }), 58.49);
+  assert.equal(t.liquidoDe({ liquido_centavos: null }), null);
+  assert.equal(t.liquidoDe({}), null);
+  const at = t.atribuirVendas(vendas, est, '2026-12-09', '2026-12-09');
+  const c = at.porNivel.campanha.get('111111');
+  assert.equal(c.vendas, 2); assert.equal(c.faturamento, 67 + 47);
+  assert.ok(Math.abs(c.liquido - (58.49 + 47 + 58.49 - 67)) < 1e-9);
+  const l = t.completar({ chave: 'x', nivel: 'campanha', ref: 'x', nome: 'x', gasto: 100, impressoes: 0, cliques: 0, vendas: c.vendas, faturamento: c.faturamento, liquido: c.liquido, funil: t.funilZero() });
+  assert.ok(Math.abs(l.lucro - (c.liquido - 100)) < 1e-9);
+  assert.ok(Math.abs(l.roas - c.liquido / 100) < 1e-9);
 });

@@ -25,7 +25,7 @@ import { separarRobos } from "@/lib/quiz/robos";
 const db = supabase as unknown as SupabaseClient;
 interface Status { conectado: boolean; nome: string | null; expira_em: string | null; configurado: boolean }
 type Visao = "resultados" | "painel" | "criativos" | "funil" | "utm";
-const COLUNAS_VENDA = "transacao_id, plataforma, tipo, valor, data, recebido_em, produto_plataforma, metodo_pagamento, comprador_nome, utm_source, utm_medium, utm_campaign, utm_content, utm_term, utm_atribuida, atribuicao";   // sem e-mail nem telefone do comprador
+const COLUNAS_VENDA = "transacao_id, plataforma, tipo, valor, data, recebido_em, produto_plataforma, metodo_pagamento, comprador_nome, utm_source, utm_medium, utm_campaign, utm_content, utm_term, utm_atribuida, atribuicao, liquido_centavos:payload->Commissions->>my_commission";   // sem e-mail nem telefone do comprador
 const PERIODOS: { id: PeriodoId; r: string }[] = [{ id: "hoje", r: "Hoje" }, { id: "ontem", r: "Ontem" }, { id: "7d", r: "7 dias" }, { id: "30d", r: "30 dias" }, { id: "custom", r: "Personalizado" }];
 const HISTORICO_DIAS = 90;   // busca 90 dias de uma vez: o filtro de período troca na tela sem nova consulta
 

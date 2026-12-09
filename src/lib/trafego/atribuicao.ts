@@ -83,7 +83,17 @@ export function resolverOrigem(u: UtmBruta | null | undefined, est: Estrutura): 
 }
 
 // ---------- vendas
-export interface VendaTrafego extends UtmBruta { tipo: string; valor: number | string | null; data: string; transacao_id?: string | null }
+export interface VendaTrafego extends UtmBruta { tipo: string; valor: number | string | null; data: string; transacao_id?: string | null; liquido_centavos?: number | string | null }
+
+/** Quanto cai na conta (09/12/2026): a Kiwify manda em cada venda o líquido já sem a taxa dela (Commissions.my_commission, em centavos).
+ *  Sem essa informação (Eduzz, vendas antigas) = null; quem chama usa o valor bruto. */
+export function liquidoDe(v: { liquido_centavos?: number | string | null }): number | null {
+  if (v.liquido_centavos == null || v.liquido_centavos === "") return null;
+  const c = Number(v.liquido_centavos);
+  return Number.isFinite(c) && c > 0 ? c / 100 : null;
+}
+/** Líquido de uma linha de venda/reembolso: venda = líquido da plataforma (ou bruto); reembolso desconta o bruto (a taxa não volta). */
+const liquidoDaLinha = (v: VendaTrafego, valor: number) => (v.tipo === "reembolso" ? valor : liquidoDe(v) ?? valor);
 
 /** Venda sem UTM de anúncio que o banco ligou ao mesmo comprador (checkout anterior ou quiz; migração 20261206210000):
  *  usa a UTM herdada no lugar das vazias. `herdada` marca a venda fechada fora do anúncio (ex.: link mandado no WhatsApp). */
@@ -93,7 +103,7 @@ export function aplicarUtmHerdada<T extends UtmBruta & ComHeranca>(v: T): T {
   const h = v.utm_atribuida;
   return { ...v, utm_source: v.utm_source ?? h.utm_source ?? null, utm_medium: h.utm_medium ?? null, utm_campaign: h.utm_campaign ?? null, utm_content: h.utm_content ?? null, utm_term: h.utm_term ?? null, herdada: true };
 }
-export interface Acumulo { vendas: number; faturamento: number }
+export interface Acumulo { vendas: number; faturamento: number; liquido: number }
 export type Nivel = "campanha" | "conjunto" | "anuncio";
 export interface VendasAtribuidas {
   porNivel: Record<Nivel, Map<string, Acumulo>>;
@@ -103,8 +113,8 @@ export interface VendasAtribuidas {
   origens: Origem[];   // uma por venda considerada (mesma ordem de `consideradas`)
   consideradas: VendaTrafego[];
 }
-const novo = (): Acumulo => ({ vendas: 0, faturamento: 0 });
-const somar = (a: Acumulo, sinal: number, valor: number) => { a.vendas += sinal; a.faturamento += sinal * valor; };
+const novo = (): Acumulo => ({ vendas: 0, faturamento: 0, liquido: 0 });
+const somar = (a: Acumulo, sinal: number, valor: number, liquido: number) => { a.vendas += sinal; a.faturamento += sinal * valor; a.liquido += sinal * liquido; };
 
 /** Atribui as vendas do período. Reembolso desconta; se não tem UTM própria, herda a da venda original (mesma transação). */
 export function atribuirVendas(vendas: VendaTrafego[], est: Estrutura, de?: string, ate?: string): VendasAtribuidas {
@@ -116,17 +126,17 @@ export function atribuirVendas(vendas: VendaTrafego[], est: Estrutura, de?: stri
     if ((de && dia < de) || (ate && dia > ate)) continue;
     if (v.tipo !== "venda" && v.tipo !== "reembolso") continue;
     const sinal = v.tipo === "reembolso" ? -1 : 1;
-    const valor = Math.abs(Number(v.valor) || 0);
+    const valor = Math.abs(Number(v.valor) || 0), liq = liquidoDaLinha(v, valor);
     const utm = v.tipo === "reembolso" && !temUtmDeAnuncio(v) && v.transacao_id ? (originais.get(v.transacao_id) ?? v) : v;
     const o = resolverOrigem(utm, est);
     r.origens.push(o); r.consideradas.push(v);
-    somar(r.total, sinal, valor);
-    if (o.estado === "sem_origem") { somar(r.semOrigem, sinal, valor); continue; }
-    if (o.estado === "nao_identificada") { somar(r.naoIdentificada, sinal, valor); continue; }
-    if (o.estado === "ambiguo") { somar(r.ambiguo, sinal, valor); continue; }
+    somar(r.total, sinal, valor, liq);
+    if (o.estado === "sem_origem") { somar(r.semOrigem, sinal, valor, liq); continue; }
+    if (o.estado === "nao_identificada") { somar(r.naoIdentificada, sinal, valor, liq); continue; }
+    if (o.estado === "ambiguo") { somar(r.ambiguo, sinal, valor, liq); continue; }
     for (const [nivel, ref] of [["campanha", o.campanha_ref], ["conjunto", o.conjunto_ref], ["anuncio", o.anuncio_ref]] as const) {
       if (!ref) continue;
-      const m = r.porNivel[nivel]; const t = m.get(ref) ?? novo(); somar(t, sinal, valor); m.set(ref, t);
+      const m = r.porNivel[nivel]; const t = m.get(ref) ?? novo(); somar(t, sinal, valor, liq); m.set(ref, t);
     }
   }
   return r;
@@ -154,12 +164,14 @@ export interface LinhaTrafego {
   chave: string; nivel: Nivel | "sem_origem" | "nao_identificada" | "ambiguo" | "total"; ref: string; nome: string; pai?: string;
   status?: string | null; orcamento?: number | null;
   gasto: number; impressoes: number; cliques: number; vendas: number; faturamento: number; lucro: number;
+  /** Faturamento menos a taxa da plataforma (o que cai na conta). Lucro e ROAS saem dele. */
+  liquido: number;
   roas: number | null; custoPorVenda: number | null; leads: number; custoPorLead: number | null; cliquesOferta: number; custoPorCliqueOferta: number | null;
   funil: Funil;
 }
 const div = (a: number, b: number) => (b > 0 ? a / b : null);
 export function completar(l: Omit<LinhaTrafego, "lucro" | "roas" | "custoPorVenda" | "custoPorLead" | "custoPorCliqueOferta" | "leads" | "cliquesOferta">): LinhaTrafego {
-  return { ...l, leads: l.funil.leads, cliquesOferta: l.funil.cliquesOferta, lucro: l.faturamento - l.gasto, roas: div(l.faturamento, l.gasto), custoPorVenda: div(l.gasto, l.vendas), custoPorLead: div(l.gasto, l.funil.leads), custoPorCliqueOferta: div(l.gasto, l.funil.cliquesOferta) };
+  return { ...l, leads: l.funil.leads, cliquesOferta: l.funil.cliquesOferta, lucro: l.liquido - l.gasto, roas: div(l.liquido, l.gasto), custoPorVenda: div(l.gasto, l.vendas), custoPorLead: div(l.gasto, l.funil.leads), custoPorCliqueOferta: div(l.gasto, l.funil.cliquesOferta) };
 }
 
 export interface EventoSimples { sessao: string; tipo: "visita" | "passo" | "fim" | "cta"; passo: number; criado_em: string; utm?: UtmBruta | null }
@@ -230,7 +242,7 @@ export function montarTabela(e: EntradaTabela): Tabela {
   const mk = (nivel: Nivel, ref: string, nome: string, pai?: string): LinhaTrafego => {
     const g = gastos[nivel].get(ref); const v = atrib.porNivel[nivel].get(ref); const f = fun.acum[nivel].get(ref) ?? funilZero();
     const st = e.est.statusDe?.[`${nivel}:${ref}`];
-    return completar({ chave: `${nivel}:${ref}`, nivel, ref, nome, pai, status: st?.status ?? null, orcamento: st?.orcamento ?? null, gasto: g?.gasto ?? 0, impressoes: g?.impressoes ?? 0, cliques: g?.cliques ?? 0, vendas: v?.vendas ?? 0, faturamento: v?.faturamento ?? 0, funil: f });
+    return completar({ chave: `${nivel}:${ref}`, nivel, ref, nome, pai, status: st?.status ?? null, orcamento: st?.orcamento ?? null, gasto: g?.gasto ?? 0, impressoes: g?.impressoes ?? 0, cliques: g?.cliques ?? 0, vendas: v?.vendas ?? 0, faturamento: v?.faturamento ?? 0, liquido: v?.liquido ?? 0, funil: f });
   };
   const linhas = [
     ...e.est.campanhas.map((c) => mk("campanha", c.ref, c.nome)),
@@ -239,14 +251,14 @@ export function montarTabela(e: EntradaTabela): Tabela {
   ];
   const gastoTotal = [...gastos.campanha.values()].reduce((s, x) => s + x.gasto, 0);
   const extra = (nivel: "sem_origem" | "nao_identificada" | "ambiguo", nome: string, v: Acumulo) =>
-    completar({ chave: nivel, nivel, ref: nivel, nome, gasto: 0, impressoes: 0, cliques: 0, vendas: v.vendas, faturamento: v.faturamento, funil: fun.extra[nivel] });
+    completar({ chave: nivel, nivel, ref: nivel, nome, gasto: 0, impressoes: 0, cliques: 0, vendas: v.vendas, faturamento: v.faturamento, liquido: v.liquido, funil: fun.extra[nivel] });
   const extras = [
     extra("sem_origem", "Sem origem (venda sem UTM)", atrib.semOrigem),
     extra("ambiguo", "Ambíguo (mesmo nome em mais de um anúncio)", atrib.ambiguo),
     extra("nao_identificada", "UTM que não bate com nenhum anúncio", atrib.naoIdentificada),
   ].filter((x) => x.vendas || x.faturamento || x.funil.visitas || x.funil.leads || x.funil.cliquesOferta);
   const impr = [...gastos.campanha.values()].reduce((s, x) => s + x.impressoes, 0), cli = [...gastos.campanha.values()].reduce((s, x) => s + x.cliques, 0);
-  const total = completar({ chave: "total", nivel: "total", ref: "total", nome: "Total", gasto: gastoTotal, impressoes: impr, cliques: cli, vendas: atrib.total.vendas, faturamento: atrib.total.faturamento, funil: fun.total });
+  const total = completar({ chave: "total", nivel: "total", ref: "total", nome: "Total", gasto: gastoTotal, impressoes: impr, cliques: cli, vendas: atrib.total.vendas, faturamento: atrib.total.faturamento, liquido: atrib.total.liquido, funil: fun.total });
   return { linhas, extras, total, atribuidas: atrib };
 }
 
@@ -309,7 +321,7 @@ export function urlComParametros(base: string, parametros: string): string {
 export const parametrosSemId = (campanha: string) => `utm_source=instagram&utm_medium=anuncio&utm_campaign=${encodeURIComponent(campanha)}&utm_content={{ad.name}}&utm_term={{adset.name}}`;
 
 // ---------- últimos 7 dias de cada campanha/conjunto/anúncio (cartão ao passar o mouse no nome, 07/12/2026)
-export interface DiaHistorico { dia: string; vendas: number; faturamento: number; gasto: number }
+export interface DiaHistorico { dia: string; vendas: number; faturamento: number; liquido: number; gasto: number }
 /** Dia a dia (de `ate` − 6 até `ate`) de vendas, faturamento e gasto, por "nivel:ref". Mesmas regras de atribuição da tabela. */
 export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights: Record<Nivel, InsightDia[]>, ate: string, dias = 7): Map<string, DiaHistorico[]> {
   const de = somarDias(ate, -(dias - 1));
@@ -318,17 +330,17 @@ export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights
   const pegar = (nivel: Nivel, ref: string, dia: string) => {
     const k = `${nivel}:${ref}`;
     let l = mapa.get(k);
-    if (!l) { l = lista.map((d) => ({ dia: d, vendas: 0, faturamento: 0, gasto: 0 })); mapa.set(k, l); }
+    if (!l) { l = lista.map((d) => ({ dia: d, vendas: 0, faturamento: 0, liquido: 0, gasto: 0 })); mapa.set(k, l); }
     return l[lista.indexOf(dia)];
   };
   const atrib = atribuirVendas(vendas, est, de, ate);
   atrib.consideradas.forEach((v, i) => {
     const o = atrib.origens[i]; const dia = String(v.data ?? "").slice(0, 10);
     if (!lista.includes(dia)) return;
-    const sinal = v.tipo === "reembolso" ? -1 : 1; const valor = Math.abs(Number(v.valor) || 0);
+    const sinal = v.tipo === "reembolso" ? -1 : 1; const valor = Math.abs(Number(v.valor) || 0), liq = liquidoDaLinha(v, valor);
     for (const [nivel, ref] of [["campanha", o.campanha_ref], ["conjunto", o.conjunto_ref], ["anuncio", o.anuncio_ref]] as const) {
       if (!ref) continue;
-      const x = pegar(nivel, ref, dia); x.vendas += sinal; x.faturamento += sinal * valor;
+      const x = pegar(nivel, ref, dia); x.vendas += sinal; x.faturamento += sinal * valor; x.liquido += sinal * liq;
     }
   });
   for (const nivel of ["campanha", "conjunto", "anuncio"] as const) for (const i of insights[nivel] ?? []) if (lista.includes(i.dia)) pegar(nivel, i.ref, i.dia).gasto += +i.gasto || 0;

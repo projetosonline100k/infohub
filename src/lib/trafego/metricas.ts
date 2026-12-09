@@ -2,7 +2,7 @@
 // Cada métrica sai dos mesmos números brutos da linha, então a linha de total usa a mesma conta (sem média de médias).
 import type { Funil } from "./atribuicao";
 
-export interface BaseMetrica { gasto: number; impressoes: number; cliques: number; vendas: number; faturamento: number; funil: Funil }
+export interface BaseMetrica { gasto: number; impressoes: number; cliques: number; vendas: number; faturamento: number; liquido: number; funil: Funil }
 export type Formato = "moeda" | "numero" | "pct" | "vezes";
 export type GrupoMetrica = "Resultado" | "Anúncio (Meta)" | "Funil do quiz";
 export interface Metrica {
@@ -15,13 +15,14 @@ const div = (a: number, b: number) => (b > 0 ? a / b : null);
 
 export const METRICAS: Metrica[] = [
   { id: "gasto", rotulo: "Gastos", grupo: "Resultado", formato: "moeda", ajuda: "Valor gasto na Meta", valor: (b) => b.gasto },
-  { id: "faturamento", rotulo: "Faturamento", grupo: "Resultado", formato: "moeda", ajuda: "Vendas atribuídas", valor: (b) => b.faturamento },
-  { id: "lucro", rotulo: "Lucro", grupo: "Resultado", formato: "moeda", ajuda: "Faturamento − gasto", valor: (b) => b.faturamento - b.gasto, cor: "lucro" },
+  { id: "faturamento", rotulo: "Faturamento", grupo: "Resultado", formato: "moeda", ajuda: "Vendas atribuídas (preço pago pelo cliente)", valor: (b) => b.faturamento },
+  { id: "liquido", rotulo: "Líquido", grupo: "Resultado", formato: "moeda", ajuda: "Faturamento menos a taxa da plataforma (o que cai na conta)", valor: (b) => b.liquido },
+  { id: "lucro", rotulo: "Lucro", grupo: "Resultado", formato: "moeda", ajuda: "Líquido (já sem a taxa da Kiwify) − gasto", valor: (b) => b.liquido - b.gasto, cor: "lucro" },
   { id: "vendas", rotulo: "Vendas", grupo: "Resultado", formato: "numero", ajuda: "Vendas aprovadas", valor: (b) => b.vendas },
   { id: "cpa", rotulo: "CPA", grupo: "Resultado", formato: "moeda", ajuda: "Custo por venda", valor: (b) => div(b.gasto, b.vendas) },
-  { id: "roas", rotulo: "ROAS", grupo: "Resultado", formato: "vezes", ajuda: "Faturamento ÷ gasto", valor: (b) => div(b.faturamento, b.gasto) },
-  { id: "roi", rotulo: "ROI", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ gasto", valor: (b) => div(b.faturamento - b.gasto, b.gasto), cor: "lucro" },
-  { id: "margem", rotulo: "Margem", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ faturamento", valor: (b) => div(b.faturamento - b.gasto, b.faturamento), cor: "lucro" },
+  { id: "roas", rotulo: "ROAS", grupo: "Resultado", formato: "vezes", ajuda: "Líquido ÷ gasto", valor: (b) => div(b.liquido, b.gasto) },
+  { id: "roi", rotulo: "ROI", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ gasto", valor: (b) => div(b.liquido - b.gasto, b.gasto), cor: "lucro" },
+  { id: "margem", rotulo: "Margem", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ faturamento", valor: (b) => div(b.liquido - b.gasto, b.faturamento), cor: "lucro" },
   { id: "ticket", rotulo: "Ticket médio", grupo: "Resultado", formato: "moeda", ajuda: "Faturamento ÷ vendas", valor: (b) => div(b.faturamento, b.vendas) },
 
   { id: "impressoes", rotulo: "Impressões", grupo: "Anúncio (Meta)", formato: "numero", ajuda: "Vezes que o anúncio apareceu", valor: (b) => b.impressoes },
@@ -49,9 +50,9 @@ export const COLUNAS_PADRAO = ["gasto", "faturamento", "lucro", "vendas", "cpa",
 
 /** Soma os números brutos de várias linhas (para a linha de total e os cartões). */
 export function somarBase(linhas: BaseMetrica[]): BaseMetrica {
-  const t: BaseMetrica = { gasto: 0, impressoes: 0, cliques: 0, vendas: 0, faturamento: 0, funil: { visitas: 0, comecaram: 0, terminaram: 0, leads: 0, cliquesOferta: 0, compraram: 0 } };
+  const t: BaseMetrica = { gasto: 0, impressoes: 0, cliques: 0, vendas: 0, faturamento: 0, liquido: 0, funil: { visitas: 0, comecaram: 0, terminaram: 0, leads: 0, cliquesOferta: 0, compraram: 0 } };
   for (const l of linhas) {
-    t.gasto += l.gasto; t.impressoes += l.impressoes; t.cliques += l.cliques; t.vendas += l.vendas; t.faturamento += l.faturamento;
+    t.gasto += l.gasto; t.impressoes += l.impressoes; t.cliques += l.cliques; t.vendas += l.vendas; t.faturamento += l.faturamento; t.liquido += l.liquido;
     for (const k of Object.keys(t.funil) as (keyof Funil)[]) t.funil[k] += l.funil[k];
   }
   return t;

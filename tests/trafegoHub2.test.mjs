@@ -24,8 +24,16 @@ test('lucro líquido: taxa, imposto, outros custos por dia e reembolso', () => {
   assert.equal(r.lucro, 245 - 50 - 40);
   assert.ok(Math.abs(r.margem - 155 / 300) < 1e-9);
   assert.ok(Math.abs(r.roi - 155 / (50 + 40 + 15 + 40)) < 1e-9);
-  assert.equal(r.roas, 6); assert.equal(r.cpa, 25); assert.equal(r.ticketMedio, 200);
+  assert.equal(r.roas, 245 / 50); assert.equal(r.cpa, 25);   // ROAS sobre a receita líquida assert.equal(r.ticketMedio, 200);
   assert.equal(r.reembolsosN, 1); assert.equal(r.reembolsosValor, 100); assert.equal(r.pctReembolso, 0.25);
+});
+
+test('líquido da Kiwify vira a taxa exata da venda (a % cadastrada só vale para quem não traz líquido)', () => {
+  const dados = [ev({ plataforma: 'kiwify', valor: 67, liquido_centavos: '5849' }), ev({ valor: 100 })];
+  const r = p.calcularResumo(p.preparar(dados, AGORA), { taxaPct: 10, impostoPct: 0, outrosDia: 0 }, 150, '2026-11-20', '2026-11-20');
+  assert.ok(Math.abs(r.taxas - (8.51 + 10)) < 1e-9);
+  assert.ok(Math.abs(r.receitaLiquida - (58.49 + 90)) < 1e-9);
+  assert.ok(Math.abs(r.lucro - (58.49 + 90 - 150)) < 1e-9);
 });
 
 test('custos zerados e sem gasto da Meta: nada de NaN, lucro/ROAS viram null', () => {
@@ -127,7 +135,7 @@ test('vendas ao vivo: mais novas primeiro, sem telefone/e-mail, origem pelo anú
   assert.equal(todas.find((x) => x.status === 'abandono').comprador, '—');
 });
 
-const linha = (nome, o) => a.completar({ chave: `anuncio:${nome}`, nivel: 'anuncio', ref: nome, nome, gasto: 0, impressoes: 0, cliques: 0, vendas: 0, faturamento: 0, funil: a.funilZero(), ...o });
+const linha = (nome, o) => a.completar({ chave: `anuncio:${nome}`, nivel: 'anuncio', ref: nome, nome, gasto: 0, impressoes: 0, cliques: 0, vendas: 0, faturamento: 0, funil: a.funilZero(), ...o, liquido: o.liquido ?? o.faturamento ?? 0 });
 test('ranking de criativos: ordena, destaca os melhores e quem gasta sem vender', () => {
   const ls = [
     linha('A', { gasto: 100, vendas: 5, faturamento: 500 }), linha('B', { gasto: 100, vendas: 2, faturamento: 150 }), linha('C', { gasto: 300, vendas: 0 }),
