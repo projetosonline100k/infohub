@@ -25,3 +25,13 @@ test('colunas salvas: ignora id inválido e repetido; vazio volta ao padrão', (
   assert.deepEqual(t.colunasValidas([]), t.COLUNAS_PADRAO);
   assert.deepEqual(t.colunasValidas('lixo'), t.COLUNAS_PADRAO);
 });
+
+test('ROI de mercado: (líquido − gasto) ÷ gasto; entra uma vez nas colunas salvas, depois do ROAS', () => {
+  const b = { gasto: 100, impressoes: 0, cliques: 0, vendas: 2, faturamento: 134, liquido: 116.98, funil: { visitas: 0, comecaram: 0, terminaram: 0, leads: 0, cliquesOferta: 0, compraram: 0 } };
+  assert.ok(Math.abs(t.METRICA.roi.valor(b) - 0.1698) < 1e-9);
+  assert.equal(t.METRICA.roi.valor({ ...b, gasto: 0 }), null);
+  assert.ok(t.COLUNAS_PADRAO.includes('roi'));
+  assert.deepEqual(t.incluirNova(['gasto', 'roas', 'cpc'], 'roi', 'roas'), ['gasto', 'roas', 'roi', 'cpc']);
+  assert.deepEqual(t.incluirNova(['gasto'], 'roi', 'roas'), ['gasto', 'roi']);
+  assert.deepEqual(t.incluirNova(['roi', 'gasto'], 'roi', 'roas'), ['roi', 'gasto']);
+});

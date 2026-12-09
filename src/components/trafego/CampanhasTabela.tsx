@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react"
 import { AlertTriangle, ArrowDownUp, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
-import { METRICA, METRICAS, colunasValidas, somarBase, type GrupoMetrica, type Metrica } from "@/lib/trafego/metricas";
+import { METRICA, METRICAS, colunasValidas, incluirNova, somarBase, type GrupoMetrica, type Metrica } from "@/lib/trafego/metricas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { brl, nf } from "./formato";
@@ -175,7 +175,11 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
   const [ordem, setOrdem] = useState<{ campo: string; desc: boolean }>({ campo: "gasto", desc: true });
-  const [colunas, setColunasEstado] = useState<string[]>(() => { try { return colunasValidas(JSON.parse(localStorage.getItem("trafego:colunas") ?? "null")); } catch { return colunasValidas(null); } });
+  const [colunas, setColunasEstado] = useState<string[]>(() => {
+    let c: string[]; try { c = colunasValidas(JSON.parse(localStorage.getItem("trafego:colunas") ?? "null")); } catch { c = colunasValidas(null); }
+    if (!localStorage.getItem("trafego:colunas-roi")) { localStorage.setItem("trafego:colunas-roi", "1"); c = incluirNova(c, "roi", "roas"); localStorage.setItem("trafego:colunas", JSON.stringify(c)); }
+    return c;
+  });
   const setColunas = (c: string[]) => { const v = colunasValidas(c); setColunasEstado(v); localStorage.setItem("trafego:colunas", JSON.stringify(v)); };
   const cols = colunas.map((id) => METRICA[id]);
   const { ehNova, marcar: marcarVistas } = useVendasVistas();

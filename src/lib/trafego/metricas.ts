@@ -21,7 +21,7 @@ export const METRICAS: Metrica[] = [
   { id: "vendas", rotulo: "Vendas", grupo: "Resultado", formato: "numero", ajuda: "Vendas aprovadas", valor: (b) => b.vendas },
   { id: "cpa", rotulo: "CPA", grupo: "Resultado", formato: "moeda", ajuda: "Custo por venda", valor: (b) => div(b.gasto, b.vendas) },
   { id: "roas", rotulo: "ROAS", grupo: "Resultado", formato: "vezes", ajuda: "Líquido ÷ gasto", valor: (b) => div(b.liquido, b.gasto) },
-  { id: "roi", rotulo: "ROI", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ gasto", valor: (b) => div(b.liquido - b.gasto, b.gasto), cor: "lucro" },
+  { id: "roi", rotulo: "ROI", grupo: "Resultado", formato: "pct", ajuda: "Retorno sobre o investimento: (líquido − gasto) ÷ gasto. 0% = empatou; 100% = dobrou o dinheiro", valor: (b) => div(b.liquido - b.gasto, b.gasto), cor: "lucro" },
   { id: "margem", rotulo: "Margem", grupo: "Resultado", formato: "pct", ajuda: "Lucro ÷ faturamento", valor: (b) => div(b.liquido - b.gasto, b.faturamento), cor: "lucro" },
   { id: "ticket", rotulo: "Ticket médio", grupo: "Resultado", formato: "moeda", ajuda: "Faturamento ÷ vendas", valor: (b) => div(b.faturamento, b.vendas) },
 
@@ -46,7 +46,7 @@ export const METRICAS: Metrica[] = [
   { id: "visitaVenda", rotulo: "Visita → venda", grupo: "Funil do quiz", formato: "pct", ajuda: "Vendas ÷ visitas", valor: (b) => div(b.vendas, b.funil.visitas) },
 ];
 export const METRICA = Object.fromEntries(METRICAS.map((m) => [m.id, m])) as Record<string, Metrica>;
-export const COLUNAS_PADRAO = ["gasto", "faturamento", "lucro", "vendas", "cpa", "roas", "cpc", "ctr", "leads", "custoLead", "ic", "custoIc"];
+export const COLUNAS_PADRAO = ["gasto", "faturamento", "lucro", "vendas", "cpa", "roas", "roi", "cpc", "ctr", "leads", "custoLead", "ic", "custoIc"];
 
 /** Soma os números brutos de várias linhas (para a linha de total e os cartões). */
 export function somarBase(linhas: BaseMetrica[]): BaseMetrica {
@@ -62,4 +62,10 @@ export function somarBase(linhas: BaseMetrica[]): BaseMetrica {
 export function colunasValidas(ids: unknown): string[] {
   const l = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === "string" && x in METRICA))] : [];
   return l.length ? l : [...COLUNAS_PADRAO];
+}
+/** Coluna que virou padrão depois (09/12/2026: ROI): entra uma vez nas colunas já salvas, logo depois de `depoisDe`. */
+export function incluirNova(ids: string[], nova: string, depoisDe: string): string[] {
+  if (ids.includes(nova)) return ids;
+  const i = ids.indexOf(depoisDe);
+  return i < 0 ? [...ids, nova] : [...ids.slice(0, i + 1), nova, ...ids.slice(i + 1)];
 }
