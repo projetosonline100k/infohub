@@ -969,3 +969,8 @@ html.jarvis-window #root {
 .quiz-skin .qs-cl .qs-sub { font-size: 14px; line-height: 1.35; margin-bottom: 4px !important; }
 .quiz-skin .qs-cl-pilha { margin: 8px 10px 12px; padding-top: 12px; }
 .quiz-skin .qs-cl-bt { margin-top: 0; }
+
+/* Espelho com curva de evolução (V3, 06/12) */
+.quiz-skin .qs-espelho-curva { width: 100%; border: 1px solid rgba(0,0,0,.08); border-radius: 16px; padding: 12px 12px 8px; text-align: left; }
+.quiz-skin .qs-espelho-curva p { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; opacity: .65; margin-bottom: 4px; }
+.quiz-skin .qs-espelho-curva small { display: block; margin-top: 2px; font-size: 11.5px; opacity: .6; text-align: center; }

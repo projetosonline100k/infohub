@@ -117,6 +117,24 @@
 .qs-plano .qp-capa-fotos .qp-sub { margin-top: -3px; font-size: 12.5px; }
 .qs-plano .qp-capa-fotos .qp-grade img, .qs-plano .qp-capa-fotos .qp-grande { aspect-ratio: 4 / 3; object-position: 50% 25%; }
 .qs-plano .qp-capa-fotos .qp-legenda { gap: 6px; padding: 6px 7px; font-size: 12.5px; line-height: 1.2; }
+/* Abertura com foto grande: a foto encolhe conforme a altura do celular para o botão aparecer sem rolar */
+.qs-plano .qp-capa-foto { gap: 9px; }
+.qs-plano .qp-capa-foto .qp-capa h1 { font-size: 21px; }
+.qs-plano .qp-capa-foto .qp-capa p { margin-top: 7px; font-size: 13.5px; }
+.qs-plano .qp-pilulas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.qs-plano .qp-pilulas > * { padding: 6px 13px; border-radius: 99px; background: var(--rosa); color: #fff; font-size: 12.5px; font-weight: 800; }
+.qs-plano .qp-pilulas > * + * { background: var(--tinta); }
+.qs-plano .qp-retrato { position: relative; justify-self: center; width: min(100%, clamp(213px, calc((100dvh - 332px) * 1.064), 425px)); aspect-ratio: 1000 / 940; margin-bottom: -9px; }
+.qs-plano .qp-retrato > img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.qs-plano .qp-etiqueta { position: absolute; left: -4px; bottom: 14%; display: grid; padding: 7px 13px; border-radius: 99px; background: #fff; box-shadow: 0 6px 18px rgba(3,7,18,.16); text-align: left; line-height: 1.15; }
+.qs-plano .qp-etiqueta b { color: var(--tinta); font-size: 13px; font-weight: 900; }
+.qs-plano .qp-etiqueta small { color: var(--cinza); font-size: 10.5px; font-weight: 700; }
+.qs-plano .qp-balao { position: absolute; right: -2px; bottom: 2%; z-index: 1; padding: 6px 11px; border: 2px solid #fff; border-radius: 99px; background: var(--rosa); box-shadow: 0 6px 18px rgba(3,7,18,.2); color: #fff; font-size: 11.5px; font-weight: 900; }
+.qs-plano .qp-capa-foto .qs-cta { position: relative; z-index: 1; }
+.qs-plano .qp-apoio { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; list-style: none; margin: 0; padding: 0; color: var(--cinza); font-size: 11.5px; font-weight: 700; }
+.qs-plano .qp-apoio em { font-style: normal; }
+.qs-plano .qp-apoio li { display: flex; align-items: center; gap: 4px; }
+.qs-plano .qp-apoio svg { width: 11px; height: 11px; color: #16a34a; }
 /* Abertura com Reels lado a lado */
 .qs-plano .qp-reels-capa { text-align: center; gap: 14px; }
 .qs-plano .qp-reels { display: flex; justify-content: center; align-items: center; padding: 6px 0; }
@@ -135,3 +153,14 @@
   .qs-plano .qp-reels figure:nth-child(2) { max-width: 124px; }
   .qs-plano .qp-reels-capa .qp-chamada { font-size: 18px; }
 }
+
+/* Análise: por que acontece e o que reforçar (V3, 06/12) */
+.qs-plano .qp-porque { display: grid; gap: 12px; margin-top: 8px; padding-top: 18px; border-top: 1px solid #f3dfe8; text-align: left; }
+.qs-plano .qp-porque img { width: 100%; border-radius: 14px; }
+.qs-plano .qp-porque .qp-texto { text-align: left; }
+.qs-plano .qp-fonte { font-size: 12px; color: #6b7280; }
+.qs-plano .qp-reforcos { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.qs-plano .qp-reforcos li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; }
+.qs-plano .qp-reforcos li > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(236,72,153,.1); font-size: 20px; }
+.qs-plano .qp-reforcos b { display: block; font-size: 15px; line-height: 1.25; }
+.qs-plano .qp-reforcos small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #6b7280; }

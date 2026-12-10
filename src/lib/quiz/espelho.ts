@@ -1,5 +1,5 @@
 /** Uma versão da tela "espelho": a transformação ligada à opção que a pessoa marcou. `hoje` → `chegar` é opcional; `imagem` substitui o `icone`. */
-export interface VersaoEspelho { icone?: string; imagem?: string; titulo: string; texto?: string; hoje?: string; chegar?: string; como?: string }
+export interface VersaoEspelho { icone?: string; imagem?: string; titulo: string; texto?: string; hoje?: string; chegar?: string; como?: string; /** A imagem aparece depois do texto (como prova), não no topo. */ imagem_depois?: boolean; /** Gráfico de curva (ilustração do plano): `pontos` com rótulo (dia), valor relativo e legenda. */ curva?: { titulo: string; pontos: { rotulo: string; valor: number; legenda?: string }[]; aqui?: string; nota?: string } }
 /** `opcoes` segue a ordem das opções da pergunta `pergunta`. */
 export interface ConfigEspelho { pergunta: string; opcoes: VersaoEspelho[]; fecho?: string; botao?: string }
 

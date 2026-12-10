@@ -8,7 +8,7 @@ import "./ofertaVitrine.css";
 
 type Texto = (p: { caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string }) => ReactNode;
 
-export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsapp }: { e: EstruturaQuiz; T: Texto; editar: boolean; botao: (rotulo?: string) => ReactNode; video?: ReactNode; depoimentos?: ReactNode; whatsapp?: ReactNode }) {
+export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsapp, escolhas = {} }: { escolhas?: Record<string, number>; e: EstruturaQuiz; T: Texto; editar: boolean; botao: (rotulo?: string) => ReactNode; video?: ReactNode; depoimentos?: ReactNode; whatsapp?: ReactNode }) {
   const o = e.oferta!, v = o.vitrine!, b = "oferta.vitrine";
   const rico = (s?: string) => negritoEmPartes(s ?? "").map((p, i) => (p.forte ? <strong key={i}>{p.texto}</strong> : <span key={i}>{p.texto}</span>));
   const [antes, destaque, depois] = separarDestaque(o.titulo ?? "", v.destaque);
@@ -87,6 +87,30 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
         }}><T caminho="oferta.cta_texto" valor={o.cta_texto} /></button>}
         <p className="ov-desce"><T caminho={`${b}.chamada`} valor={v.chamada} /><ChevronDown /></p>
       </header>
+
+      {v.plano_personalizado && (() => {
+        const pp = v.plano_personalizado, k = escolhas[pp.pergunta], op = typeof k === "number" ? pp.opcoes[k] : undefined, c = `${b}.plano_personalizado`;
+        if (!editar && !op) return null;
+        return (editar ? pp.opcoes.map((_, i) => i) : [k as number]).map((i) => (
+          <section key={i} className="ov-porque ov-plano">
+            <T caminho={`${c}.titulo`} valor={pp.titulo} as="h2" />
+            {pp.abertura && <p className="ov-porque-abre">{editar ? <T caminho={`${c}.abertura`} valor={pp.abertura} /> : rico(pp.abertura)}</p>}
+            <ul>
+              {pp.opcoes[i].itens.map((item, j) => (
+                <li key={j}>
+                  <i aria-hidden>{item.icone}</i>
+                  <div>
+                    <T caminho={`${c}.opcoes.${i}.itens.${j}.titulo`} valor={item.titulo} as="h3" />
+                    <T caminho={`${c}.opcoes.${i}.itens.${j}.texto`} valor={item.texto} as="p" />
+                  </div>
+                  {item.imagem && <img className="ov-plano-img" src={item.imagem} alt="" loading="lazy" draggable={false} />}
+                </li>
+              ))}
+            </ul>
+            {pp.fecho && <p className="ov-porque-fecho">{editar ? <T caminho={`${c}.fecho`} valor={pp.fecho} /> : rico(pp.fecho)}</p>}
+          </section>
+        ));
+      })()}
 
       {!o.video_depois_do_preco && secaoVideo}
 

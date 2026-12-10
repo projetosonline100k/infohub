@@ -285,7 +285,7 @@ export interface EstruturaQuiz {
   visual?: VisualQuiz;
   /** Perguntas de estilo "escala" (15/11): "velocimetro" = meio-círculo com ponteiro arrastável; sem isso, a trilha reta. */
   escala_visual?: "velocimetro";
-  intro?: { titulo?: string; subtitulo?: string; botao?: string; rodape?: string; imagem?: string; imagem_nota?: string; credenciais?: string[]; pular?: boolean; /** Visual "plano": abertura com três Reels lado a lado e uma frase acima do botão. */ reels?: { imagem: string; video?: string; perfil?: string }[]; chamada?: string };
+  intro?: { titulo?: string; subtitulo?: string; botao?: string; rodape?: string; imagem?: string; imagem_nota?: string; credenciais?: string[]; pular?: boolean; /** Visual "plano": abertura com três Reels lado a lado e uma frase acima do botão. */ reels?: { imagem: string; video?: string; perfil?: string }[]; chamada?: string; /** Visual "plano": abertura com a foto grande de quem ensina, selos sobre a foto, botão e itens embaixo. Passa na frente de `reels`. */ capa?: { foto: string; selo_titulo?: string; selo_texto?: string; balao?: string; pilulas?: string[]; checks?: string[] } };
   perguntas: PerguntaQuiz[];
   perfis: PerfilQuiz[];
   /** Resultado "Índice de Leitor" (V3, 22/11): nota de 0 a 10 no anel + perfil pela faixa da nota + cartões de benefício. Quando existe, manda no perfil (ignora os pontos). Textos aceitam {resposta:id}, {falta} e **negrito**. */
@@ -437,16 +437,24 @@ function comNome(texto: string, nome?: string): string {
     .replace(/(^|[.!?…]\s*)\{nome\}\s*,?\s*(\S)/gu, (_t, antes: string, letra: string) => antes + letra.toLocaleUpperCase("pt-BR"))
     .replace(/\s*,?\s*\{nome\}/g, "");
 }
-export function preencher(texto: string | undefined, e: EstruturaQuiz, escolhas: Record<string, number>, perfil: PerfilQuiz | null, nome?: string, numeros: Record<string, number> = {}): string {
+export function preencher(texto: string | undefined, e: EstruturaQuiz, escolhas: Record<string, number>, perfil: PerfilQuiz | null, nome?: string, numeros: Record<string, number> = {}, marcadas: Record<string, number[]> = {}): string {
   if (!texto) return "";
   return preencherNumeros(comNome(texto, nome), e.perguntas, numeros)
     .replace(/\{perfil\}/g, perfil?.nome ?? "")
     .replace(/\{falta\}/g, () => { const n = notaDoIndice(e, escolhas); return n == null ? "" : String(Math.max(0, (e.indice?.max ?? 10) - n)); })
     .replace(/\b1 pontos\b/g, "1 ponto")   // "Faltam só 1 ponto" (singular, como no HTML)
-    .replace(/\{resposta:([\w-]+)\}/g, (_, id: string) => {
+    // {desejos:id} → o "resumo" de até 3 opções marcadas numa pergunta "escolha quantas quiser", juntas com vírgula e "e".
+    .replace(/\{desejos:([\w-]+)\}/g, (_, id: string) => {
+      const q = e.perguntas.find((p) => p.id === id);
+      const marcou = marcadas[id]?.length ? marcadas[id] : escolhas[id] !== undefined ? [escolhas[id]] : [];
+      const lista = marcou.slice(0, 3).map((k) => q?.opcoes[k]?.resumo).filter((x): x is string => !!x);
+      return lista.length ? new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(lista) : "";
+    })
+    // {resposta:id|texto padrão}: sem resposta, vale o texto depois da barra.
+    .replace(/\{resposta:([\w-]+)(?:\|([^}]*))?\}/g, (_, id: string, padrao?: string) => {
       const q = e.perguntas.find((p) => p.id === id);
       const o = q?.opcoes[escolhas[id]];
-      if (!o) return "";
+      if (!o) return padrao ?? "";
       return o.resumo ?? o.texto.charAt(0).toLowerCase() + o.texto.slice(1);
     });
 }

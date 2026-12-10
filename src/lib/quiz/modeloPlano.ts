@@ -10,7 +10,9 @@ export interface PlanoPagina {
 }
 export interface ConfigCarrossel { imagens: { url: string; legenda?: string }[] }
 /** Análise com medidor: a nota é a soma das notas das respostas; `niveis` em ordem crescente de `ate`. */
-export interface ConfigAnalise { rotulo_nota: string; subtitulo?: string; niveis: { ate: number; nome: string; descricao?: string; icone?: string }[] }
+/** Parte de baixo da análise: por que a dificuldade acontece e o que reforçar. `opcoes` segue a ordem das opções da pergunta `pergunta`. */
+export interface PorqueAnalise { pergunta: string; titulo?: string; opcoes: { titulo: string; texto: string; /** Fonte da pesquisa, em linha pequena. */ fonte?: string; /** Imagem de prova (ex.: notícia), opcional. */ imagem?: string; reforcos_titulo?: string; reforcos: { icone?: string; titulo: string; texto?: string }[] }[]; fecho?: string }
+export interface ConfigAnalise { rotulo_nota: string; subtitulo?: string; niveis: { ate: number; nome: string; descricao?: string; icone?: string }[]; porque?: PorqueAnalise }
 
 /** Onde o marcador fica na régua, de 6% a 94% (nunca colado na ponta). */
 export function posicaoNaRegua(nota: number, teto: number): number {

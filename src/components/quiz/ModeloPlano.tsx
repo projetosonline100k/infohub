@@ -21,6 +21,27 @@ export function TopoPlano({ foto, progresso, onVoltar }: { foto?: string; progre
   );
 }
 
+/** Abertura com foto grande (`intro.capa`): título, frase, pílulas, foto com selos, botão e itens de apoio. Cabe numa tela só. */
+export function CapaFoto({ intro, continuar, T, f, editar }: Base & { intro: NonNullable<EstruturaQuiz["intro"]>; continuar: ReactNode }) {
+  const c = intro.capa!;
+  return (
+    <div className="qp-pergunta qp-capa-foto">
+      <div className="qp-capa">
+        <h1>{editar ? <T caminho="intro.titulo" valor={intro.titulo} /> : grifar(f(intro.titulo))}</h1>
+        <T caminho="intro.subtitulo" valor={intro.subtitulo} as="p" />
+      </div>
+      {!!c.pilulas?.length && <div className="qp-pilulas">{c.pilulas.map((p, k) => <T key={k} caminho={`intro.capa.pilulas.${k}`} valor={p} />)}</div>}
+      <div className="qp-retrato">
+        <img src={c.foto} alt="" draggable={false} />
+        {c.selo_titulo && <div className="qp-etiqueta"><T caminho="intro.capa.selo_titulo" valor={c.selo_titulo} as="b" /><T caminho="intro.capa.selo_texto" valor={c.selo_texto} as="small" /></div>}
+        {c.balao && <T caminho="intro.capa.balao" valor={c.balao} className="qp-balao" />}
+      </div>
+      {continuar}
+      {!!c.checks?.length && <ul className="qp-apoio">{c.checks.map((t, k) => <li key={k}><Check strokeWidth={4} aria-hidden /><T caminho={`intro.capa.checks.${k}`} valor={t} as="em" /></li>)}</ul>}
+    </div>
+  );
+}
+
 /** Abertura com Reels lado a lado (`intro.reels`): título, três vídeos curtos e o botão. O do meio fica na frente. */
 export function CapaReels({ intro, continuar, T, f, editar }: Base & { intro: NonNullable<EstruturaQuiz["intro"]>; continuar: ReactNode }) {
   return (
@@ -132,7 +153,7 @@ function Galeria({ imagens }: { imagens: { url: string; legenda?: string }[] }) 
   );
 }
 
-export function AnalisePlano({ t, base, nota, teto, T, f, continuar }: Base & { t: TelaQuiz; base: string; nota: number; teto: number; continuar: ReactNode }) {
+export function AnalisePlano({ t, base, nota, teto, T, f, continuar, escolhas = {}, editar }: Base & { t: TelaQuiz; base: string; nota: number; teto: number; continuar: ReactNode; escolhas?: Record<string, number> }) {
   const a = t.analise!;
   const atual = a.niveis.findIndex((n) => nota <= n.ate);
   const i = atual < 0 ? a.niveis.length - 1 : atual;
@@ -151,6 +172,23 @@ export function AnalisePlano({ t, base, nota, teto, T, f, continuar }: Base & { 
         <div className="qp-pontas"><small>Começando</small><small>Avançando</small></div>
       </div>
       <T caminho={`${base}.texto`} valor={t.texto} mostrar={f(t.texto)} as="p" className="qp-texto" />
+      {a.porque && (editar ? a.porque.opcoes.map((_, k) => k) : [escolhas[a.porque.pergunta]].filter((k): k is number => typeof k === "number" && !!a.porque!.opcoes[k])).map((k) => {
+        const x = a.porque!.opcoes[k], c = `${base}.analise.porque.opcoes.${k}`;
+        return (
+          <section key={k} className="qp-porque">
+            <T caminho={`${c}.titulo`} valor={x.titulo} as="h3" className="qp-h3" />
+            {x.imagem && <img src={x.imagem} alt="" loading="lazy" draggable={false} />}
+            <T caminho={`${c}.texto`} valor={x.texto} as="p" className="qp-texto" />
+            {(x.fonte || editar) && <T caminho={`${c}.fonte`} valor={x.fonte} as="small" className="qp-fonte" />}
+            <h3 className="qp-h3">{x.reforcos_titulo ?? "O que reforçar no seu treino"}</h3>
+            <ul className="qp-reforcos">
+              {x.reforcos.map((r, j) => (
+                <li key={j}><span aria-hidden>{r.icone}</span><div><T caminho={`${c}.reforcos.${j}.titulo`} valor={r.titulo} as="b" />{(r.texto || editar) && <T caminho={`${c}.reforcos.${j}.texto`} valor={r.texto} as="small" />}</div></li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
       {continuar}
     </div>
   );

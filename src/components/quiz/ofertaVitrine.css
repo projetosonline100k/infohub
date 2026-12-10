@@ -77,3 +77,7 @@
 .quiz-skin .ov .ov-preco.ov-so-botao { border: 0; background: none; box-shadow: none; padding: 0; }
 .quiz-skin .ov .ov-barra.ov-barra-so-botao { grid-template-columns: 1fr; }
 .quiz-skin .ov .ov-usuarios { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 12px; font-size: 15px; font-weight: 800; color: rgb(var(--ov-c)); } .quiz-skin .ov .ov-usuarios svg { width: 19px; height: 19px; flex: none; }
+
+/* Plano personalizado da oferta: imagem do app embaixo de cada item (06/12) */
+.quiz-skin .ov .ov-plano li { grid-template-columns: 42px 1fr; }
+.quiz-skin .ov .ov-plano .ov-plano-img { grid-column: 1 / -1; width: 100%; max-height: 220px; object-fit: cover; object-position: top; border-radius: 12px; margin-top: 4px; }

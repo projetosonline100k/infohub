@@ -14,7 +14,7 @@ import { beneficiosDoIndice } from "@/lib/quiz/indice";
 import { faixaDoNumero, limitesDoNumero, listaEmTexto, livrosEm12Meses, resumosPorSemana, textoDoNumero } from "@/lib/quiz/numeros";
 import { comDadosDoLead } from "@/lib/quiz/utm";
 import { comCupom } from "@/lib/quiz/saida";
-import { AnalisePlano, CapaReels, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
+import { AnalisePlano, CapaFoto, CapaReels, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
 import { DemoApp } from "./DemoApp";
 import { OfertaVitrine } from "./OfertaVitrine";
 import { VideoVsl } from "./VideoVsl";
@@ -134,6 +134,8 @@ function NomeLetras({ valor, cor, escuro, suave, aoMudar }: { valor: string; cor
 }
 
 interface Ctx {
+  /** Preenche {resposta:id}, {nome} etc. nos textos da oferta (só fora do editor). */
+  preencher?: (t: string) => string;
   editar: boolean; mostrarFaltas: boolean; cor: string; escuro: boolean;
   mudarTexto: (caminho: string, valor: string) => void;
   mudarImagem: (caminho: string, arquivo: File | null) => void;
@@ -155,7 +157,7 @@ const QuizCtx = createContext<Ctx>({ editar: false, mostrarFaltas: false, cor: "
 function Txt({ caminho, valor, mostrar, as: Tag = "span", className }: {
   caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string;
 }) {
-  const { editar, mudarTexto } = useContext(QuizCtx);
+  const { editar, mudarTexto, preencher: preencherTexto } = useContext(QuizCtx);
   if (editar) {
     return (
       <Tag contentEditable suppressContentEditableWarning title="Clique para editar"
@@ -167,7 +169,8 @@ function Txt({ caminho, valor, mostrar, as: Tag = "span", className }: {
       </Tag>
     );
   }
-  const t = mostrar ?? valor;
+  const bruto = mostrar ?? valor;
+  const t = bruto && preencherTexto ? preencherTexto(bruto) : bruto;
   return t ? <Tag className={cn("whitespace-pre-line", className)}>{comGrifo(t)}</Tag> : null;
 }
 
@@ -1020,7 +1023,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   const [perfilSalto, setPerfilSalto] = useState<string | null>(null);   // perfil do resultado escolhido no mapa (modo teste)
   const perfil = useMemo(() => (perfilFixo ? e.perfis.find((p) => p.id === perfilFixo) ?? null : (perfilSalto && e.perfis.find((p) => p.id === perfilSalto)) || calcularPerfil(e, escolhas)), [e, escolhas, perfilFixo, perfilSalto]);
   const iPerfil = perfil ? e.perfis.findIndex((p) => p.id === perfil.id) : -1;
-  const f = (t?: string) => preencher(t, e, escolhas, perfil, contato.nome, numeros);
+  const f = (t?: string) => preencher(t, e, escolhas, perfil, contato.nome, numeros, marcadas);
   const v3 = !!e.indice;   // quiz V3 (Índice de Leitor): abertura, perguntas, captura e resultado no visual novo
   const temTelaResultado = telas.some((t) => t.tipo === "resultado");
   const laminaVideo = !!(e.oferta?.video_antes && e.oferta.video?.url && ofertaMensalUnica(e));
@@ -1091,6 +1094,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
   const [cadastrado, setCadastrado] = useState(false);
   const fecharCompra = useCallback(() => setCompra(null), []);
   const ctx: Ctx = {
+    preencher: editar ? undefined : f,
     editar, mostrarFaltas: !!teste, cor, escuro, botao: v?.botao ? { fundo: v.botao, texto: v.botao_texto ?? "#010F24" } : undefined, skin: !!v?.cartao, podeEnviar: !!onImagem && !!onMudar,
     aoClicarOferta: (plano) => evento.current?.("cta", undefined, plano),
     linkDeCompra: editar ? undefined : (u) => comDadosDoLead(u, { nome: contato.nome, email: contato.email, whatsapp: contato.whatsapp }),
@@ -1259,7 +1263,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             <button type="button" onClick={() => setPos((p) => Math.min(passos.length - 1, p + 1))} disabled={pos >= passos.length - 1} className="flex items-center gap-1 disabled:opacity-40">Próxima<ArrowRight className="h-3 w-3" /></button>
           </div>
         )}
-        {modeloPlano ? (passo.tipo !== "fim" && <TopoPlano foto={v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
+        {modeloPlano ? (passo.tipo !== "fim" && !(passo.tipo === "intro" && e.intro?.capa) && <TopoPlano foto={v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
         : amostraCheia ? null : passo.tipo !== "intro" && passo.tipo !== "fim" && fasesInfo ? (
           <BarraFases fases={fasesInfo.nomes} atual={faseAtual} frac={fracFase} cor={cor} escuro={escuro} comemorar={e.fases_comemorar !== false} vturb={e.progresso === "vturb"} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />
         ) : skin && v3 && passo.tipo === "pergunta" ? (
@@ -1293,10 +1297,13 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
         {/* Tela cheia: a pergunta começa sempre na mesma altura (título fixo, imagem abaixo dele);
             abertura, respiro e "analisando" ficam no centro da tela. */}
         <div key={emConversa ? "conversa" : pos} className={cn(ENTRA, telaCheia && (passo.tipo === "pergunta" ? "mt-[2dvh] w-full" : "my-auto w-full"))}>
-          {passo.tipo === "intro" && modeloPlano && !!e.intro?.reels?.length && (
+          {passo.tipo === "intro" && modeloPlano && !!e.intro?.capa && (
+            <CapaFoto intro={e.intro} T={Txt} f={f} editar={editar} continuar={botaoSeguir(<Txt caminho="intro.botao" valor={e.intro.botao || "Começar"} />)} />
+          )}
+          {passo.tipo === "intro" && modeloPlano && !e.intro?.capa && !!e.intro?.reels?.length && (
             <CapaReels intro={e.intro} T={Txt} f={f} editar={editar} continuar={botaoSeguir(<Txt caminho="intro.botao" valor={e.intro.botao || "Começar"} />)} />
           )}
-          {passo.tipo === "intro" && !(modeloPlano && !!e.intro?.reels?.length) && (
+          {passo.tipo === "intro" && !(modeloPlano && (e.intro?.capa || e.intro?.reels?.length)) && (
             <div className={cn("space-y-5 py-4 text-center", skin && "qs-intro")}>
               <Img caminho="intro.imagem" url={e.intro?.imagem} nota={e.intro?.imagem_nota} redonda className="mx-auto h-24 w-24" />
               <Txt caminho="intro.titulo" valor={e.intro?.titulo || titulo} as="h1" className={cn("block text-3xl font-extrabold leading-tight sm:text-4xl", skin && "qs-h1")} />
@@ -1645,7 +1652,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             if (t.tipo === "carrossel") return <CarrosselPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
             if (t.tipo === "analise" && t.analise) {
               const nota = perguntas.reduce((s, x) => s + (x.opcoes[escolhas[x.id]]?.nota ?? 0), 0);
-              return <AnalisePlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} nota={nota} teto={e.indice?.teto ?? 7} continuar={botaoSeguir(t.botao || "Continuar")} />;
+              return <AnalisePlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} nota={nota} escolhas={escolhas} teto={e.indice?.teto ?? 7} continuar={botaoSeguir(t.botao || "Continuar")} />;
             }
             if (t.espelho) {
               const escolhida = versaoDoEspelho(t.espelho, escolhas);
@@ -1793,7 +1800,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
                     video={e.oferta.video?.url ? <div className="mt-6 space-y-3"><h3 className="text-lg font-extrabold">{e.oferta.video.titulo ?? "Veja por dentro do app"}</h3><VideoVsl url={e.oferta.video.url} poster={e.oferta.video.poster} /></div> : undefined}
                     virada={(() => { const t = telas.find((x) => x.espelho?.pergunta === "trava"); return versaoDoEspelho(t?.espelho, escolhas)?.v ?? (e.oferta.plano.virada_de ? versaoDoEspelho(e.oferta.plano.virada_de, escolhas)?.v : undefined); })()}
                     whatsapp={e.oferta.whatsapp ? <DuvidaWhatsapp w={e.oferta.whatsapp} /> : undefined} />
-                : e.oferta?.vitrine ? <OfertaVitrine e={e} T={Txt} editar={editar}
+                : e.oferta?.vitrine ? <OfertaVitrine e={e} T={Txt} editar={editar} escolhas={escolhas}
                     botao={(rotulo) => <Botao href={e.oferta!.cta_url}>{rotulo || e.oferta!.cta_texto}</Botao>}
                     video={e.oferta.video?.url ? <VideoVsl url={e.oferta.video.url} poster={e.oferta.video.poster} /> : undefined}
                     depoimentos={<PrintsDepoimentos o={e.oferta!} />}
@@ -1964,7 +1971,7 @@ function DesafioTela({ d, t, base, f, suave, onSeguir }: { d: NonNullable<TelaQu
 // Tela de respiro (dado, frase, prova social) ou de apresentação do especialista.
 // Tela "espelho": mostra a transformação ligada à resposta da pessoa. No editor aparecem todas as versões, para editar cada uma.
 function EspelhoTela({ c, escolhida, base, onSeguir }: { c: ConfigEspelho; escolhida: { i: number; v: VersaoEspelho } | null; base: string; onSeguir: () => void }) {
-  const { editar } = useContext(QuizCtx);
+  const { editar, cor } = useContext(QuizCtx);
   const versoes = editar || !escolhida ? c.opcoes.map((v, i) => ({ v, i })) : [escolhida];
   return (
     <div className="qs-espelho">
@@ -1972,7 +1979,7 @@ function EspelhoTela({ c, escolhida, base, onSeguir }: { c: ConfigEspelho; escol
         const k = `${base}.espelho.opcoes.${i}`;
         return (
           <div key={i} className="qs-espelho-versao">
-            {v.imagem ? <img src={v.imagem} alt="" draggable={false} className="qs-espelho-img" /> : v.icone && <div className="qs-espelho-icone" aria-hidden>{v.icone}</div>}
+            {v.imagem && !v.imagem_depois ? <img src={v.imagem} alt="" draggable={false} className="qs-espelho-img" /> : !v.imagem && v.icone && <div className="qs-espelho-icone" aria-hidden>{v.icone}</div>}
             <Txt caminho={`${k}.titulo`} valor={v.titulo} as="h2" className="block" />
             {(v.texto || editar) && <TxtNegrito caminho={`${k}.texto`} valor={v.texto} as="p" className="qs-espelho-texto block" />}
             {(v.hoje || v.chegar) && (
@@ -1982,6 +1989,8 @@ function EspelhoTela({ c, escolhida, base, onSeguir }: { c: ConfigEspelho; escol
                 <div className="qs-espelho-chegar"><small>Você depois</small><b aria-hidden>🤩</b><Txt caminho={`${k}.chegar`} valor={v.chegar} as="p" className="block" /><i aria-hidden /></div>
               </div>
             )}
+            {v.curva && <div className="qs-espelho-curva"><p>{v.curva.titulo}</p><GraficoCurva barras={v.curva.pontos} aqui={v.curva.aqui} cor={cor} /><small>{v.curva.nota}</small></div>}
+            {v.imagem && v.imagem_depois && <img src={v.imagem} alt="" draggable={false} className="qs-espelho-img" />}
             {(v.como || editar) && <TxtNegrito caminho={`${k}.como`} valor={v.como} as="p" className="qs-espelho-como block" />}
           </div>
         );

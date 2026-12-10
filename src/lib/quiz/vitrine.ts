@@ -22,6 +22,8 @@ export interface ConfigVitrine {
   /** Identidade visual só da oferta (ex.: oferta escura num quiz claro). */ visual?: VisualQuiz;
   /** Seção "por que funciona", entre o vídeo e os recursos. `abertura` e `fecho` aceitam **negrito**. */
   porque?: SecaoExplicada;
+  /** "Seu plano personalizado está pronto": logo abaixo do topo. `opcoes` segue a ordem das opções da pergunta `pergunta`; cada item pode ter uma imagem do app. */
+  plano_personalizado?: { pergunta: string; titulo: string; abertura?: string; opcoes: { itens: { icone?: string; titulo: string; texto: string; imagem?: string }[] }[]; fecho?: string };
   /** "Como funciona o produto": mesmo formato do "por que funciona", e vem antes dele. */ como?: SecaoExplicada;
   /** `foco` = que altura da imagem mostrar no recorte, de 0 (topo) a 100. */
   recursos: { icone?: string; titulo: string; texto?: string; imagem?: string; foco?: number }[];
