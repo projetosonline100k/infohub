@@ -70,10 +70,23 @@ Deno.serve(async (req) => {
   const evento = interpretarWebhook(corpo);
   if (!evento) return json({ ok: true, ignorado: true });
 
-  const { data: gravadas, error } = await admin.from("vendas_plataforma_eventos").upsert(
+  const gravar = () => admin.from("vendas_plataforma_eventos").upsert(
     { ...evento, produto_id: webhook.produto_id, payload: corpo },
     { onConflict: "plataforma,transacao_id,tipo", ignoreDuplicates: true },
   ).select("id");
+  let { data: gravadas, error } = await gravar();
+  // 11/12/2026: order bump da Kiwify é outro produto e pode vir com o mesmo order_id da venda principal. Se o pedido já
+  // existe mas é de OUTRO produto, não é reenvio: grava como "<pedido>#<produto>" para o bump contar à parte.
+  const produtoKiwify = (corpo?.order ?? corpo)?.Product?.product_id;
+  if (!error && !gravadas?.length && evento.plataforma === "kiwify" && produtoKiwify) {
+    const { data: existente } = await admin.from("vendas_plataforma_eventos")
+      .select("payload").eq("plataforma", "kiwify").eq("transacao_id", evento.transacao_id).eq("tipo", evento.tipo).maybeSingle();
+    const produtoExistente = (existente?.payload?.order ?? existente?.payload)?.Product?.product_id;
+    if (produtoExistente && produtoExistente !== produtoKiwify) {
+      evento.transacao_id = `${evento.transacao_id}#${produtoKiwify}`;
+      ({ data: gravadas, error } = await gravar());
+    }
+  }
   if (error) {
     console.error("vendas-webhook:", error.message);
     return json({ erro: "falha ao gravar" }, 500);
