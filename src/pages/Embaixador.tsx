@@ -39,7 +39,7 @@ interface LinkE { id: string; titulo: string; destino: string; codigo: string }
 const dia = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 const dataHora = (d: string) => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-function Moldura({ children }: { children: React.ReactNode }) {
+export function Moldura({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
       <div className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
@@ -49,7 +49,7 @@ function Moldura({ children }: { children: React.ReactNode }) {
 }
 
 /** Entrar com e-mail e senha (ou criar a conta, quando vem de um convite). */
-function FormAcesso({ emailFixo, titulo, texto, permiteCriar, onEntrou }: { emailFixo?: string; titulo: string; texto: string; permiteCriar?: boolean; onEntrou: () => void | Promise<void> }) {
+export function FormAcesso({ emailFixo, titulo, texto, permiteCriar, onEntrou }: { emailFixo?: string; titulo: string; texto: string; permiteCriar?: boolean; onEntrou: () => void | Promise<void> }) {
   const [modo, setModo] = useState<"entrar" | "criar">(permiteCriar ? "criar" : "entrar");
   const [email, setEmail] = useState(emailFixo ?? "");
   const [senha, setSenha] = useState("");

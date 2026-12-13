@@ -27,6 +27,8 @@ const DocumentoCompartilhado = lazy(() => import("./pages/DocumentoCompartilhado
 const QuizPublico = lazy(() => import("./pages/QuizPublico"));
 const Embaixador = lazy(() => import("./pages/Embaixador"));
 const EmbaixadorConvite = lazy(() => import("./pages/Embaixador").then((m) => ({ default: m.EmbaixadorConvite })));
+const Expert = lazy(() => import("./pages/Expert"));
+const ExpertConvite = lazy(() => import("./pages/Expert").then((m) => ({ default: m.ExpertConvite })));
 const Carregando = () => <div className="min-h-screen bg-background" />;
 
 const queryClient = new QueryClient();
@@ -61,6 +63,9 @@ const App = () => (
           <Route path="/compartilhado/:token" element={<DocumentoCompartilhado />} />
           <Route path="/embaixador" element={<Embaixador />} />
           <Route path="/embaixador/convite/:token" element={<EmbaixadorConvite />} />
+          {/* Painel da expert (13/12/2026): login próprio por convite; só lê pelas funções expert_*. */}
+          <Route path="/painel" element={<Expert />} />
+          <Route path="/painel/convite/:token" element={<ExpertConvite />} />
           <Route path="/privacidade" element={<Privacidade />} />
           <Route path="/instagram/conectado" element={<InstagramConectado />} />
 

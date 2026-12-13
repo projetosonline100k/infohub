@@ -39,9 +39,11 @@ interface Props {
   funil: Funil; funilAnterior: Funil; de: string; ate: string; moeda: string;
   custos: Custos; custosDisponivel: boolean; salvarCustos: (c: Custos) => Promise<void>; atualizadoEm: number;
   visao: Visao; escolherVisao: (v: Visao) => void;
+  /** Painel da expert (13/12/2026): sem o bloco de editar custos. */
+  somenteLeitura?: boolean;
 }
 
-export function PainelResultados({ vendas, est, insights, temMeta, funil, funilAnterior, de, ate, moeda, custos, custosDisponivel, salvarCustos, atualizadoEm, visao, escolherVisao }: Props) {
+export function PainelResultados({ vendas, est, insights, temMeta, funil, funilAnterior, de, ate, moeda, custos, custosDisponivel, salvarCustos, atualizadoEm, visao, escolherVisao, somenteLeitura }: Props) {
   const [aba, setAba] = useState<Aba>("pagamento");
   const [campoUtm, setCampoUtm] = useState<CampoUtm>("utm_campaign");
   const [rascunho, setRascunho] = useState({ taxa: String(custos.taxaPct), imposto: String(custos.impostoPct), outros: String(custos.outrosDia) });
@@ -98,6 +100,7 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
 
       <HorarioEOfertas horas={horas} fluxo={fluxo} moeda={moeda} />
 
+      {!somenteLeitura && (
       <section className={`${painel} space-y-3 p-4`}>
         <div className="flex flex-wrap items-baseline gap-x-3"><h3 className="text-sm font-bold">Custos do projeto</h3><p className="text-xs text-white/45">Entram no lucro líquido. Taxa sobre as vendas aprovadas; imposto sobre o faturamento depois do reembolso; outros custos × dias do período.</p></div>
         <div className="flex flex-wrap items-end gap-3">
@@ -108,6 +111,7 @@ export function PainelResultados({ vendas, est, insights, temMeta, funil, funilA
         {!custosDisponivel && <p className="text-xs text-amber-200">A tabela de custos ainda não existe no banco (migração pendente): o que você digitar vale só nesta tela e some ao recarregar.</p>}
         {custos.taxaPct + custos.impostoPct + custos.outrosDia === 0 && <p className="text-xs text-white/45">Custos zerados: o lucro líquido por enquanto é só faturamento − gasto de anúncios.</p>}
       </section>
+      )}
 
       <section className={`${painel} space-y-3 p-4`}>
         <div className="flex flex-wrap items-center gap-1.5">
