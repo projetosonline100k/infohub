@@ -46,7 +46,7 @@ export type AbaTrafego = "resultados" | "criativos" | "paginas";
 const PERIODOS: { id: PeriodoId; r: string }[] = [{ id: "hoje", r: "Hoje" }, { id: "ontem", r: "Ontem" }, { id: "7d", r: "7 dias" }, { id: "30d", r: "30 dias" }];
 
 /** Tráfego e páginas da expert (13/12/2026): mesmas contas da aba Tráfego do dono, só leitura. */
-export function TrafegoExpert({ aba }: { aba: AbaTrafego }) {
+export function TrafegoExpert({ aba, previa }: { aba: AbaTrafego; previa?: string }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState("");
   const [lendo, setLendo] = useState(false);
@@ -56,11 +56,11 @@ export function TrafegoExpert({ aba }: { aba: AbaTrafego }) {
 
   const ler = useCallback(async () => {
     setLendo(true);
-    const { data, error } = await db.rpc("expert_dados", { p_dias: 62 });
+    const { data, error } = await db.rpc("expert_dados", { p_dias: 62, ...(previa ? { p_expert: previa } : {}) });
     setLendo(false);
     if (error) { setErro(error.message); return; }
     setErro(""); setDados(data as Dados); setAtualizadoEm(Date.now());
-  }, []);
+  }, [previa]);
   useEffect(() => { void ler(); const t = window.setInterval(() => { if (!document.hidden) void ler(); }, 120_000); return () => window.clearInterval(t); }, [ler]);
 
   const base = useMemo(() => {

@@ -47,7 +47,17 @@ export default function Expert() {
   const { session, loading } = useAuth();
   const [eu, setEu] = useState<Eu | null | undefined>(undefined);
   const [aba, setAba] = useState<Aba>(() => (localStorage.getItem("expert:aba") as Aba | null) ?? "resultados");
-  const carregar = useCallback(async () => { const { data } = await db.rpc("expert_eu"); setEu((data as Eu | null) ?? null); }, []);
+  const [previa, setPrevia] = useState<string | null>(null);   // dono vendo como a expert vê
+  const carregar = useCallback(async () => {
+    const { data } = await db.rpc("expert_eu");
+    if (data) { setPrevia(null); setEu(data as Eu); return; }
+    // Não é expert: se for dono de algum painel, abre a prévia do primeiro (mesma tela, com aviso).
+    const { data: meus } = await db.from("painel_expert").select("id").eq("ativo", true).order("criado_em").limit(1);
+    const id = (meus as { id: string }[] | null)?.[0]?.id;
+    if (!id) { setEu(null); return; }
+    const { data: dele } = await db.rpc("expert_eu", { p_expert: id });
+    setPrevia(dele ? id : null); setEu((dele as Eu | null) ?? null);
+  }, []);
   useEffect(() => { if (session) void carregar(); else setEu(undefined); }, [session, carregar]);
   const escolher = (a: Aba) => { setAba(a); localStorage.setItem("expert:aba", a); };
 
@@ -60,14 +70,16 @@ export default function Expert() {
     <div className="dark min-h-screen bg-[#070b14] text-white">
       <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6">
         <header className="flex flex-wrap items-center gap-3">
-          <div className="mr-auto"><h1 className="text-2xl font-bold">{eu.projeto}</h1><p className="text-sm text-white/50">Olá, {eu.nome.split(" ")[0]}! Aqui estão os números e as tarefas do projeto.</p></div>
-          <button type="button" onClick={() => void supabase.auth.signOut()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10"><LogOut className="h-3.5 w-3.5" />Sair</button>
+          <div className="mr-auto"><h1 className="text-2xl font-bold">{eu.projeto}</h1><p className="text-sm text-white/50">{previa ? `Painel da ${eu.nome.split(" ")[0]}` : `Olá, ${eu.nome.split(" ")[0]}! Aqui estão os números e as tarefas do projeto.`}</p></div>
+          {previa ? <Link to="/" className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10">Voltar ao Hub</Link>
+            : <button type="button" onClick={() => void supabase.auth.signOut()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10"><LogOut className="h-3.5 w-3.5" />Sair</button>}
         </header>
+        {previa && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-100">Você está vendo o painel como a {eu.nome.split(" ")[0]} vê. O que mudar nas atividades muda para ela também.</p>}
         <nav className="flex flex-wrap gap-2">
           {ABAS.map(([id, r, I]) => (
             <button key={id} type="button" onClick={() => escolher(id)} className={cn("inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold", aba === id ? "bg-sky-500 text-white" : "border border-white/15 text-white/70 hover:bg-white/10")}><I className="h-4 w-4" />{r}</button>))}
         </nav>
-        {aba === "atividades" ? <AtividadesExpert /> : <TrafegoExpert aba={aba} />}
+        {aba === "atividades" ? <AtividadesExpert previa={previa ?? undefined} /> : <TrafegoExpert aba={aba} previa={previa ?? undefined} />}
       </div>
     </div>
   );

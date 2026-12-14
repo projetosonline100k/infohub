@@ -59,6 +59,18 @@ DO $$ DECLARE j jsonb; id1 uuid; BEGIN
   PERFORM public.expert_atividade_apagar(id1);
   IF jsonb_array_length(public.expert_atividades()->'atividades') <> 0 THEN RAISE EXCEPTION 'não apagou'; END IF;
 END $$;
+-- prévia: o dono vê como a expert; outra conta não
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000e01',true);
+DO $$ BEGIN
+  IF public.expert_eu('10000000-0000-0000-0000-000000000e40')->>'projeto' <> 'PX' THEN RAISE EXCEPTION 'dono sem prévia'; END IF;
+  IF jsonb_array_length(public.expert_dados(30, '10000000-0000-0000-0000-000000000e40')->'vendas') <> 1 THEN RAISE EXCEPTION 'prévia com vendas erradas'; END IF;
+  IF public.expert_eu() IS NOT NULL THEN RAISE EXCEPTION 'dono virou expert sem pedir'; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000e03',true);
+DO $$ BEGIN
+  IF public.expert_eu('10000000-0000-0000-0000-000000000e40') IS NOT NULL THEN RAISE EXCEPTION 'outra conta abre a prévia'; END IF;
+  BEGIN PERFORM public.expert_atividades('10000000-0000-0000-0000-000000000e40'); RAISE EXCEPTION 'outra conta lê atividades pela prévia'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
 -- o dono desliga: acabou o acesso
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000e01',true);
 UPDATE public.painel_expert SET ativo = false WHERE id = '10000000-0000-0000-0000-000000000e40';

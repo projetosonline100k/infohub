@@ -24,7 +24,8 @@ function rotuloData(d: string) {
 }
 
 /** Quadro de atividades do projeto para a expert (13/12/2026): colunas do projeto, marcar como feito, criar, arrastar e editar. */
-export function AtividadesExpert() {
+export function AtividadesExpert({ previa }: { previa?: string } = {}) {
+  const px = useMemo(() => (previa ? { p_expert: previa } : {}), [previa]);
   const [colunas, setColunas] = useState<Coluna[]>([]);
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
   const [abrir, setAbrir] = useState<Tarefa | null>(null);
@@ -34,20 +35,20 @@ export function AtividadesExpert() {
   const [verFeitas, setVerFeitas] = useState(false);
 
   const ler = useCallback(async () => {
-    const { data, error } = await db.rpc("expert_atividades");
+    const { data, error } = await db.rpc("expert_atividades", px);
     if (error) { toast.error(error.message); return; }
     const j = data as { colunas: Coluna[]; atividades: Tarefa[] };
     setColunas(j.colunas); setTarefas(j.atividades);
-  }, []);
+  }, [px]);
   useEffect(() => { void ler(); const t = window.setInterval(() => { if (!document.hidden) void ler(); }, 60_000); return () => window.clearInterval(t); }, [ler]);
 
   const salvar = useCallback(async (p: Record<string, unknown>, otimista?: (l: Tarefa[]) => Tarefa[]) => {
     if (otimista) setTarefas((l) => (l ? otimista(l) : l));
-    const { error } = await db.rpc("expert_atividade_salvar", { p });
+    const { error } = await db.rpc("expert_atividade_salvar", { p, ...px });
     if (error) toast.error(error.message);
     await ler();
     return !error;
-  }, [ler]);
+  }, [ler, px]);
 
   const fim = colunas.find((c) => c.conclusao);
   const abertas = colunas.filter((c) => !c.conclusao);
@@ -114,7 +115,7 @@ export function AtividadesExpert() {
 
       {abrir && <Detalhe t={abrir} colunas={colunas} onFechar={() => setAbrir(null)}
         onSalvar={async (p) => { const ok = await salvar({ id: abrir.id, ...p }); if (ok) setAbrir(null); }}
-        onApagar={async () => { if (!(await confirmar(`Apagar “${abrir.titulo}”?`, { botao: "Apagar" }))) return; const { error } = await db.rpc("expert_atividade_apagar", { p_id: abrir.id }); if (error) toast.error(error.message); setAbrir(null); await ler(); }} />}
+        onApagar={async () => { if (!(await confirmar(`Apagar “${abrir.titulo}”?`, { botao: "Apagar" }))) return; const { error } = await db.rpc("expert_atividade_apagar", { p_id: abrir.id, ...px }); if (error) toast.error(error.message); setAbrir(null); await ler(); }} />}
     </div>
   );
 }
