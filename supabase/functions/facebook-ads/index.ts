@@ -7,8 +7,11 @@
 // POST /recursos    (JWT) {conta_ref} → páginas, contas do Instagram e pixels (para criar anúncio).
 // POST /sync        (JWT) {conta_ref, dias} → campanhas, conjuntos, anúncios e números por dia.
 // POST /acao        (JWT) {conta_ref, tipo, …} → status | orcamento | criar_campanha | criar_conjunto | criar_anuncio.
+// POST /regras      (x-dalila-chave; pg_cron 00:00 de Brasília) {simular?} → regras automáticas de trafego_regras (ver _shared/regrasTrafego.ts).
 // POST /criativo    (JWT) {conta_ref, tipo, nome, arquivo_url} → envia a imagem/vídeo à Meta e guarda em ads_criativos.
 // O token fica só em facebook_conexoes (sem acesso pelo app). Tudo que gasta dinheiro nasce PAUSADO; ligar exige teto diário na conta e cabe nele.
+import { decidirEscala, donosDaVerba } from "../_shared/regrasTrafego.ts";
+import { aplicarUtmHerdada, hojeBrasilia, somarDias, type InsightDia, type Nivel, type VendaTrafego } from "../_shared/trafegoAtribuicao.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { CTAS, ESCOPOS, GRAPH, STATUS_VALIDOS, centavos, num, payloadAnuncio, payloadCampanha, payloadConjunto, payloadCriativo, podeLigar, reais, resultadoDaLinha, verbaAtiva, type ItemOrcamento } from "../_shared/facebookAds.ts";
@@ -301,6 +304,71 @@ async function enviarCriativo(req: Request, admin: Admin, supabaseUrl: string) {
   }
 }
 
+// ---------------------------------------------------------------- regras automáticas (14/12/2026)
+const COLUNAS_VENDA = "transacao_id, tipo, valor, data, utm_source, utm_medium, utm_campaign, utm_content, utm_term, utm_atribuida, atribuicao, liquido_centavos:payload->Commissions->>my_commission";
+async function rodarRegras(req: Request, admin: Admin) {
+  const { data: chaveOk } = await admin.rpc("dalila_chave_ok", { p_chave: req.headers.get("x-dalila-chave") ?? "" });
+  if (!chaveOk) return json({ error: "não autorizado" }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  const simular = corpo.simular === true;
+  const { data: regras } = await admin.from("trafego_regras").select("*").eq("ativa", true).eq("tipo", "escalar");
+  const hoje = hojeBrasilia();
+  const saida: unknown[] = [];
+  for (const rg of regras ?? []) {
+    const ref = rg.conta_ref as string;
+    try {
+      const ctx = await conta(admin, rg.user_id, ref);
+      if (!ctx) throw new ErroMeta("Conta não encontrada ou conexão com o Facebook vencida.");
+      if (!simular || corpo.sync === true) await sincronizar(admin, rg.user_id, ref, rg.dias + 2);
+      const de = somarDias(hoje, -rg.dias - 1);
+      const [camp, conj, anu, ins, acs, prods] = await Promise.all([
+        admin.from("ads_campanhas").select("campanha_ref, nome, status_efetivo, orcamento_diario").eq("conta", ref),
+        admin.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, orcamento_diario").eq("conta_ref", ref),
+        admin.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome").eq("conta_ref", ref),
+        admin.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques").eq("conta_ref", ref).gte("dia", de).limit(50000),
+        admin.from("ads_acoes").select("acao, alvo, detalhe, criado_em").eq("conta_ref", ref).eq("ok", true).in("acao", ["verba", "criar_campanha", "criar_conjunto"]).gte("criado_em", `${somarDias(hoje, -30)}T00:00:00Z`).limit(5000),
+        admin.from("produtos_cliente").select("id").eq("cliente_id", rg.cliente_id),
+      ]);
+      const ids = (prods.data ?? []).map((p: Admin) => p.id);
+      const { data: vs } = ids.length ? await admin.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", ids).gte("data", de).limit(20000) : { data: [] };
+      const campanhas = (camp.data ?? []).map((x: Admin) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const conjuntos = (conj.data ?? []).map((x: Admin) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const anuncios = (anu.data ?? []).map((x: Admin) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref }));
+      const insights: Record<Nivel, InsightDia[]> = { campanha: [], conjunto: [], anuncio: [] };
+      for (const x of (ins.data ?? []) as Admin[]) insights[x.nivel as Nivel]?.push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques });
+      const ultimaMudanca: Record<string, string> = {};
+      for (const a of (acs.data ?? []) as Admin[]) {
+        const nivel = a.detalhe?.nivel ?? (a.acao === "criar_campanha" ? "campanha" : "conjunto");
+        const k = `${nivel}:${a.alvo}`;
+        if (!ultimaMudanca[k] || a.criado_em > ultimaMudanca[k]) ultimaMudanca[k] = a.criado_em;
+      }
+      const vendas = ((vs ?? []) as VendaTrafego[]).filter((v) => v.tipo !== "reembolso").map(aplicarUtmHerdada);
+      const decisoes = decidirEscala({ regra: { dias: rg.dias, aumento_pct: +rg.aumento_pct, teto_verba: rg.teto_verba != null ? +rg.teto_verba : null }, hoje, donos: donosDaVerba(campanhas, conjuntos), est: { campanhas, conjuntos, anuncios }, insights, vendas, ultimaMudanca });
+      for (const d of decisoes) {
+        if (!d.subir || simular) continue;
+        const { camp: c2, conj: j2 } = await orcamentos(admin, ref);
+        const troca = (l: ItemOrcamento[]) => l.map((i) => (i.nivel === d.alvo.nivel && i.ref === d.alvo.ref ? { ...i, orcamento_diario: d.novo! } : i));
+        const v = podeLigar(ctx.conta.limite_diario, d.alvo.nivel === "campanha" ? verbaAtiva(troca(c2), j2) : verbaAtiva(c2, troca(j2)));
+        if (!v.ok) { d.subir = false; d.motivo = v.motivo!; await registrar(admin, rg.user_id, ref, "verba_recusada", d.alvo.ref, { nivel: d.alvo.nivel, valor: d.novo, regra: rg.id }, v.motivo); continue; }
+        try {
+          await graph(d.alvo.ref, ctx.token, { corpo: { daily_budget: String(centavos(d.novo!)) } });
+        } catch (e) { d.subir = false; d.motivo = `Meta: ${(e as Error).message}`; await registrar(admin, rg.user_id, ref, "verba", d.alvo.ref, { nivel: d.alvo.nivel, valor: d.novo, regra: rg.id }, d.motivo); continue; }
+        if (d.alvo.nivel === "campanha") await admin.from("ads_campanhas").update({ orcamento_diario: d.novo }).eq("conta", ref).eq("campanha_ref", d.alvo.ref);
+        else await admin.from("ads_conjuntos").update({ orcamento_diario: d.novo }).eq("conta_ref", ref).eq("conjunto_ref", d.alvo.ref);
+        await registrar(admin, rg.user_id, ref, "verba", d.alvo.ref, { nivel: d.alvo.nivel, valor: d.novo, antes: d.alvo.orcamento, regra: rg.id, motivo: d.motivo, dias: d.dias });
+      }
+      const resumo = decisoes.map((d) => ({ nivel: d.alvo.nivel, ref: d.alvo.ref, nome: d.alvo.nome, verba: d.alvo.orcamento, subiu: d.subir && !simular, novo: d.novo ?? null, motivo: d.motivo, dias: d.dias }));
+      if (!simular) await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: true, hoje, decisoes: resumo } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, nome: rg.nome, hoje, simular, decisoes: resumo });
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (!simular) await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: false, hoje, erro: msg } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, erro: msg });
+    }
+  }
+  return json({ ok: true, saida });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const url = new URL(req.url);
@@ -313,6 +381,7 @@ serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   const rota = url.pathname.split("/").filter(Boolean).pop();
   try {
+    if (rota === "regras") return await rodarRegras(req, admin);
     if (rota === "link") return await gerarLink(req, admin, supabaseUrl);
     if (rota === "acao") return await acao(req, admin, supabaseUrl);
     if (rota === "criativo") return await enviarCriativo(req, admin, supabaseUrl);

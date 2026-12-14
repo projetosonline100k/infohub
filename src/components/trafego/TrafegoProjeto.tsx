@@ -243,6 +243,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       else if (a.acao === "verba") {
         const para = Number(a.detalhe?.valor), de = a.detalhe?.antes ?? ultimaVerba.get(k) ?? null;
         texto = de != null && Number.isFinite(de) ? `Verba ${brl(de, moeda)} → ${brl(para, moeda)}` : `Verba para ${brl(para, moeda)}`;
+        if (a.detalhe?.regra) texto += " (regra automática)";
         if (Number.isFinite(para)) ultimaVerba.set(k, para);
       } else texto = "Criou pelo Hub";
       const l = mapa.get(k) ?? []; l.unshift({ quando: a.criado_em, acao: a.acao, texto }); mapa.set(k, l);
