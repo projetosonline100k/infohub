@@ -225,7 +225,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       </section>
       {whatsapp}
 
-      {!editar && <div className={semPreco ? "ov-barra ov-barra-so-botao" : "ov-barra"} data-on={barra}>{!semPreco && <div><small>{v.barra_rotulo ?? "Acesso por 1 ano"}</small><b>{parcela}</b></div>}{botao(semPreco ? rotuloPlanos : v.botao_curto)}</div>}
+      {/* 14/12, Davi: sem barra flutuante de compra — ela induzia o clique sem a pessoa ver os preços. */}
     </div>
   );
 }
