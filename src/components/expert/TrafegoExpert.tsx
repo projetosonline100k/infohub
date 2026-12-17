@@ -8,6 +8,7 @@ import {
   type EventoSimples, type InsightDia, type LeadSimples, type Nivel, type PeriodoId,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
+import { eventosDasSessoes, type SessaoQuiz } from "@/lib/trafego/sessoes";
 import { separarRobos } from "@/lib/quiz/robos";
 import { PainelResultados, lerVisao, gravarVisao, type Visao as VisaoCaixa } from "@/components/trafego/PainelResultados";
 import { RankingCriativos } from "@/components/trafego/RankingCriativos";
@@ -25,21 +26,8 @@ interface Dados {
   anuncios: { ref: string; nome: string; conjunto_ref: string; campanha_ref: string; status: string | null; miniatura: string | null }[];
   insights: (InsightDia & { nivel: Nivel })[];
   quizzes: { slug: string; status: string; variante_de: string | null; pular_intro: boolean }[];
-  /** Uma linha por sessão do quiz: s = sessão, t = 1º evento, v = visitou, u = UTM da visita, p = passo máximo, f = terminou, c = clicou na oferta. */
-  sessoes: { s: string; t: string; v: boolean; u: EventoSimples["utm"]; p: number | null; f: boolean; c: boolean }[];
+  sessoes: SessaoQuiz[];
   leads: LeadSimples[];
-}
-
-/** Remonta os eventos do quiz a partir do resumo por sessão (o funil e o filtro de robôs só olham isso). */
-function eventosDasSessoes(sessoes: Dados["sessoes"]): EventoSimples[] {
-  const l: EventoSimples[] = [];
-  for (const x of sessoes) {
-    if (x.v) l.push({ sessao: x.s, tipo: "visita", passo: -1, criado_em: x.t, utm: x.u ?? null });
-    if (x.p != null) l.push({ sessao: x.s, tipo: "passo", passo: x.p, criado_em: x.t });
-    if (x.f) l.push({ sessao: x.s, tipo: "fim", passo: 0, criado_em: x.t });
-    if (x.c) l.push({ sessao: x.s, tipo: "cta", passo: 0, criado_em: x.t });
-  }
-  return l;
 }
 
 export type AbaTrafego = "resultados" | "criativos" | "paginas";

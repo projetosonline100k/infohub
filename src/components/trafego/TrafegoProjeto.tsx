@@ -20,6 +20,7 @@ import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as Vi
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
+import { eventosDasSessoes, type SessaoQuiz } from "@/lib/trafego/sessoes";
 import { separarRobos } from "@/lib/quiz/robos";
 
 const db = supabase as unknown as SupabaseClient;
@@ -131,7 +132,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const quizIds = quizList.map((q) => q.id);
     const [vs, ev, ld] = await Promise.all([
       prodIds.current.length ? db.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", prodIds.current).gte("data", de).order("recebido_em", { ascending: false }).limit(20000) : Promise.resolve({ data: [] }),
-      quizIds.length ? paginar<any>((a, b) => db.from("quiz_eventos").select("sessao, tipo, passo, criado_em, utm").in("quiz_id", quizIds).gte("criado_em", `${de}T00:00:00Z`).order("criado_em", { ascending: false }).order("id").range(a, b)) : Promise.resolve({ data: [] }),
+      quizIds.length ? db.rpc("trafego_sessoes", { p_cliente: clienteId, p_de: de }) : Promise.resolve({ data: [] }),
       quizIds.length ? paginar<any>((a, b) => db.from("quiz_respostas").select("criada_em, utm").in("quiz_id", quizIds).gte("criada_em", `${de}T00:00:00Z`).order("criada_em").order("id").range(a, b)) : Promise.resolve({ data: [] }),
     ]);
     const publicado = quizList.find((q) => !q.variante_de && q.status === "publicado") ?? quizList.find((q) => !q.variante_de) ?? null;
@@ -139,7 +140,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta })),
       conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta_ref: string }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta_ref })),
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null; conta_ref: string }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura, conta: x.conta_ref })),
-      insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
+      insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos(eventosDasSessoes((ev.data ?? []) as SessaoQuiz[])).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
       acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
@@ -165,13 +166,13 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     setSincronizando(true);
     try {
       const tot = { campanhas: 0, conjuntos: 0, anuncios: 0 };
-      for (const c of selecionadas) {   // uma conta com problema não impede as outras
+      await Promise.all(selecionadas.map(async (c) => {   // contas em paralelo; uma com problema não impede as outras
         try {
           const velho = !c.sincronizada_em || Date.now() - Date.parse(c.sincronizada_em) > 24 * 3600_000;
           const r = await chamarFacebook<{ campanhas: number; conjuntos: number; anuncios: number }>("sync", { conta_ref: c.conta_ref, dias: velho ? 30 : 3 });
           tot.campanhas += r.campanhas; tot.conjuntos += r.conjuntos; tot.anuncios += r.anuncios;
         } catch (e) { toast.error(`Meta (${c.nome ?? c.conta_ref}): ${(e as Error).message}`); }
-      }
+      }));
       if (manual) toast.success(`Atualizado: ${tot.campanhas} campanhas, ${tot.conjuntos} conjuntos, ${tot.anuncios} anúncios`);
     } catch (e) { toast.error(`Meta: ${(e as Error).message}`); }
     try { await Promise.all([lerContas(), lerDados()]); } finally { setSincronizando(false); }
