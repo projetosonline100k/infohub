@@ -164,3 +164,10 @@
 .qs-plano .qp-reforcos li > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(236,72,153,.1); font-size: 20px; }
 .qs-plano .qp-reforcos b { display: block; font-size: 15px; line-height: 1.25; }
 .qs-plano .qp-reforcos small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #6b7280; }
+
+/* Abertura Instalingo (17/12/2026, Davi): título grande, imagem única, subtítulo maior e botão, nessa ordem. Só vale para a imagem "abertura-imagem" (os outros quizzes não mudam). */
+.qs-plano .qp-capa-foto:has(.qp-retrato > img[src*="/quiz/abertura-imagem"]) .qp-capa { display: contents; }
+.qs-plano .qp-capa-foto:has(.qp-retrato > img[src*="/quiz/abertura-imagem"]) .qp-capa h1 { order: 0; font-size: 29px; line-height: 1.12; }
+.qs-plano .qp-capa-foto:has(.qp-retrato > img[src*="/quiz/abertura-imagem"]) .qp-retrato { order: 1; margin-bottom: 0; width: min(100%, clamp(200px, calc((100dvh - 440px) * 1.064), 425px)); }
+.qs-plano .qp-capa-foto:has(.qp-retrato > img[src*="/quiz/abertura-imagem"]) .qp-capa p { order: 2; margin-top: 0; font-size: 17px; line-height: 1.3; }
+.qs-plano .qp-capa-foto:has(.qp-retrato > img[src*="/quiz/abertura-imagem"]) > :not(.qp-retrato):not(.qp-capa) { order: 3; }
