@@ -13,6 +13,8 @@ import {
   type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
+import { diasRodando, donosDaVerba, situacaoEscala, textoSituacao, type SituacaoEscala } from "@/lib/trafego/regras";
+import { AutomacoesTrafego, type MudancaAuto, type RegraTrafego } from "./AutomacoesTrafego";
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
 import { CampanhasTabela, type Mudanca, type VendaNova } from "./CampanhasTabela";
@@ -77,6 +79,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const selecionadas = useMemo(() => { const u = contas.find((c) => c.conta_ref === contaSel); return u ? [u] : contas; }, [contas, contaSel]);
   const contaRefs = useMemo(() => selecionadas.map((c) => c.conta_ref), [selecionadas]);
   const refsChave = contaRefs.join(",");
+  const [regras, setRegras] = useState<RegraTrafego[]>([]);
   const conta = selecionadas[0] ?? null;
   const contaRef = conta?.conta_ref ?? "";
   const moeda = conta?.moeda ?? "BRL";
@@ -97,6 +100,16 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     setTodasContas(lista); setContas(lista.filter((x) => x.cliente_id === clienteId));
   }, [clienteId]);
   useEffect(() => { setStatus(null); setBase(null); void lerContas(); }, [lerContas]);
+
+  const lerRegras = useCallback(async () => {
+    const { data } = await db.from("trafego_regras").select("id, conta_ref, nome, tipo, dias, aumento_pct, teto_verba, ativa, ultima_execucao, ultimo_resultado").eq("cliente_id", clienteId).order("criado_em");
+    setRegras(((data ?? []) as RegraTrafego[]).map((r) => ({ ...r, aumento_pct: +r.aumento_pct, teto_verba: r.teto_verba != null ? +r.teto_verba : null })));
+  }, [clienteId]);
+  useEffect(() => { void lerRegras(); }, [lerRegras]);
+  const alterarRegra = async (id: string, p: Partial<Pick<RegraTrafego, "ativa" | "dias" | "aumento_pct" | "teto_verba">>) => {
+    const { error } = await db.from("trafego_regras").update(p).eq("id", id);
+    if (error) toast.error("Não consegui salvar a automação"); else { toast.success(p.ativa === undefined ? "Automação atualizada" : p.ativa ? "Automação ligada" : "Automação desligada"); await lerRegras(); }
+  };
 
   const lerVendas = useCallback(async () => {   // só as vendas: chamada pelo tempo real e a cada 30 s
     const ids = prodIds.current; if (!ids.length) return;
@@ -270,6 +283,43 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     }
     return mapa;
   }, [base, moeda]);
+  // ---------- automações (17/12/2026): onde cada campanha/conjunto está na regra, e há quantos dias roda
+  const regrasDaTela = useMemo(() => regras.filter((r) => contaRefs.includes(r.conta_ref)), [regras, contaRefs]);
+  const hoje = hojeBrasilia();
+  const situacoes = useMemo(() => {
+    const m = new Map<string, SituacaoEscala & { regraId: string }>();
+    if (!base) return m;
+    const ultimaMudanca: Record<string, string> = {};
+    for (const a of base.acoes) {
+      if (!["verba", "criar_campanha", "criar_conjunto"].includes(a.acao) || !a.alvo) continue;
+      const k = `${a.detalhe?.nivel ?? (a.acao === "criar_campanha" ? "campanha" : "conjunto")}:${a.alvo}`;
+      if (!ultimaMudanca[k] || a.criado_em > ultimaMudanca[k]) ultimaMudanca[k] = a.criado_em;
+    }
+    const vendas = base.vendas.filter((v) => v.tipo !== "reembolso");
+    for (const r of regrasDaTela.filter((x) => x.ativa && x.tipo === "escalar")) {
+      const daConta = <T extends { conta: string }>(l: T[]) => l.filter((x) => x.conta === r.conta_ref);
+      const campanhas = daConta(base.campanhas), conjuntos = daConta(base.conjuntos), anuncios = daConta(base.anuncios);
+      const donos = donosDaVerba(campanhas.map((c) => ({ ...c, status: c.status })), conjuntos.map((c) => ({ ...c, status: c.status })));
+      for (const sit of situacaoEscala({ regra: { dias: r.dias, aumento_pct: r.aumento_pct, teto_verba: r.teto_verba }, hoje, donos, est: { campanhas, conjuntos, anuncios }, insights: base.insights, vendas, ultimaMudanca })) m.set(`${sit.dono.nivel}:${sit.dono.ref}`, { ...sit, regraId: r.id });
+    }
+    return m;
+  }, [base, regrasDaTela, hoje]);
+  const rodando = useMemo(() => (base ? diasRodando(base.insights, hoje, HISTORICO_DIAS) : new Map()), [base, hoje]);
+  const mudancasAuto = useMemo<MudancaAuto[]>(() => {
+    const nomes = new Map<string, string>([...(base?.campanhas ?? []), ...(base?.conjuntos ?? [])].map((x) => [x.ref, x.nome]));
+    return (base?.acoes ?? []).filter((a) => a.acao === "verba" && a.detalhe?.regra).slice(-5).reverse()
+      .map((a) => ({ quando: a.criado_em, nome: nomes.get(a.alvo) ?? a.alvo, texto: a.detalhe?.antes != null ? `${brl(a.detalhe.antes, moeda)} → ${brl(Number(a.detalhe.valor), moeda)}` : `para ${brl(Number(a.detalhe?.valor), moeda)}` }));
+  }, [base, moeda]);
+  const automacaoDe = (l: LinhaTrafego) => {
+    if (l.nivel !== "campanha" && l.nivel !== "conjunto" && l.nivel !== "anuncio") return null;
+    const r = rodando.get(`${l.nivel}:${l.ref}`);
+    const ativa = l.status === "ACTIVE";
+    const roda = r ? `${ativa ? "rodando há" : "rodou"} ${r.mais ? `${r.dias}+` : r.dias} dia${r.dias === 1 ? "" : "s"}` : null;
+    const sit = situacoes.get(`${l.nivel}:${l.ref}`);
+    const regra = sit ? regras.find((x) => x.id === sit.regraId) : undefined;
+    const t = sit && regra ? textoSituacao(sit, { dias: regra.dias, aumento_pct: regra.aumento_pct, teto_verba: regra.teto_verba }, hoje) : null;
+    return roda || t ? { rodando: roda, proxima: t?.curto ?? null, detalhe: t?.detalhe ?? null, tom: t?.tom ?? "neutro" } : null;
+  };
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -384,6 +434,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         </div>)}
     </div>
 
+    {visao !== "utm" && visao !== "criativos" && visao !== "funil" && regrasDaTela.length > 0 && <AutomacoesTrafego regras={regrasDaTela} situacoes={situacoes} mudancas={mudancasAuto} moeda={moeda} hoje={hoje} nomeConta={(ref) => contas.find((c) => c.conta_ref === ref)?.nome ?? ref} alterar={alterarRegra} />}
     {visao === "utm" ? <GeradorUtm urlQuiz={urlQuiz} nomeCampanha={nomeCampanha} />
       : !base ? <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-white/50" />
       : visao === "resultados" ? (
@@ -402,7 +453,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} automacaoDe={automacaoDe} />
       </>)}
   </>);
 }

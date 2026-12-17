@@ -23,6 +23,8 @@ interface Props {
   vendasDaLinha: Map<string, VendaNova[]>;
   /** "nivel:ref" → mudanças feitas (liga/pausa/verba), mais nova primeiro. */
   mudancas: Map<string, Mudanca[]>;
+  /** Há quantos dias roda e quando a próxima automação entra (null = nada a mostrar). */
+  automacaoDe?: (l: LinhaTrafego) => { rodando: string | null; proxima: string | null; detalhe: string | null; tom: "ok" | "espera" | "neutro" } | null;
 }
 export interface Mudanca { quando: string; acao: string; texto: string }
 const diaBr = (iso: string) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString().slice(0, 10);
@@ -170,7 +172,7 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha, mudancas }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha, mudancas, automacaoDe }: Props) {
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -338,7 +340,13 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                         <HoverCard openDelay={150} closeDelay={80}>
                           <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
                           <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
-                        </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}</div>
+                        </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}
+                        {(() => { const a = automacaoDe?.(l); return a ? (
+                          <p className="mt-0.5 text-xs leading-snug" title={a.detalhe ?? undefined}>
+                            {a.rodando && <span className="text-white/55">{a.rodando}</span>}
+                            {a.rodando && a.proxima && <span className="text-white/25"> · </span>}
+                            {a.proxima && <span className={cn("font-medium", a.tom === "ok" ? "text-emerald-300" : a.tom === "espera" ? "text-amber-200" : "text-white/50")}>🤖 {a.proxima}</span>}
+                          </p>) : null; })()}</div>
                     </div>
                   </td>
                   {nivel !== "anuncio" && (
