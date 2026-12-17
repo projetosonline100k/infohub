@@ -1263,7 +1263,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             <button type="button" onClick={() => setPos((p) => Math.min(passos.length - 1, p + 1))} disabled={pos >= passos.length - 1} className="flex items-center gap-1 disabled:opacity-40">Próxima<ArrowRight className="h-3 w-3" /></button>
           </div>
         )}
-        {modeloPlano ? (passo.tipo !== "fim" && !(passo.tipo === "intro" && e.intro?.capa) && <TopoPlano foto={v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
+        {modeloPlano ? (passo.tipo !== "fim" && !(passo.tipo === "intro" && e.intro?.capa && !e.intro.capa.completa) && <TopoPlano foto={passo.tipo === "intro" && e.intro?.capa?.completa ? undefined : v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
         : amostraCheia ? null : passo.tipo !== "intro" && passo.tipo !== "fim" && fasesInfo ? (
           <BarraFases fases={fasesInfo.nomes} atual={faseAtual} frac={fracFase} cor={cor} escuro={escuro} comemorar={e.fases_comemorar !== false} vturb={e.progresso === "vturb"} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />
         ) : skin && v3 && passo.tipo === "pergunta" ? (

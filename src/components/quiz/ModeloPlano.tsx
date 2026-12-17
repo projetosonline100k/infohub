@@ -36,7 +36,9 @@ export function CapaFoto({ intro, continuar, T, f, editar }: Base & { intro: Non
         {c.selo_titulo && <div className="qp-etiqueta"><T caminho="intro.capa.selo_titulo" valor={c.selo_titulo} as="b" /><T caminho="intro.capa.selo_texto" valor={c.selo_texto} as="small" /></div>}
         {c.balao && <T caminho="intro.capa.balao" valor={c.balao} className="qp-balao" />}
       </div>
+      {c.completa && !!intro.chamada && <T caminho="intro.chamada" valor={intro.chamada} mostrar={f(intro.chamada)} as="h2" className="qp-chamada" />}
       {continuar}
+      {c.completa && !!intro.rodape && <T caminho="intro.rodape" valor={intro.rodape} as="p" className="qp-sub" />}
       {!!c.checks?.length && <ul className="qp-apoio">{c.checks.map((t, k) => <li key={k}><Check strokeWidth={4} aria-hidden /><T caminho={`intro.capa.checks.${k}`} valor={t} as="em" /></li>)}</ul>}
     </div>
   );
