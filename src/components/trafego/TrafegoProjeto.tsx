@@ -30,14 +30,14 @@ const PERIODOS: { id: PeriodoId; r: string }[] = [{ id: "hoje", r: "Hoje" }, { i
 const HISTORICO_DIAS = 90;   // busca 90 dias de uma vez: o filtro de período troca na tela sem nova consulta
 
 interface Base {
-  campanhas: { ref: string; nome: string; status: string | null; orcamento: number | null }[];
-  conjuntos: { ref: string; nome: string; campanha_ref: string; status: string | null; orcamento: number | null }[];
-  anuncios: { ref: string; nome: string; conjunto_ref: string; campanha_ref: string; status: string | null; miniatura: string | null }[];
+  campanhas: { ref: string; nome: string; status: string | null; orcamento: number | null; conta: string }[];
+  conjuntos: { ref: string; nome: string; campanha_ref: string; status: string | null; orcamento: number | null; conta: string }[];
+  anuncios: { ref: string; nome: string; conjunto_ref: string; campanha_ref: string; status: string | null; miniatura: string | null; conta: string }[];
   insights: Record<Nivel, InsightDia[]>;
   vendas: EventoVenda[]; eventos: EventoSimples[]; leads: LeadSimples[];
   slugQuiz: string | null;
   minimoComecou: number;
-  acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string } | null; criado_em: string }[];
+  acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string; regra?: string } | null; criado_em: string }[];
 }
 
 /** Aba Tráfego do Escritório (20/11/2026, Davi: "UTMify Hub"): gasto da Meta + vendas por UTM + funil por anúncio + gerador de UTM + controles. */
@@ -70,9 +70,21 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const [produto, setProduto] = useState("");   // aba Campanhas: só as vendas deste produto/plano
   const [otimista, setOtimista] = useState<Record<string, string>>({});   // status mostrado enquanto a Meta confirma
 
-  const conta = contas[0] ?? null;
+  // 17/12/2026: um projeto pode ter várias contas de anúncios (a antiga que caiu + a nova). "todas" soma; ou escolhe uma.
+  const [contaSel, setContaSel] = useState<string>(() => { try { return localStorage.getItem(`trafego:conta:${clienteId}`) || "todas"; } catch { return "todas"; } });
+  const escolherConta = (v: string) => { setContaSel(v); try { localStorage.setItem(`trafego:conta:${clienteId}`, v); } catch { /* sem localStorage */ } };
+  const selecionadas = useMemo(() => { const u = contas.find((c) => c.conta_ref === contaSel); return u ? [u] : contas; }, [contas, contaSel]);
+  const contaRefs = useMemo(() => selecionadas.map((c) => c.conta_ref), [selecionadas]);
+  const refsChave = contaRefs.join(",");
+  const conta = selecionadas[0] ?? null;
   const contaRef = conta?.conta_ref ?? "";
   const moeda = conta?.moeda ?? "BRL";
+  /** Mais antiga atualização entre as contas escolhidas (null se alguma nunca atualizou). */
+  const sincronizadaEm = useMemo(() => selecionadas.some((c) => !c.sincronizada_em) ? null : selecionadas.map((c) => c.sincronizada_em as string).sort()[0] ?? null, [selecionadas]);
+  const contaDe = (nivel: Nivel, ref: string): ContaAds | null => {
+    const r = nivel === "campanha" ? base?.campanhas.find((x) => x.ref === ref)?.conta : nivel === "conjunto" ? base?.conjuntos.find((x) => x.ref === ref)?.conta : base?.anuncios.find((x) => x.ref === ref)?.conta;
+    return contas.find((c) => c.conta_ref === r) ?? conta;
+  };
 
   const lerContas = useCallback(async () => {
     const [s, c] = await Promise.all([
@@ -95,12 +107,13 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const lerDados = useCallback(async () => {
     const de = somarDias(hojeBrasilia(), -HISTORICO_DIAS);
     // Meta (só com conta ligada) — vendas, quiz e custos funcionam sem ela
-    const metaP = contaRef ? Promise.all([
-      db.from("ads_campanhas").select("campanha_ref, nome, status, status_efetivo, orcamento_diario").eq("conta", contaRef),
-      db.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, status_efetivo, orcamento_diario").eq("conta_ref", contaRef),
-      db.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome, status, status_efetivo, miniatura").eq("conta_ref", contaRef),
-      db.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques, resultados").eq("conta_ref", contaRef).gte("dia", de).limit(50000),
-      db.from("ads_acoes").select("acao, alvo, detalhe, criado_em").eq("conta_ref", contaRef).eq("ok", true).in("acao", ["ligar", "pausar", "verba", "criar_campanha", "criar_conjunto", "criar_anuncio"]).gte("criado_em", `${somarDias(hojeBrasilia(), -60)}T00:00:00Z`).order("criado_em").limit(2000),
+    const refs = refsChave ? refsChave.split(",") : [];
+    const metaP = refs.length ? Promise.all([
+      db.from("ads_campanhas").select("campanha_ref, nome, status, status_efetivo, orcamento_diario, conta").in("conta", refs),
+      db.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, status_efetivo, orcamento_diario, conta_ref").in("conta_ref", refs),
+      db.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome, status, status_efetivo, miniatura, conta_ref").in("conta_ref", refs),
+      db.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques, resultados").in("conta_ref", refs).gte("dia", de).limit(50000),
+      db.from("ads_acoes").select("acao, alvo, detalhe, criado_em").in("conta_ref", refs).eq("ok", true).in("acao", ["ligar", "pausar", "verba", "criar_campanha", "criar_conjunto", "criar_anuncio"]).gte("criado_em", `${somarDias(hojeBrasilia(), -60)}T00:00:00Z`).order("criado_em").limit(2000),
     ]) : Promise.resolve(null);
     const [meta, prods, quizzes, custosRes] = await Promise.all([
       metaP,
@@ -123,16 +136,16 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     ]);
     const publicado = quizList.find((q) => !q.variante_de && q.status === "publicado") ?? quizList.find((q) => !q.variante_de) ?? null;
     setBase({
-      campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
-      conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null })),
-      anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura })),
+      campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta })),
+      conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta_ref: string }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta_ref })),
+      anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null; conta_ref: string }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura, conta: x.conta_ref })),
       insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos((ev.data ?? []) as EventoSimples[]).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
       acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     });
     setAtualizadoEm(Date.now());
-  }, [contaRef, clienteId]);
+  }, [refsChave, clienteId]);
   useEffect(() => { void lerDados(); }, [lerDados]);
   useEffect(() => {   // "vendas ao vivo": o banco avisa quando entra venda; a cada 30 s confere também (plano B se o aviso cair)
     const canal = supabase.channel(`trafego-vendas-${clienteId}`).on("postgres_changes", { event: "*", schema: "public", table: "vendas_plataforma_eventos" }, () => { void lerVendas(); }).subscribe();
@@ -148,30 +161,36 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
 
   /** Botão Atualizar (08/12/2026): puxa a Meta, relê tudo do banco (mesmo se a Meta falhar) e, se saiu versão nova do Hub, recarrega a tela (o ⌘R). */
   const sincronizar = useCallback(async (manual = false) => {
-    if (!contaRef || sincronizando) return;
+    if (!selecionadas.length || sincronizando) return;
     setSincronizando(true);
     try {
-      const velho = !conta?.sincronizada_em || Date.now() - Date.parse(conta.sincronizada_em) > 24 * 3600_000;
-      const r = await chamarFacebook<{ campanhas: number; conjuntos: number; anuncios: number }>("sync", { conta_ref: contaRef, dias: velho ? 30 : 3 });
-      if (manual) toast.success(`Atualizado: ${r.campanhas} campanhas, ${r.conjuntos} conjuntos, ${r.anuncios} anúncios`);
+      const tot = { campanhas: 0, conjuntos: 0, anuncios: 0 };
+      for (const c of selecionadas) {   // uma conta com problema não impede as outras
+        try {
+          const velho = !c.sincronizada_em || Date.now() - Date.parse(c.sincronizada_em) > 24 * 3600_000;
+          const r = await chamarFacebook<{ campanhas: number; conjuntos: number; anuncios: number }>("sync", { conta_ref: c.conta_ref, dias: velho ? 30 : 3 });
+          tot.campanhas += r.campanhas; tot.conjuntos += r.conjuntos; tot.anuncios += r.anuncios;
+        } catch (e) { toast.error(`Meta (${c.nome ?? c.conta_ref}): ${(e as Error).message}`); }
+      }
+      if (manual) toast.success(`Atualizado: ${tot.campanhas} campanhas, ${tot.conjuntos} conjuntos, ${tot.anuncios} anúncios`);
     } catch (e) { toast.error(`Meta: ${(e as Error).message}`); }
     try { await Promise.all([lerContas(), lerDados()]); } finally { setSincronizando(false); }
     if (manual && await temVersaoNova()) window.location.reload();
-  }, [contaRef, conta?.sincronizada_em, sincronizando, lerContas, lerDados]);
+  }, [selecionadas, sincronizando, lerContas, lerDados]);
   const sincAuto = useRef(false);
   useEffect(() => {   // abre e os números têm mais de 15 min: atualiza sozinho (uma vez)
     if (!conta || sincAuto.current || sincronizando) return;
     sincAuto.current = true;
-    if (!conta.sincronizada_em || Date.now() - Date.parse(conta.sincronizada_em) > MIN_AUTO * 60_000) void sincronizar();
-  }, [conta, sincronizando, sincronizar]);
+    if (!sincronizadaEm || Date.now() - Date.parse(sincronizadaEm) > MIN_AUTO * 60_000) void sincronizar();
+  }, [conta, sincronizadaEm, sincronizando, sincronizar]);
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setAgora(Date.now()), 20_000); return () => window.clearInterval(t); }, []);
   const tentouEm = useRef(Date.now());
   useEffect(() => {   // tela aberta: a cada 15 min sem atualizar, atualiza sozinho (se a Meta falhar, só tenta de novo 15 min depois)
-    if (!conta?.sincronizada_em || sincronizando || document.hidden) return;
-    if (agora - Date.parse(conta.sincronizada_em) > MIN_AUTO * 60_000 && agora - tentouEm.current > MIN_AUTO * 60_000) { tentouEm.current = agora; void sincronizar(); }
-  }, [agora, conta?.sincronizada_em, sincronizando, sincronizar]);
-  const minutosSem = conta?.sincronizada_em ? Math.max(0, Math.floor((agora - Date.parse(conta.sincronizada_em)) / 60_000)) : null;
+    if (!sincronizadaEm || sincronizando || document.hidden) return;
+    if (agora - Date.parse(sincronizadaEm) > MIN_AUTO * 60_000 && agora - tentouEm.current > MIN_AUTO * 60_000) { tentouEm.current = agora; void sincronizar(); }
+  }, [agora, sincronizadaEm, sincronizando, sincronizar]);
+  const minutosSem = sincronizadaEm ? Math.max(0, Math.floor((agora - Date.parse(sincronizadaEm)) / 60_000)) : null;
 
   const conectar = async () => { try { const r = await chamarFacebook<{ url: string }>("link"); setLinkConexao(r.url); } catch (e) { toast.error((e as Error).message); } };
   useEffect(() => {   // esperando a autorização: confere a cada 4 s
@@ -256,16 +275,18 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const statusDe = (l: LinhaTrafego) => otimista[l.chave] ?? l.status;
   const mudarStatus = async (l: LinhaTrafego, ligar: boolean) => {
     const nivel = l.nivel as Nivel;
-    if (ligar && !(await confirmar(`Ligar “${l.nome}”?`, { botao: "Ligar", destrutivo: false, descricao: `Isso volta a gastar dinheiro (${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "a verba do conjunto/campanha"}). Só liga se couber no teto diário da conta (${conta?.limite_diario ? brl(conta.limite_diario, moeda) : "sem teto"}).` }))) return;
+    const ctaConta = contaDe(nivel, l.ref);
+    if (ligar && !(await confirmar(`Ligar “${l.nome}”?`, { botao: "Ligar", destrutivo: false, descricao: `Isso volta a gastar dinheiro (${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "a verba do conjunto/campanha"}). Só liga se couber no teto diário da conta (${ctaConta?.limite_diario ? brl(ctaConta.limite_diario, moeda) : "sem teto"}).` }))) return;
     const anterior = statusDe(l);
     setOtimista((o) => ({ ...o, [l.chave]: ligar ? "ACTIVE" : "PAUSED" }));
-    try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "status", nivel, ref: l.ref, status: ligar ? "ACTIVE" : "PAUSED" }); toast.success(ligar ? "Ligado" : "Pausado"); await lerDados(); setOtimista((o) => { const n = { ...o }; delete n[l.chave]; return n; }); }
+    try { await chamarFacebook("acao", { conta_ref: ctaConta?.conta_ref ?? contaRef, tipo: "status", nivel, ref: l.ref, status: ligar ? "ACTIVE" : "PAUSED" }); toast.success(ligar ? "Ligado" : "Pausado"); await lerDados(); setOtimista((o) => { const n = { ...o }; delete n[l.chave]; return n; }); }
     catch (e) { setOtimista((o) => ({ ...o, [l.chave]: anterior ?? "PAUSED" })); toast.error((e as Error).message); }
   };
   const mudarVerba = async (l: LinhaTrafego, valor: string): Promise<boolean> => {
+    const ctaConta = contaDe(l.nivel as Nivel, l.ref);
     const novo = Number(String(valor ?? "").replace(",", "."));
     if (!(novo >= 6)) { toast.error("A verba diária mínima é R$ 6,00."); return false; }
-    if (!(await confirmar(`Mudar a verba de “${l.nome}” para ${brl(novo, moeda)}/dia?`, { botao: "Mudar verba", destrutivo: false, descricao: `Verba atual: ${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "—"}. Gasta de verdade na sua conta de anúncios, ${conta?.limite_diario ? `dentro do teto diário (${brl(conta.limite_diario, moeda)})` : "sem teto diário definido"}.` }))) return false;
+    if (!(await confirmar(`Mudar a verba de “${l.nome}” para ${brl(novo, moeda)}/dia?`, { botao: "Mudar verba", destrutivo: false, descricao: `Verba atual: ${l.orcamento != null ? `${brl(l.orcamento, moeda)}/dia` : "—"}. Gasta de verdade na sua conta de anúncios, ${ctaConta?.limite_diario ? `dentro do teto diário (${brl(ctaConta.limite_diario, moeda)})` : "sem teto diário definido"}.` }))) return false;
     // Fecha a edição na hora e já mostra a verba nova; se a Meta recusar, volta a antiga.
     const trocar = (v: number | null) => setBase((b) => b ? {
       ...b,
@@ -275,7 +296,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const anterior = l.orcamento;
     trocar(novo);
     void (async () => {
-      try { await chamarFacebook("acao", { conta_ref: contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success(`Verba de “${l.nome}” agora é ${brl(novo, moeda)}/dia`); void lerDados(); }
+      try { await chamarFacebook("acao", { conta_ref: ctaConta?.conta_ref ?? contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success(`Verba de “${l.nome}” agora é ${brl(novo, moeda)}/dia`); void lerDados(); }
       catch (e) { trocar(anterior); toast.error((e as Error).message); }
     })();
     return true;
@@ -286,10 +307,15 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const cabeca = (
     <div className="flex flex-wrap items-center gap-3">
       <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30"><Megaphone className="h-6 w-6" /></span>
-      <div className="mr-2"><h2 className="text-xl font-bold leading-tight">Tráfego</h2><p className="text-xs text-white/50">{status?.conectado ? `Facebook conectado${status.nome ? ` como ${status.nome}` : ""}${conta ? ` · conta ${conta.nome ?? conta.conta_ref}` : ""}` : "Gasto da Meta, vendas por UTM e funil por anúncio"}</p></div>
+      <div className="mr-2"><h2 className="text-xl font-bold leading-tight">Tráfego</h2><p className="text-xs text-white/50">{status?.conectado ? `Facebook conectado${status.nome ? ` como ${status.nome}` : ""}${conta ? (contas.length > 1 && contaSel === "todas" ? ` · ${contas.length} contas de anúncios` : ` · conta ${conta.nome ?? conta.conta_ref}`) : ""}` : "Gasto da Meta, vendas por UTM e funil por anúncio"}</p></div>
       {conta && (
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className={cn("text-xs tabular-nums", minutosSem !== null && minutosSem >= 30 ? "text-amber-300" : "text-white/50")} title={conta.sincronizada_em ? `Última atualização da Meta: ${new Date(conta.sincronizada_em).toLocaleString("pt-BR")}` : undefined}>
+          {contas.length > 1 && (
+            <div className="flex rounded-xl border border-white/15 p-0.5 text-xs" title="Contas de anúncios deste projeto">
+              {[{ ref: "todas", nome: "Todas" }, ...contas.map((c) => ({ ref: c.conta_ref, nome: c.nome ?? c.conta_ref }))].map((o) => (
+                <button key={o.ref} type="button" onClick={() => escolherConta(o.ref)} className={cn("rounded-lg px-3 py-1.5", (contaSel === o.ref || (o.ref === "todas" && !contas.some((c) => c.conta_ref === contaSel))) ? "bg-sky-500 font-semibold text-white" : "text-white/70 hover:bg-white/10")}>{o.nome}</button>))}
+            </div>)}
+          <span className={cn("text-xs tabular-nums", minutosSem !== null && minutosSem >= 30 ? "text-amber-300" : "text-white/50")} title={sincronizadaEm ? `Última atualização da Meta: ${new Date(sincronizadaEm).toLocaleString("pt-BR")}` : undefined}>
             {sincronizando ? "atualizando…" : minutosSem === null ? "nunca atualizado" : minutosSem < 1 ? "atualizado agora" : minutosSem < 60 ? `há ${minutosSem} min sem atualizar` : `há ${Math.floor(minutosSem / 60)} h ${minutosSem % 60} min sem atualizar`}
           </span>
           <button type="button" onClick={() => void sincronizar(true)} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Atualizar</button>
@@ -375,7 +401,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={conta?.sincronizada_em} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} />
       </>)}
   </>);
 }
