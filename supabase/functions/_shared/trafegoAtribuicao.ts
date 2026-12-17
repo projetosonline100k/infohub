@@ -143,6 +143,18 @@ export function atribuirVendas(vendas: VendaTrafego[], est: Estrutura, de?: stri
   return r;
 }
 
+/** Conta isolada (17/12/2026): fica só com as vendas (e pendentes, cancelamentos, reembolsos) que vieram de anúncios das campanhas dadas.
+ *  `est` precisa conter TODAS as contas do projeto, para uma venda de outra conta não cair aqui por nome repetido; ambíguo e sem UTM ficam de fora. */
+export function vendasDasCampanhas<T extends VendaTrafego>(vendas: T[], est: Estrutura, campanhas: Set<string>): T[] {
+  const originais = new Map<string, T>();
+  for (const v of vendas) if (v.tipo !== "reembolso" && v.transacao_id) originais.set(v.transacao_id, v);
+  return vendas.filter((v) => {
+    const utm = v.tipo === "reembolso" && !temUtmDeAnuncio(v) && v.transacao_id ? (originais.get(v.transacao_id) ?? v) : v;
+    const o = resolverOrigem(utm, est);
+    return !!o.campanha_ref && campanhas.has(o.campanha_ref);
+  });
+}
+
 // ---------- período
 export type PeriodoId = "hoje" | "ontem" | "7d" | "30d" | "custom";
 export const hojeBrasilia = (agora = Date.now()) => new Date(agora - 3 * 3600_000).toISOString().slice(0, 10);

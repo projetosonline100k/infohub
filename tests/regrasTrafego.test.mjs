@@ -5,6 +5,7 @@ import ts from 'typescript';
 const comp = (f) => ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: 'ESNext', target: 'ES2022' } }).outputText;
 const dataUrl = (js) => 'data:text/javascript;base64,' + Buffer.from(js).toString('base64');
 const atrib = dataUrl(comp('src/lib/trafego/atribuicao.ts'));
+const a = await import(atrib);
 const r = await import(dataUrl(comp('src/lib/trafego/regras.ts').replace('"./atribuicao"', JSON.stringify(atrib))));
 
 test('cópias das regras nas edge functions iguais às do app', () => {
@@ -66,4 +67,13 @@ test('situação para a tela: sobe hoje, falta hoje, faltam dias, espera depois 
 test('dias rodando: primeiro dia com gasto', () => {
   const m = r.diasRodando({ campanha: [{ ref: '1', dia: '2026-12-10', gasto: 0, impressoes: 0, cliques: 0 }, { ref: '1', dia: '2026-12-11', gasto: 5, impressoes: 1, cliques: 1 }], conjunto: [], anuncio: [] }, '2026-12-14');
   assert.equal(m.get('campanha:1').dias, 4); assert.equal(m.get('campanha:1').mais, false);
+});
+
+test('conta isolada: só vendas de anúncios das campanhas escolhidas (sem UTM, outra conta e ambíguo ficam fora; reembolso herda)', () => {
+  const e2 = { campanhas: [{ ref: '111000', nome: 'A' }, { ref: '222000', nome: 'B' }], conjuntos: [{ ref: '11', nome: 'c', campanha_ref: '111000' }, { ref: '22', nome: 'c2', campanha_ref: '222000' }],
+    anuncios: [{ ref: '111111', nome: 'ad', conjunto_ref: '11', campanha_ref: '111000' }, { ref: '222222', nome: 'ad', conjunto_ref: '22', campanha_ref: '222000' }] };
+  const v = (id, extra) => ({ tipo: 'venda', valor: 10, data: '2026-12-17', transacao_id: id, ...extra });
+  const vendas = [v('a', { utm_content: 'ad|111111' }), v('b', { utm_content: 'ad|222222' }), v('c', {}), v('d', { utm_content: 'ad' }), { tipo: 'reembolso', valor: 10, data: '2026-12-17', transacao_id: 'a' }, { tipo: 'reembolso', valor: 10, data: '2026-12-17', transacao_id: 'b' }];
+  const r1 = a.vendasDasCampanhas(vendas, e2, new Set(['111000']));
+  assert.deepEqual(r1.map((x) => `${x.tipo}:${x.transacao_id}`), ['venda:a', 'reembolso:a']);
 });

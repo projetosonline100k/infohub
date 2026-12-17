@@ -9,7 +9,7 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  aplicarUtmHerdada, funilZero, historicoPorDia, vendasPorLinha, hojeBrasilia, intervalo, montarTabela, somarDias,
+  aplicarUtmHerdada, vendasDasCampanhas, funilZero, historicoPorDia, vendasPorLinha, hojeBrasilia, intervalo, montarTabela, somarDias,
   type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
@@ -40,6 +40,8 @@ interface Base {
   vendas: EventoVenda[]; eventos: EventoSimples[]; leads: LeadSimples[];
   slugQuiz: string | null;
   minimoComecou: number;
+  /** Campanhas/conjuntos/anúncios das contas NÃO escolhidas no seletor (só ids e nomes), para saber de quem é cada venda. */
+  outras: { campanhas: { ref: string; nome: string }[]; conjuntos: { ref: string; nome: string; campanha_ref: string }[]; anuncios: { ref: string; nome: string; conjunto_ref: string; campanha_ref: string }[] };
   acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string; regra?: string } | null; criado_em: string }[];
 }
 
@@ -79,6 +81,8 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   const selecionadas = useMemo(() => { const u = contas.find((c) => c.conta_ref === contaSel); return u ? [u] : contas; }, [contas, contaSel]);
   const contaRefs = useMemo(() => selecionadas.map((c) => c.conta_ref), [selecionadas]);
   const refsChave = contaRefs.join(",");
+  const outrasChave = contas.filter((c) => !contaRefs.includes(c.conta_ref)).map((c) => c.conta_ref).join(",");
+  const isolada = outrasChave !== "";   // só uma das contas do projeto escolhida: números só dela
   const [regras, setRegras] = useState<RegraTrafego[]>([]);
   const conta = selecionadas[0] ?? null;
   const contaRef = conta?.conta_ref ?? "";
@@ -122,6 +126,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     const de = somarDias(hojeBrasilia(), -HISTORICO_DIAS);
     // Meta (só com conta ligada) — vendas, quiz e custos funcionam sem ela
     const refs = refsChave ? refsChave.split(",") : [];
+    const refsOutras = outrasChave ? outrasChave.split(",") : [];
     const metaP = refs.length ? Promise.all([
       db.from("ads_campanhas").select("campanha_ref, nome, status, status_efetivo, orcamento_diario, conta").in("conta", refs),
       db.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, status_efetivo, orcamento_diario, conta_ref").in("conta_ref", refs),
@@ -129,8 +134,14 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       db.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques, resultados").in("conta_ref", refs).gte("dia", de).limit(50000),
       db.from("ads_acoes").select("acao, alvo, detalhe, criado_em").in("conta_ref", refs).eq("ok", true).in("acao", ["ligar", "pausar", "verba", "criar_campanha", "criar_conjunto", "criar_anuncio"]).gte("criado_em", `${somarDias(hojeBrasilia(), -60)}T00:00:00Z`).order("criado_em").limit(2000),
     ]) : Promise.resolve(null);
-    const [meta, prods, quizzes, custosRes] = await Promise.all([
+    const outrasP = refsOutras.length ? Promise.all([
+      db.from("ads_campanhas").select("campanha_ref, nome").in("conta", refsOutras),
+      db.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome").in("conta_ref", refsOutras),
+      db.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome").in("conta_ref", refsOutras),
+    ]) : Promise.resolve(null);
+    const [meta, outras, prods, quizzes, custosRes] = await Promise.all([
       metaP,
+      outrasP,
       db.from("produtos_cliente").select("id").eq("cliente_id", clienteId),
       db.from("quizzes").select("id, slug, status, variante_de, intro:estrutura->intro").eq("cliente_id", clienteId).neq("status", "cancelado"),
       db.from("trafego_custos").select("taxa_plataforma_pct, imposto_pct, outros_custos_dia").eq("cliente_id", clienteId).maybeSingle(),
@@ -155,11 +166,16 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null; conta_ref: string }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura, conta: x.conta_ref })),
       insights, vendas: ((vs.data ?? []) as EventoVenda[]).map(aplicarUtmHerdada), eventos: separarRobos(eventosDasSessoes((ev.data ?? []) as SessaoQuiz[])).limpos, leads: (ld.data ?? []) as LeadSimples[],
       slugQuiz: publicado?.slug ?? null,
+      outras: {
+        campanhas: ((outras?.[0].data ?? []) as { campanha_ref: string; nome: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome })),
+        conjuntos: ((outras?.[1].data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref })),
+        anuncios: ((outras?.[2].data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref })),
+      },
       acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     });
     setAtualizadoEm(Date.now());
-  }, [refsChave, clienteId]);
+  }, [refsChave, outrasChave, clienteId]);
   useEffect(() => { void lerDados(); }, [lerDados]);
   useEffect(() => {   // "vendas ao vivo": o banco avisa quando entra venda; a cada 30 s confere também (plano B se o aviso cair)
     const canal = supabase.channel(`trafego-vendas-${clienteId}`).on("postgres_changes", { event: "*", schema: "public", table: "vendas_plataforma_eventos" }, () => { void lerVendas(); }).subscribe();
@@ -221,7 +237,21 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   // ---------- números
   const [visaoCaixa, setVisaoCaixa] = useState<VisaoCaixa>(lerVisao);
   const escolherVisaoCaixa = (v: VisaoCaixa) => { setVisaoCaixa(v); gravarVisao(v); };
-  const vendasVisao = useMemo(() => (!base ? [] : visaoCaixa === "caixa" ? base.vendas : base.vendas.filter((v) => v.tipo !== "reembolso")), [base, visaoCaixa]);
+  /** Vendas do projeto; com UMA conta escolhida, só as que vieram de anúncios dessa conta (venda sem UTM ou de outra conta fica de fora). */
+  const vendasBase = useMemo(() => {
+    if (!base) return [];
+    if (!isolada) return base.vendas;
+    const est = { campanhas: [...base.campanhas, ...base.outras.campanhas], conjuntos: [...base.conjuntos, ...base.outras.conjuntos], anuncios: [...base.anuncios, ...base.outras.anuncios] };
+    return vendasDasCampanhas(base.vendas, est, new Set(base.campanhas.map((c) => c.ref)));
+  }, [base, isolada]);
+  /** Conta isolada: o funil do total só conta o que veio das campanhas dela (as outras contas não entram). */
+  const soDaConta = useCallback((t: Tabela): Tabela => {
+    if (!isolada) return t;
+    const f = funilZero();
+    for (const l of t.linhas) if (l.nivel === "campanha") for (const k of Object.keys(f) as (keyof typeof f)[]) f[k] += l.funil[k];
+    return { ...t, total: { ...t.total, funil: f, leads: f.leads, cliquesOferta: f.cliquesOferta } };
+  }, [isolada]);
+  const vendasVisao = useMemo(() => (visaoCaixa === "caixa" ? vendasBase : vendasBase.filter((v) => v.tipo !== "reembolso")), [vendasBase, visaoCaixa]);
   const { de, ate } = useMemo(() => intervalo(periodo, hojeBrasilia(), custom), [periodo, custom]);
   const tabela: Tabela | null = useMemo(() => {
     if (!base) return null;
@@ -229,15 +259,16 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     for (const c of base.campanhas) statusDe[`campanha:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const c of base.conjuntos) statusDe[`conjunto:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const a of base.anuncios) statusDe[`anuncio:${a.ref}`] = { status: a.status, orcamento: null };
-    return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas: vendasVisao, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
-  }, [base, vendasVisao, de, ate]);
+    return soDaConta(montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas: vendasVisao, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou }));
+  }, [base, vendasVisao, de, ate, soDaConta]);
   const tabelaAnt: Tabela | null = useMemo(() => {   // só para comparar o funil com o período anterior
     if (!base) return null;
     const ant = periodoAnterior(de, ate);
-    return montarTabela({ est: { campanhas: [], conjuntos: [], anuncios: [] }, insights: { campanha: [], conjunto: [], anuncio: [] }, vendas: base.vendas, eventos: base.eventos, leads: base.leads, de: ant.de, ate: ant.ate, minimoComecou: base.minimoComecou });
-  }, [base, de, ate]);
+    const est = isolada ? { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios } : { campanhas: [], conjuntos: [], anuncios: [] };
+    return soDaConta(montarTabela({ est, insights: { campanha: [], conjunto: [], anuncio: [] }, vendas: vendasBase, eventos: base.eventos, leads: base.leads, de: ant.de, ate: ant.ate, minimoComecou: base.minimoComecou }));
+  }, [base, vendasBase, isolada, soDaConta, de, ate]);
   const estrutura = useMemo(() => ({ campanhas: base?.campanhas ?? [], conjuntos: base?.conjuntos ?? [], anuncios: base?.anuncios ?? [] }), [base]);
-  const produtos = useMemo(() => [...new Set((base?.vendas ?? []).map((v) => String(v.produto_plataforma ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [base]);
+  const produtos = useMemo(() => [...new Set(vendasBase.map((v) => String(v.produto_plataforma ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [vendasBase]);
   const tabelaCamp: Tabela | null = useMemo(() => {   // mesma tabela, com as vendas filtradas pelo produto escolhido
     if (!base || !tabela || !produto) return tabela;
     const statusDe: Record<string, { status: string | null; orcamento: number | null }> = {};
@@ -245,8 +276,8 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     for (const c of base.conjuntos) statusDe[`conjunto:${c.ref}`] = { status: c.status, orcamento: c.orcamento };
     for (const a of base.anuncios) statusDe[`anuncio:${a.ref}`] = { status: a.status, orcamento: null };
     const vendas = vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto);
-    return montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou });
-  }, [base, tabela, vendasVisao, produto, de, ate]);
+    return soDaConta(montarTabela({ est: { campanhas: base.campanhas, conjuntos: base.conjuntos, anuncios: base.anuncios, statusDe }, insights: base.insights, vendas, eventos: base.eventos, leads: base.leads, de, ate, minimoComecou: base.minimoComecou }));
+  }, [base, tabela, vendasVisao, produto, de, ate, soDaConta]);
   const historico = useMemo(() => {   // últimos 7 dias até o fim do período escolhido (cartão ao passar o mouse)
     if (!base) return new Map();
     const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
@@ -438,7 +469,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     {visao === "utm" ? <GeradorUtm urlQuiz={urlQuiz} nomeCampanha={nomeCampanha} />
       : !base ? <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-white/50" />
       : visao === "resultados" ? (
-        <PainelResultados vendas={base.vendas} est={estrutura} insights={base.insights} temMeta={metaPronta && base.insights.campanha.length > 0} funil={tabela?.total.funil ?? funilZero()} funilAnterior={tabelaAnt?.total.funil ?? funilZero()}
+        <PainelResultados vendas={vendasBase} est={estrutura} insights={base.insights} temMeta={metaPronta && base.insights.campanha.length > 0} funil={tabela?.total.funil ?? funilZero()} funilAnterior={tabelaAnt?.total.funil ?? funilZero()}
           de={de} ate={ate} moeda={moeda} custos={custos} custosDisponivel={custosDisponivel} salvarCustos={salvarCustos} atualizadoEm={atualizadoEm} visao={visaoCaixa} escolherVisao={escolherVisaoCaixa} />)
       : !metaPronta ? blocoMeta
       : semDados ? (
