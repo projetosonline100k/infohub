@@ -25,6 +25,7 @@ export default async function handler(req, res) {
     const buscar = () => fetch(`https://${host}/index.html`).then((r) => (r.ok ? r.text() : Promise.reject(new Error("index"))));
     const pagina = buscar().catch(() => buscar());   // uma segunda tentativa; é um arquivo do próprio site
     let meta = "";
+    let dados = "";   // o próprio quiz dentro do HTML: o app não precisa buscar no banco antes de desenhar a abertura
     let foto = "";   // imagem única da abertura: avisa o navegador antes do código do app carregar (preload do LCP)
     if (/^[a-z0-9][a-z0-9-]{0,60}$/.test(slug)) {
       try {
@@ -34,11 +35,17 @@ export default async function handler(req, res) {
         const q = r.ok ? await r.json() : null;
         const id = q && q.pixels && typeof q.pixels.meta === "string" ? q.pixels.meta.trim() : "";
         if (ID_META.test(id)) meta = id;
+        if (q && q.estrutura && typeof q.estrutura === "object") {
+          const json = JSON.stringify({ slug, dados: q }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+          if (json.length < 400000) dados = json;
+        }
         const capa = q && q.estrutura && q.estrutura.intro && q.estrutura.intro.capa;
         if (capa && capa.completa && typeof capa.foto === "string" && /^https:\/\/[^\s"'<>]+$/.test(capa.foto)) foto = capa.foto;
       } catch { /* sem pixel no servidor: o app liga depois */ }
     }
     let html = await pagina;
+    html = html.replace("</head>", `<link rel="preconnect" href="${SUPABASE_URL}" crossorigin />\n<link rel="preconnect" href="https://pub-1e9d5d0c39e44e62b4bd76d5ce6048ac.r2.dev" crossorigin />\n</head>`);
+    if (dados) html = html.replace("</head>", `<script>window.__quizPre=${dados};</script>\n</head>`);
     if (foto) html = html.replace("</head>", `<link rel="preload" as="image" href="${foto}" fetchpriority="high" />\n</head>`);
     if (meta) html = html.replace("</head>", `${codigoMeta(meta, randomUUID())}\n</head>`);
     res.statusCode = 200;

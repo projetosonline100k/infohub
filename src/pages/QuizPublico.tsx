@@ -28,6 +28,13 @@ const buscas = new Map<string, Promise<DadosQuiz>>();
 function buscarQuiz(slug: string, previa: boolean): Promise<DadosQuiz> {
   const k = `${previa ? "p" : "q"}:${slug}`;
   let p = buscas.get(k);
+  if (!p && !previa) {   // (19/12, velocidade) o servidor já entrega o quiz dentro do HTML (api/quiz.js): evita a ida ao banco antes de desenhar
+    const pre = (window as unknown as { __quizPre?: { slug?: string; dados?: DadosQuiz } }).__quizPre;
+    if (pre && pre.slug === slug && pre.dados && typeof pre.dados === "object" && pre.dados.estrutura && typeof pre.dados.estrutura === "object") {
+      p = Promise.resolve(pre.dados);
+      buscas.set(k, p);
+    }
+  }
   if (!p) {
     p = Promise.resolve(previa ? supabase.rpc("quiz_rascunho" as never, { p_token: slug } as never) : supabase.rpc("quiz_publico" as never, { p_slug: slug } as never))
       .then(({ data }) => data as DadosQuiz).catch(() => { buscas.delete(k); return null; });
