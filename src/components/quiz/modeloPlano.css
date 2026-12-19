@@ -200,3 +200,14 @@
 .qs-claudia .qp-niveis div[data-on="true"] { border-color: #2f6fdf; background: #eaf2ff; }
 .qs-claudia .qp-pino { background: #2f6fdf; }
 .qs-claudia .qp-trilho i { border-color: #2f6fdf; }
+/* claudia: análise e "como fica para você" no mesmo jeito (cartões com borda 3D, ícones azuis) */
+.qs-claudia .qp-porque { border-top-color: #cfe0f5; }
+.qs-claudia .qp-reforcos li { border: 2px solid #cfe0f5; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 #cfe0f5; }
+.qs-claudia .qp-reforcos li > span { background: #eaf2ff; }
+.qs-claudia .qp-niveis div { border: 2px solid #cfe0f5; border-radius: 14px; background: #fff; box-shadow: 0 3px 0 #cfe0f5; }
+.qs-claudia .qp-niveis div[data-on="true"] { border-color: #2f6fdf; box-shadow: 0 3px 0 #2f6fdf; }
+.qs-claudia .qs-espelho-hoje, .qs-claudia .qs-espelho-chegar { border-radius: 18px; }
+.qs-claudia .qs-espelho-hoje { border: 2px solid #cfe0f5; background: #fff; box-shadow: 0 4px 0 #cfe0f5; }
+.qs-claudia .qs-espelho-chegar { border: 2px solid #2f6fdf !important; background: #eaf2ff; box-shadow: 0 4px 0 #2f6fdf; }
+.qs-claudia .qs-espelho-chips > div { border: 2px solid #cfe0f5; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 #cfe0f5; }
+.qs-claudia .qs-par { border: 2px solid #cfe0f5; border-radius: 18px; box-shadow: 0 4px 0 #cfe0f5; background: #fff; }
