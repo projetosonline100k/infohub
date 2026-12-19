@@ -56,7 +56,19 @@ export function BlocoVitrine({ pagina, utm, onEvento, onLead, onCheckout }: { pa
         aoEscolher={(ev, plano, href) => { onLead?.({ ...contato, plano: plano.nome }); onCheckout?.(); abrir(href)(ev); }} />}
       <OfertaVitrine e={{ oferta: o } as EstruturaQuiz} T={Texto} editar={false} botao={botao}
         video={o.video?.url ? <VideoVsl url={o.video.url} poster={o.video.poster} cor="rgba(0,102,230,.88)" /> : undefined}
-        depoimentos={o.depoimentos?.length ? (
+        depoimentos={o.prints?.some((p) => p?.imagem) ? (
+          <section>
+            <h2>{o.prints_titulo || o.depoimentos_titulo}</h2>
+            <div className="grid gap-3">
+              {o.prints.filter((p) => p?.imagem).map((p, i) => (
+                <figure key={i} className="space-y-1.5">
+                  <img src={p.imagem!} alt={p.legenda || "Print de depoimento"} draggable={false} className="w-full overflow-hidden rounded-2xl" />
+                  {p.legenda && <figcaption className="text-center text-xs font-semibold opacity-70">{p.legenda}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          </section>
+        ) : o.depoimentos?.length ? (
           <section>
             <h2>{o.depoimentos_titulo}</h2>
             <div className="grid gap-3 text-left">
