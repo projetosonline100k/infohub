@@ -235,6 +235,16 @@ details p{padding:0 16px 16px;margin:0;color:var(--ink);font-size:.95rem}
 .sticky small{display:block;margin-top:8px;font-size:.78rem;color:var(--muted)}
 @media(min-width:700px){.wrap{padding-top:34px}}
 </style>
+<!-- Meta Pixel (pixel do Instalivros). ?semrastro=1 na URL desliga pixel e métricas (para testes). -->
+<script>
+window.__NT=/[?&]semrastro=1/.test(location.search)||location.protocol==="file:";
+window.__pvId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now().toString(16)+Math.random().toString(16).slice(2));
+if(!window.__NT){
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1747450220135546');fbq('track','PageView',{},{eventID:window.__pvId});
+}
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1747450220135546&ev=PageView&noscript=1"/></noscript>
 </head>
 <body>
 <div class="wrap">
@@ -513,6 +523,7 @@ $("back").onclick=()=>{ if(step>0){step--;render();} };
 
 function render(){
   const q=Q[step], left=Q.length-step-1;
+  evt("passo",step+1);
   $("pnum").textContent=`Pergunta ${step+1} de ${Q.length}`;
   $("pleft").textContent = left===0 ? "última!" : `faltam ${left}`;
   $("segs").innerHTML = Q.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join("");
@@ -542,7 +553,7 @@ $("leadForm").onsubmit=e=>{
 $("skip").onclick=analisar;
 
 function analisar(){
-  show("loading");
+  show("loading"); evt("passo",Q.length+1);
   $("loadproof").textContent = ALUNOS ? `${ALUNOS} leitores já usam o método` : "";
   const m=["Cruzando foco, memória e constância","Montando seu perfil de leitor","Preparando seu plano"]; let i=0;
   const iv=setInterval(()=>{i=(i+1)%m.length;$("loadmsg").textContent=m[i];},900);
@@ -583,6 +594,26 @@ function resultado(){
   $("who").innerHTML=`<div class="ph" id="ph">${ini}</div><h3>${CRIADOR.nome}</h3><div class="role">${CRIADOR.papel}</div>${CRIADOR.bio.map(t=>`<p>${t}</p>`).join("")}${CRIADOR.links.length?`<div class="links">${CRIADOR.links.map(l=>`<a href="${l.url}" target="_blank" rel="noopener">${l.rotulo}</a>`).join("")}</div>`:""}`;
   if(CRIADOR.foto){ const im=new Image(); im.alt=CRIADOR.nome; im.onload=()=>{ $("ph").textContent=""; $("ph").appendChild(im); }; im.src=CRIADOR.foto; }
   show("result");
+  evt("passo",Q.length+2); evt("fim");
+}
+
+
+/* ===== RASTREAMENTO: Meta Pixel (navegador + API de Conversões) e métricas do Infopro (quiz_eventos) ===== */
+const SLUG="leitura-speed", SB="https://ucjyobemrxqfcoopkcgb.supabase.co", SB_KEY="sb_publishable_Dk8OEOFtfB49sU2EYrUEEg_0-eUs64C";
+let NO_TRACK = !!window.__NT;
+const uuid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16);});
+const SESSAO=(()=>{try{let v=sessionStorage.getItem("ls_sessao"); if(!v){v=uuid();sessionStorage.setItem("ls_sessao",v);} return v;}catch(_){return uuid();}})();
+const ck=n=>{try{const m=document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"));return m?decodeURIComponent(m[1]):null;}catch(_){return null;}};
+const fbcAtual=()=>{const c=ck("_fbc"); if(c) return c; const f=new URLSearchParams(location.search).get("fbclid"); return f?`fb.1.${Date.now()}.${f}`:null;};
+const META={visita:"PageView",passo:"QuizPasso",fim:"CompleteRegistration",cta:"InitiateCheckout"};
+const vistos=new Set();
+function evt(tipo,passo,detalhe){
+  if(NO_TRACK) return;
+  const k=tipo+":"+(passo==null?-1:passo); if(tipo!=="cta" && vistos.has(k)) return; vistos.add(k);
+  const id = tipo==="visita" ? window.__pvId : uuid();
+  try{ if(tipo!=="visita" && typeof fbq==="function") fbq(tipo==="passo"?"trackCustom":"track", META[tipo], passo!=null?{passo:passo}:{}, {eventID:id}); }catch(_){}
+  try{ fetch(`${SB}/rest/v1/rpc/registrar_evento_quiz`,{method:"POST",keepalive:true,headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_slug:SLUG,p_sessao:SESSAO,p_tipo:tipo,p_passo:passo==null?-1:passo,p_utm:utms(),p_detalhe:detalhe||null})}).catch(()=>{}); }catch(_){}
+  if(tipo!=="passo"){ try{ fetch(`${SB}/functions/v1/quiz-capi`,{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:SLUG,sessao:SESSAO,evento:META[tipo],event_id:id,url:location.href.split("#")[0],fbp:ck("_fbp"),fbc:fbcAtual()})}).catch(()=>{}); }catch(_){} }
 }
 
 /* ===== COMPRA com UTMs ===== */
@@ -593,7 +624,8 @@ function checkoutLink(){
   try{const l=JSON.parse(localStorage.getItem("ls_lead")||"{}"); if(l.nome)u.searchParams.set("name",l.nome); if(l.email)u.searchParams.set("email",l.email); if(l.whatsapp)u.searchParams.set("phone",l.whatsapp);}catch(_){}
   return u.toString();
 }
-document.addEventListener("click",e=>{const a=e.target.closest(".js-buy"); if(a) a.href=checkoutLink();});
+document.addEventListener("click",e=>{const a=e.target.closest(".js-buy"); if(a){ a.href=checkoutLink(); evt("cta",null,"Leitura Speed R$ 19,90"); }});
+evt("visita");
 step=0;ans={};render();show("quiz");
 </script>
 </body>
