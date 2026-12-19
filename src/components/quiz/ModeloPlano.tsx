@@ -69,8 +69,8 @@ export function CapaReels({ intro, continuar, T, f, editar }: Base & { intro: No
   );
 }
 
-export function PerguntaPlano({ q, base, marcada, marcadas, onEscolher, continuar, T, f, editar }: Base & {
-  q: PerguntaQuiz; base: string; marcada?: number; marcadas: number[]; onEscolher: (k: number) => void; continuar: ReactNode;
+export function PerguntaPlano({ q, base, marcada, marcadas, onEscolher, continuar, T, f, editar, avatar }: Base & {
+  avatar?: string; q: PerguntaQuiz; base: string; marcada?: number; marcadas: number[]; onEscolher: (k: number) => void; continuar: ReactNode;
 }) {
   const grade = q.estilo === "fotos";
   const abertura = !!q.cabecalho;
@@ -105,8 +105,18 @@ export function PerguntaPlano({ q, base, marcada, marcadas, onEscolher, continua
           <T caminho={`${base}.cabecalho.subtitulo`} valor={q.cabecalho.subtitulo} as="p" />
         </div>
       )}
-      <T caminho={`${base}.texto`} valor={q.texto} mostrar={f(q.texto)} as="h2" className={abertura ? "qp-chamada" : "qp-titulo"} />
-      {(q.subtitulo || editar) && <T caminho={`${base}.subtitulo`} valor={q.subtitulo} as="p" className="qp-sub" />}
+      {avatar && !abertura ? (
+        <div className="qp-fala">
+          <img src={avatar} alt="" draggable={false} />
+          <div className="qp-balao">
+            <T caminho={`${base}.texto`} valor={q.texto} mostrar={f(q.texto)} as="h2" className="qp-titulo" />
+            {(q.subtitulo || editar) && <T caminho={`${base}.subtitulo`} valor={q.subtitulo} as="p" className="qp-sub" />}
+          </div>
+        </div>
+      ) : (<>
+        <T caminho={`${base}.texto`} valor={q.texto} mostrar={f(q.texto)} as="h2" className={abertura ? "qp-chamada" : "qp-titulo"} />
+        {(q.subtitulo || editar) && <T caminho={`${base}.subtitulo`} valor={q.subtitulo} as="p" className="qp-sub" />}
+      </>)}
       <div className={grade ? "qp-grade" : abertura ? "qp-faixas qp-faixas-capa" : "qp-faixas"}>
         {q.opcoes.map((o, k) => (
           <Opc key={k} type={editar ? undefined : "button"} aria-pressed={editar ? undefined : ativa(k)} data-on={ativa(k)} onClick={editar ? undefined : () => onEscolher(k)}>{miolo(o, k)}</Opc>

@@ -261,6 +261,8 @@ export interface SeloQuiz { texto: string; destaque?: string }
 export interface VisualQuiz {
   /** "plano": quiz claro com foto no topo e opções em faixas (ver ModeloPlano.tsx). */
   modelo?: "plano";
+  /** "claudia": estilo azul de conversa (personagem com balão, cartões 3D, botão azul) sobre o modelo "plano". */
+  skin?: "claudia";
   /** Qualquer `background` CSS (gradiente). Vale para a página inteira e para todas as telas. */
   fundo_css: string;
   /** Cor da página e da barra do navegador (fica atrás do gradiente). */

@@ -1253,7 +1253,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
       )}
       {/* O quiz usa sempre a própria paleta (quiz-claro / quiz-escuro em index.css), não o tema do Infopro
           (25/10, Davi: "o fundo do quiz está da mesma cor do Infopro; preciso que mostre a cor original"). */}
-      <div className={cn("mx-auto flex w-full flex-col gap-5", skin ? "quiz-skin max-w-[480px]" : "max-w-xl", modeloPlano && "qs-plano", escuro ? "quiz-escuro" : "quiz-claro", v && "quiz-visual",
+      <div className={cn("mx-auto flex w-full flex-col gap-5", skin ? "quiz-skin max-w-[480px]" : "max-w-xl", modeloPlano && "qs-plano", modeloPlano && v?.skin === "claudia" && "qs-claudia", escuro ? "quiz-escuro" : "quiz-claro", v && "quiz-visual",
         skin ? "" : telaCheia ? "flex-1" : escuro ? "rounded-2xl bg-neutral-950 p-5 text-neutral-100 sm:p-7" : "rounded-2xl bg-white p-5 text-neutral-900 shadow-sm sm:p-7")}
         style={v ? { ...varsDoVisual(v), ...(skin && v.cartao ? { background: v.cartao.fundo, border: v.cartao.borda ? `1px solid ${v.cartao.borda}` : undefined, borderRadius: v.cartao.raio ?? 20, boxShadow: v.cartao.sombra, padding: "24px 20px" } : telaCheia ? {} : { background: v.fundo_css }) } : passo.tipo === "tela" && telas[passo.indice]?.fundo ? { background: telas[passo.indice].fundo } : undefined}>
         {teste && !editar && !travado && !amostraCheia && <p className="rounded-md bg-amber-500/15 px-3 py-1.5 text-center text-xs text-amber-600 dark:text-amber-300">Modo teste: suas respostas não são gravadas. O pontilhado mostra o que ainda falta{onImagem && onMudar ? " — clique nele para enviar" : ""}.</p>}
@@ -1264,7 +1264,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             <button type="button" onClick={() => setPos((p) => Math.min(passos.length - 1, p + 1))} disabled={pos >= passos.length - 1} className="flex items-center gap-1 disabled:opacity-40">Próxima<ArrowRight className="h-3 w-3" /></button>
           </div>
         )}
-        {modeloPlano ? (passo.tipo !== "fim" && !(passo.tipo === "intro" && e.intro?.capa && !e.intro.capa.completa) && <TopoPlano foto={passo.tipo === "intro" && e.intro?.capa?.completa ? undefined : v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
+        {modeloPlano ? (passo.tipo !== "fim" && !(passo.tipo === "intro" && e.intro?.capa && !e.intro.capa.completa) && <TopoPlano foto={(passo.tipo === "intro" && e.intro?.capa?.completa) || v?.skin === "claudia" ? undefined : v?.marca?.imagem} progresso={(pos / Math.max(1, passos.length - 1)) * 100} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />)
         : amostraCheia ? null : passo.tipo !== "intro" && passo.tipo !== "fim" && fasesInfo ? (
           <BarraFases fases={fasesInfo.nomes} atual={faseAtual} frac={fracFase} cor={cor} escuro={escuro} comemorar={e.fases_comemorar !== false} vturb={e.progresso === "vturb"} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />
         ) : skin && v3 && passo.tipo === "pergunta" ? (
@@ -1355,7 +1355,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
               return undefined;
             };
             if (modeloPlano) {
-              return <PerguntaPlano q={q} base={base} T={Txt} f={f} editar={editar} marcada={escolhas[q.id]} marcadas={marcadas[q.id] ?? []}
+              return <PerguntaPlano q={q} base={base} T={Txt} f={f} editar={editar} avatar={v?.skin === "claudia" ? v?.marca?.imagem : undefined} marcada={escolhas[q.id]} marcadas={marcadas[q.id] ?? []}
                 onEscolher={(k) => (q.multipla ? alternar(q.id, k) : escolher(q.id, k))}
                 continuar={q.multipla ? <ContinuarTravavel liberado={!!marcadas[q.id]?.length} falta="Escolha pelo menos uma" onClick={avancar} /> : null} />;
             }
