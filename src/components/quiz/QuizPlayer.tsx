@@ -248,9 +248,10 @@ function comNegrito(t: string): ReactNode {
 }
 // Igual ao Txt, mas com **negrito** fora do editor.
 function TxtNegrito({ caminho, valor, mostrar, as: Tag = "span", className }: { caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string }) {
-  const { editar } = useContext(QuizCtx);
+  const { editar, preencher: preencherTexto } = useContext(QuizCtx);
   if (editar) return <Txt caminho={caminho} valor={valor} as={Tag} className={className} />;
-  const t = mostrar ?? valor;
+  const bruto = mostrar ?? valor;   // (19/12, Davi) {resposta:id} também vale nos textos com negrito (ex.: "Você marcou…" da tela Hoje e depois)
+  const t = bruto && preencherTexto ? preencherTexto(bruto) : bruto;
   return t ? <Tag className={cn("whitespace-pre-line", className)}>{comNegrito(t)}</Tag> : null;
 }
 
