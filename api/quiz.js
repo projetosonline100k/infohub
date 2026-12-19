@@ -25,6 +25,7 @@ export default async function handler(req, res) {
     const buscar = () => fetch(`https://${host}/index.html`).then((r) => (r.ok ? r.text() : Promise.reject(new Error("index"))));
     const pagina = buscar().catch(() => buscar());   // uma segunda tentativa; é um arquivo do próprio site
     let meta = "";
+    let foto = "";   // imagem única da abertura: avisa o navegador antes do código do app carregar (preload do LCP)
     if (/^[a-z0-9][a-z0-9-]{0,60}$/.test(slug)) {
       try {
         const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/quiz_publico`, {
@@ -33,9 +34,12 @@ export default async function handler(req, res) {
         const q = r.ok ? await r.json() : null;
         const id = q && q.pixels && typeof q.pixels.meta === "string" ? q.pixels.meta.trim() : "";
         if (ID_META.test(id)) meta = id;
+        const capa = q && q.estrutura && q.estrutura.intro && q.estrutura.intro.capa;
+        if (capa && capa.completa && typeof capa.foto === "string" && /^https:\/\/[^\s"'<>]+$/.test(capa.foto)) foto = capa.foto;
       } catch { /* sem pixel no servidor: o app liga depois */ }
     }
     let html = await pagina;
+    if (foto) html = html.replace("</head>", `<link rel="preload" as="image" href="${foto}" fetchpriority="high" />\n</head>`);
     if (meta) html = html.replace("</head>", `${codigoMeta(meta, randomUUID())}\n</head>`);
     res.statusCode = 200;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
