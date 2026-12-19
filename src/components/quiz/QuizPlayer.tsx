@@ -1990,8 +1990,27 @@ function EspelhoTela({ c, escolhida, base, onSeguir }: { c: ConfigEspelho; escol
                 <div className="qs-espelho-chegar"><small>Você depois</small><b aria-hidden>🤩</b><Txt caminho={`${k}.chegar`} valor={v.chegar} as="p" className="block" /><i aria-hidden /></div>
               </div>
             )}
+            {v.chips?.length ? (
+              <div className="qs-espelho-chips">
+                {v.chips.map((c, j) => (
+                  <div key={j}><small>{c.rotulo}</small><Txt caminho={`${k}.chips.${j}.texto`} valor={c.texto} as="b" className="block" /></div>
+                ))}
+              </div>
+            ) : null}
             {v.curva && <div className="qs-espelho-curva"><p>{v.curva.titulo}</p><GraficoCurva barras={v.curva.pontos} aqui={v.curva.aqui} cor={cor} /><small>{v.curva.nota}</small></div>}
             {v.imagem && v.imagem_depois && <img src={v.imagem} alt="" draggable={false} className="qs-espelho-img" />}
+            {v.pares?.length ? (
+              <div className="qs-espelho-pares">
+                {v.pares_titulo && <Txt caminho={`${k}.pares_titulo`} valor={v.pares_titulo} as="h3" className="block" />}
+                {v.pares.map((x, j) => (
+                  <div key={j} className="qs-par">
+                    <div className="qs-par-problema"><i aria-hidden>✕</i><Txt caminho={`${k}.pares.${j}.problema`} valor={x.problema} as="p" className="block" /></div>
+                    <div className="qs-par-seta" aria-hidden><b>↓</b></div>
+                    <div className="qs-par-solucao"><i aria-hidden>✓</i>{x.icone && <span className="qs-par-icone" aria-hidden>{x.icone}</span>}<TxtNegrito caminho={`${k}.pares.${j}.solucao`} valor={x.solucao} as="p" className="block" /></div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {(v.como || editar) && <TxtNegrito caminho={`${k}.como`} valor={v.como} as="p" className="qs-espelho-como block" />}
           </div>
         );

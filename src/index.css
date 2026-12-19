@@ -856,6 +856,27 @@ html.jarvis-window #root {
 @keyframes qs-espelho-entra { from { opacity: 0; transform: translateX(-14px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes qs-espelho-barra { from { width: 20%; } to { width: 100%; } }
 .quiz-skin .qs-espelho-como { font-size: 16px; line-height: 1.45; }
+/* Problema → solução em cartões e "Você marcou" em cartinhas (19/12, Davi: "preciso que seja visual") */
+.quiz-skin .qs-espelho-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.quiz-skin .qs-espelho-chips > div:first-child { grid-column: 1 / -1; }
+.quiz-skin .qs-espelho-chips > div { display: flex; flex-direction: column; justify-content: center; gap: 4px; border: 1px solid var(--qv-borda); border-radius: 14px; padding: 10px 6px; background: color-mix(in srgb, var(--qv-destaque) 7%, transparent); }
+.quiz-skin .qs-espelho-chips small { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--qv-destaque); }
+.quiz-skin .qs-espelho-chips b { font-size: 13.5px; line-height: 1.25; font-weight: 700; }
+.quiz-skin .qs-espelho-pares { display: grid; gap: 12px; text-align: left; }
+.quiz-skin .qs-espelho-pares h3 { text-align: center; font-size: 15px; font-weight: 800; }
+.quiz-skin .qs-par { position: relative; border: 1px solid var(--qv-borda); border-radius: 18px; overflow: hidden; }
+.quiz-skin .qs-par-problema, .quiz-skin .qs-par-solucao { display: flex; align-items: center; gap: 10px; padding: 12px 14px; font-size: 15px; line-height: 1.3; }
+.quiz-skin .qs-par-problema { background: rgba(239, 68, 68, .09); }
+.quiz-skin .qs-par-problema p { color: var(--qv-texto-2); }
+.quiz-skin .qs-par-solucao { background: color-mix(in srgb, var(--qv-destaque) 15%, transparent); font-weight: 600; padding-top: 18px; }
+.quiz-skin .qs-par-problema i, .quiz-skin .qs-par-solucao i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-style: normal; font-size: 13px; font-weight: 800; color: #fff; }
+.quiz-skin .qs-par-problema i { background: #ef4444; }
+.quiz-skin .qs-par-solucao i { background: var(--qv-destaque); }
+.quiz-skin .qs-par-icone { flex: none; font-size: 22px; }
+.quiz-skin .qs-par-seta { position: relative; height: 0; display: flex; justify-content: center; z-index: 1; }
+.quiz-skin .qs-par-seta b { position: absolute; top: -12px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1px solid var(--qv-borda); font-size: 13px; font-weight: 800; color: var(--qv-destaque); }
+@media (prefers-reduced-motion: no-preference) { .quiz-skin .qs-par { animation: qs-par-entra .45s both; } .quiz-skin .qs-par:nth-child(3) { animation-delay: .1s; } .quiz-skin .qs-par:nth-child(4) { animation-delay: .2s; } .quiz-skin .qs-par:nth-child(5) { animation-delay: .3s; } }
+@keyframes qs-par-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .quiz-skin .qs-espelho strong { color: var(--qv-destaque); }
 .quiz-skin .qs-espelho-fecho { font-size: 19px; line-height: 1.4; font-weight: 600; margin-top: 4px; }
 .quiz-skin .qs-price { background: var(--qv-base); border: 1px solid var(--qv-borda); border-radius: 16px; padding: 18px; text-align: center; margin-bottom: 14px; }
