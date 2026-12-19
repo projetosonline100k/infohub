@@ -4,6 +4,7 @@
   ],
   "rewrites": [
     { "source": "/zapcut", "destination": "/zapcut.html" },
+    { "source": "/quiz/leitura-speed", "destination": "/leitura-speed/index.html" },
     {
       "source": "/quiz/:slug",
       "destination": "/api/quiz?slug=:slug"
