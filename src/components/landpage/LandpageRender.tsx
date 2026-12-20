@@ -36,15 +36,21 @@ function Temporizado({ b, mostrarTudo, children }: { b: Bloco; mostrarTudo?: boo
   }, [apos]);
   if (!mostrarTudo && !passou) return null;
   return (
-    <div className={cn(passou || apos === 0 ? "animate-in fade-in duration-500" : "", b.fundo && "-mx-5 px-5 py-8")} style={b.fundo ? { background: b.fundo } : undefined}>
+    <div id={`lp-${b.id}`} className={cn("scroll-mt-4", passou || apos === 0 ? "animate-in fade-in duration-500" : "", b.fundo && "-mx-5 px-5 py-8")} style={b.fundo ? { background: b.fundo } : undefined}>
       {mostrarTudo && apos > 0 && <p className="mb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-amber-500">Aparece depois de {Math.round((apos / 60) * 100) / 100} min</p>}
       {children}
     </div>
   );
 }
 
-function Botao({ texto, url, cor, utm, onEvento, onCheckout }: { texto?: string; url?: string; cor: string; utm: Utm; onEvento?: Props["onEvento"]; onCheckout?: Props["onCheckout"] }) {
+function Botao({ texto, url, cor, utm, onEvento, onCheckout, ancora }: { texto?: string; url?: string; cor: string; utm: Utm; onEvento?: Props["onEvento"]; onCheckout?: Props["onCheckout"]; ancora?: string }) {
   const href = linkSeguro(url);
+  // Botão de rolagem: leva até o bloco `ancora` (sem checkout e sem contar como ida à compra).
+  if (ancora) return (
+    <a href={`#${ancora}`} onClick={(ev) => { ev.preventDefault(); document.getElementById(`lp-${ancora}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="mx-auto block w-full max-w-md rounded-xl px-6 py-4 text-center text-lg font-bold text-white shadow-lg transition-transform hover:scale-[1.02]" style={{ background: cor, boxShadow: `0 8px 24px -8px ${cor}` }}>
+      {texto || "Quero começar"}
+    </a>
+  );
   return (
     <a href={href === "#" ? href : comUtm(href, utm)} onClick={(ev) => { onEvento?.("cta"); if (href !== "#") onCheckout?.(); if (isDesktop() && href !== "#") { ev.preventDefault(); void abrirLinkExterno(comUtm(href, utm)); } }} className="mx-auto block w-full max-w-md rounded-xl px-6 py-4 text-center text-lg font-bold text-white shadow-lg transition-transform hover:scale-[1.02]" style={{ background: cor, boxShadow: `0 8px 28px -10px ${cor}` }}>
       {texto || "Quero começar"}
@@ -268,7 +274,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         <Paragrafos texto={b.texto} grifo={grifo} className={cn("text-sm", suave)} />
       </section>
     );
-    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
+    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} ancora={b.ancora} />;
     case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /> : null;
   }
 }
