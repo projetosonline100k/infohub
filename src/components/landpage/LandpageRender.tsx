@@ -163,7 +163,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
             {b.detalhe && (() => {
               const [conf, ...resto] = b.detalhe.split("\n");
               return <div className="space-y-2 pt-1 text-center">
-                <p className={cn("flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px] font-semibold", suave)}>{conf.split(" · ").map((t, i) => <span key={i} className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" style={{ color: cor }} strokeWidth={3} />{t}</span>)}</p>
+                <p className={cn("flex flex-wrap justify-center gap-x-2 gap-y-1 text-[11.5px] font-semibold", suave)}>{conf.split(" · ").map((t, i) => <span key={i} className="inline-flex items-center gap-1"><Check className="h-3 w-3" style={{ color: cor }} strokeWidth={3} />{t}</span>)}</p>
                 {resto.filter(Boolean).map((l, i) => <p key={i} className="text-base font-extrabold">{F(l)}</p>)}
               </div>;
             })()}
