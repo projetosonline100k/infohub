@@ -160,7 +160,13 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
             </ul>
             {b.valor_total && <p className="flex items-baseline justify-between pt-1 text-base font-bold"><span className={suave}>Valor total:</span><span className="line-through opacity-80">{b.valor_total}</span></p>}
             <p className="flex items-end justify-between gap-3"><span className="pb-1.5 text-base font-extrabold uppercase">Hoje:</span><span className="text-5xl font-extrabold leading-none" style={{ color: cor }}>{b.por}</span></p>
-            {b.detalhe && <p className={cn("text-sm font-semibold", suave)}>{F(b.detalhe)}</p>}
+            {b.detalhe && (() => {
+              const [conf, ...resto] = b.detalhe.split("\n");
+              return <div className="space-y-2 pt-1 text-center">
+                <p className={cn("flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px] font-semibold", suave)}>{conf.split(" · ").map((t, i) => <span key={i} className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" style={{ color: cor }} strokeWidth={3} />{t}</span>)}</p>
+                {resto.filter(Boolean).map((l, i) => <p key={i} className="text-base font-extrabold">{F(l)}</p>)}
+              </div>;
+            })()}
           </div>
         ) : null}
         <div className={b.recebe?.length ? "hidden" : undefined}>
