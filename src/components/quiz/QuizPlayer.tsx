@@ -1646,6 +1646,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             }
             if (t.tipo === "plano_livros") return <PlanoLivros key={t.id} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} />;
             if (t.tipo === "amostra") return <AmostraLivro key={t.id} teste={teste} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} onEvento={(d) => evento.current?.("amostra", undefined, d)} pular={!editar && !travado} chaveQuiz={titulo} cheia={amostraCheia} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />;
+            if (t.tipo === "resultado" && v3) return <div key={t.id} className="space-y-6"><ResultadoIndice e={e} perfil={perfil} escolhas={escolhas} f={f} suave={suave} />{botaoSeguir(t.botao || "Continuar")}</div>;
             if (t.tipo === "resultado") return <Resultado e={e} t={t} base={base} perfil={perfil} iPerfil={iPerfil} escolhas={escolhas} nome={contato.nome} f={f} onSeguir={avancar} suave={suave} />;
             if (modeloPlano && t.tipo === "fala" && t.fala_cl) return <TelaFala key={t.id} t={t} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Vamos lá")} />;
             if (modeloPlano && t.tipo === "oferta_cl" && t.oferta_cl) return <OfertaTesteCl key={t.id} t={t} aoRecusar={avancar} />;
