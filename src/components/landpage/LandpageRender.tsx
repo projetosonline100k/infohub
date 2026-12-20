@@ -110,14 +110,16 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
   switch (b.tipo) {
     case "vsl": return <Vsl b={b} cor={cor} grifoVsl={grifo} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
     case "titulo": return (
-      <header className="mx-auto max-w-3xl space-y-3 text-center">
+      <header className={cn("mx-auto max-w-3xl space-y-3 text-center", b.animar && "animate-in fade-in slide-in-from-bottom-4 duration-700")}>
+        {b.faixa && <p className="-mx-5 -mt-5 mb-1 px-3 py-2 text-center text-[11px] font-extrabold uppercase tracking-wider text-white" style={{ background: cor }}>{b.faixa}</p>}
+        {b.prova && <p className="text-sm font-bold"><span className="mr-1.5 text-amber-400">★★★★★</span>{b.prova}</p>}
         {b.etiqueta && <p className="mx-auto w-fit rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider" style={{ borderColor: cor, color: cor, background: `${cor}1f` }}>{b.etiqueta}</p>}
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h1>
         {b.subtitulo && <p className={cn("text-lg", suave)}>{F(b.subtitulo)}</p>}
       </header>
     );
     case "texto": return <Paragrafos texto={b.texto} grifo={grifo} className="mx-auto max-w-2xl" />;
-    case "imagem": return b.url ? <figure className="mx-auto max-w-3xl"><img src={b.url} alt={b.titulo ?? ""} draggable={false} className="w-full rounded-2xl" /></figure> : <div className={cn("mx-auto max-w-3xl rounded-2xl border border-dashed p-8 text-center text-sm", suave)}>Cole o link da imagem no editor</div>;
+    case "imagem": return b.url ? <figure className={cn("mx-auto max-w-3xl", b.animar && "animate-in fade-in zoom-in-95 slide-in-from-bottom-6 duration-1000")}><img src={b.url} alt={b.titulo ?? ""} draggable={false} className="w-full rounded-2xl" /></figure> : <div className={cn("mx-auto max-w-3xl rounded-2xl border border-dashed p-8 text-center text-sm", suave)}>Cole o link da imagem no editor</div>;
     case "lista": return (
       <section className="mx-auto max-w-2xl space-y-4">
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
@@ -127,9 +129,10 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     case "depoimentos": return (
       <section className="mx-auto max-w-3xl space-y-4">
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={b.carrossel ? "-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "grid gap-3 sm:grid-cols-2"}>
           {(b.depoimentos ?? []).map((d, i) => (
-            <figure key={i} className={cn("space-y-3 rounded-2xl border p-4", cartao)}>
+            <figure key={i} className={cn("space-y-3 rounded-2xl border p-4", cartao, b.carrossel && "w-[78%] max-w-[320px] shrink-0 snap-center")}>
+              {d.estrelas ? <p className="text-amber-400" aria-label={`${d.estrelas} estrelas`}>{"★".repeat(Math.min(5, d.estrelas))}</p> : null}
               <blockquote className="text-sm leading-relaxed">“{F(d.texto)}”</blockquote>
               <figcaption className="flex items-center gap-2 text-sm font-semibold">{d.foto && <img src={d.foto} alt="" draggable={false} className="h-9 w-9 rounded-full object-cover" />}{d.nome}</figcaption>
             </figure>
@@ -169,20 +172,40 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         ))}
       </section>
     );
-    case "galeria": return (
-      <section className="mx-auto max-w-3xl space-y-4">
-        {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
-        {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
-        <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(b.imagens ?? []).map((im, i) => (
-            <figure key={i} className="w-[68%] max-w-[300px] shrink-0 snap-center space-y-2 sm:w-[300px]">
-              <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className={cn("w-full rounded-2xl border", escuro ? "border-white/15" : "border-neutral-200")} />
-              {im.legenda && <figcaption className={cn("text-center text-xs font-semibold", suave)}>{im.legenda}</figcaption>}
-            </figure>
-          ))}
-        </div>
-      </section>
-    );
+    case "galeria": {
+      const imgs = b.imagens ?? [];
+      if (b.modo === "leque") return (
+        <section className="mx-auto max-w-2xl space-y-3">
+          {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+          <div className="flex items-end justify-center pt-4 pb-2">
+            {imgs.map((im, i) => {
+              const meio = (imgs.length - 1) / 2;
+              const giro = (i - meio) * 9;
+              return <img key={i} src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className="-mx-3 w-[34%] max-w-[170px] rounded-xl border border-white/20 shadow-2xl" style={{ transform: `rotate(${giro}deg) translateY(${Math.abs(i - meio) * 8}px)`, zIndex: 10 - Math.round(Math.abs(i - meio)), animation: `lp-leque-entra 700ms ${i * 120}ms backwards ease-out` }} />;
+            })}
+          </div>
+        </section>
+      );
+      const item = (im: { url: string; legenda?: string }, k: string) => (
+        <figure key={k} className="w-[200px] shrink-0 space-y-2 sm:w-[240px]">
+          <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className={cn("w-full rounded-2xl border", escuro ? "border-white/15" : "border-neutral-200")} />
+          {im.legenda && <figcaption className={cn("text-center text-xs font-semibold", suave)}>{im.legenda}</figcaption>}
+        </figure>
+      );
+      return (
+        <section className="mx-auto max-w-3xl space-y-4">
+          {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+          {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
+          {b.auto ? (
+            <div className="-mx-5 overflow-hidden"><div className={cn("lp-faixa-corre px-3", b.auto === "direita" && "dir")}>{[...imgs, ...imgs].map((im, i) => item(im, `a${i}`))}</div></div>
+          ) : (
+            <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {imgs.map((im, i) => <div key={i} className="snap-center">{item(im, `m${i}`)}</div>)}
+            </div>
+          )}
+        </section>
+      );
+    }
     case "cartoes": return (
       <section className="mx-auto max-w-2xl space-y-4">
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
@@ -213,6 +236,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
             </article>
           ))}
         </div>
+        {b.total && <p className="text-center text-sm font-bold">Valor total dos bônus: <span className="line-through opacity-70">{b.total}</span> <span className="ml-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold" style={{ background: `${cor}2b`, color: cor }}>GRÁTIS</span></p>}
       </section>
     );
     case "abas": return <AbasBloco b={b} cor={cor} escuro={escuro} F={F} suave={suave} />;

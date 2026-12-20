@@ -16,8 +16,15 @@ export interface Bloco {
   de?: string; por?: string; detalhe?: string; garantia?: string;   // preco
   nome?: string; foto?: string;              // apresentacao
   itens?: string[];                          // lista
-  depoimentos?: { nome: string; texto: string; foto?: string }[];
+  depoimentos?: { nome: string; texto: string; foto?: string; estrelas?: number }[];
   faq?: { p: string; r: string }[];
+  faixa?: string;                            // titulo: faixa fina no topo da página (só aparece se preenchida)
+  prova?: string;                            // titulo: linha de prova social com estrelas (só aparece se preenchida)
+  animar?: boolean;                          // imagem/titulo: entra com animação
+  auto?: "direita" | "esquerda";             // galeria: corre sozinha nesse sentido
+  modo?: "leque";                            // galeria: imagens sobrepostas em leque
+  carrossel?: boolean;                       // depoimentos: cartões que se arrastam para o lado
+  total?: string;                            // bonus: "valor total" riscado abaixo da lista (só aparece se preenchido)
   etiqueta?: string;                         // titulo: etiqueta pequena acima do título
   imagens?: { url: string; legenda?: string }[];                                       // galeria: carrossel que se arrasta para o lado
   cartoes?: { icone?: string; titulo: string; texto: string }[];                       // cartoes: "para quem é"

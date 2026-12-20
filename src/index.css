@@ -995,3 +995,12 @@ html.jarvis-window #root {
 .quiz-skin .qs-espelho-curva { width: 100%; border: 1px solid rgba(0,0,0,.08); border-radius: 16px; padding: 12px 12px 8px; text-align: left; }
 .quiz-skin .qs-espelho-curva p { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; opacity: .65; margin-bottom: 4px; }
 .quiz-skin .qs-espelho-curva small { display: block; margin-top: 2px; font-size: 11.5px; opacity: .6; text-align: center; }
+
+/* Land page: faixas que correm sozinhas e entrada em leque */
+@keyframes lp-corre-esq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes lp-corre-dir { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@keyframes lp-leque-entra { from { opacity: 0; transform: translateY(24px) rotate(0deg) scale(0.85); } }
+.lp-faixa-corre { display: flex; width: max-content; gap: 12px; animation: lp-corre-esq 38s linear infinite; }
+.lp-faixa-corre.dir { animation-name: lp-corre-dir; }
+.lp-faixa-corre:hover, .lp-faixa-corre:active { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .lp-faixa-corre { animation: none; } }
