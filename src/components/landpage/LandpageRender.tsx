@@ -157,6 +157,16 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     );
     case "preco": return (
       <section className={cn("mx-auto max-w-md space-y-4 rounded-3xl border p-6 text-center", cartao)}>
+        {b.cupom && (
+          <div className="space-y-2 text-left">
+            <p className="text-sm font-bold text-[#3ddc97]">{b.cupom.titulo}</p>
+            <div className="flex items-center gap-2 rounded-xl border border-[#3ddc97]/45 bg-[#3ddc97]/10 px-3 py-2.5">
+              <Check className="h-4 w-4 shrink-0 text-[#3ddc97]" strokeWidth={3} />
+              <b className="min-w-0 flex-1 text-[12.5px] font-extrabold uppercase leading-tight">{b.cupom.nome}</b>
+              {b.cupom.selo && <span className="shrink-0 rounded-md bg-[#3ddc97] px-2 py-1 text-[11px] font-extrabold uppercase text-[#06210f]">{b.cupom.selo}</span>}
+            </div>
+          </div>
+        )}
         {b.titulo && <h2 className="text-2xl font-extrabold">{F(b.titulo)}</h2>}
         {b.recebe?.length ? (
           <div className="space-y-3 text-left">
