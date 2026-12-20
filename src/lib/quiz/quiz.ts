@@ -89,6 +89,8 @@ export interface ConfigPlanoNumeros {
 export interface Depoimento { nome?: string; texto?: string; imagem?: string }
 export interface BarraFixa { rotulo: string; valor: number; legenda?: string; destaque?: boolean }
 export interface TelaQuiz {
+  /** Diagnóstico em cartões (tela `resultado` de quizzes com índice). */
+  diag?: import("./diagnostico").ConfigDiag;
   id: string;
   depois_de: string;   // "intro" ou o id da pergunta
   tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise" | "demo_app" | "plano_cl" | "fala" | "oferta_cl";
