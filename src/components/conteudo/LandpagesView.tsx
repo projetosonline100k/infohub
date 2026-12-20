@@ -178,7 +178,7 @@ function EditorLandpage({ lp, onVoltar, onContatos }: { lp: LandpageResumo; onVo
           ))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" className="w-full gap-1.5"><Plus className="h-4 w-4" />Adicionar bloco</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start">{(Object.keys(ROTULO_BLOCO) as TipoBloco[]).filter((t) => t !== "vitrine").map((t) => <DropdownMenuItem key={t} onClick={() => adicionar(t)}>{ROTULO_BLOCO[t]}</DropdownMenuItem>)}</DropdownMenuContent>
+            <DropdownMenuContent align="start">{(Object.keys(ROTULO_BLOCO) as TipoBloco[]).filter((t) => !["vitrine", "galeria", "cartoes", "bonus", "abas", "aviso"].includes(t)).map((t) => <DropdownMenuItem key={t} onClick={() => adicionar(t)}>{ROTULO_BLOCO[t]}</DropdownMenuItem>)}</DropdownMenuContent>
           </DropdownMenu>
         </div>
 
@@ -266,6 +266,7 @@ function CamposBloco({ b, mudar }: { b: Bloco; mudar: (f: (b: Bloco) => void) =>
       <Button variant="outline" size="sm" className="gap-1" onClick={() => mudar((x) => { (x.faq ??= []).push({ p: "", r: "" }); })}><Plus className="h-3.5 w-3.5" />Pergunta</Button>
     </>;
     case "botao": return <>{t("botao_texto", "Texto do botão")}{t("botao_url", "Link", "https://…")}</>;
+    case "galeria": case "cartoes": case "bonus": case "abas": case "aviso": return <>{t("titulo", "Título")}<p className="text-xs text-muted-foreground">Os itens deste bloco são ajustados pelo Claude: peça no chat.</p></>;
     case "vitrine": {
       if (!b.vitrine) return null;
       const o = b.vitrine.oferta;

@@ -3,7 +3,7 @@ import type { EstruturaQuiz, VisualQuiz } from "@/lib/quiz/quiz";
 import type { PixelsQuiz } from "@/lib/quiz/pixels";
 import { PUBLIC_SITE_URL } from "@/lib/shareUrl";
 
-export type TipoBloco = "vsl" | "titulo" | "texto" | "imagem" | "lista" | "depoimentos" | "apresentacao" | "preco" | "faq" | "botao" | "vitrine";
+export type TipoBloco = "vsl" | "titulo" | "texto" | "imagem" | "lista" | "depoimentos" | "apresentacao" | "preco" | "faq" | "botao" | "vitrine" | "galeria" | "cartoes" | "bonus" | "abas" | "aviso";
 export interface Bloco {
   id: string; tipo: TipoBloco;
   fundo?: string;                            // qualquer bloco: cor de fundo só dele (vazio = a da página)
@@ -18,6 +18,11 @@ export interface Bloco {
   itens?: string[];                          // lista
   depoimentos?: { nome: string; texto: string; foto?: string }[];
   faq?: { p: string; r: string }[];
+  etiqueta?: string;                         // titulo: etiqueta pequena acima do título
+  imagens?: { url: string; legenda?: string }[];                                       // galeria: carrossel que se arrasta para o lado
+  cartoes?: { icone?: string; titulo: string; texto: string }[];                       // cartoes: "para quem é"
+  bonus?: { capa?: string; titulo: string; texto?: string; valor?: string; selo?: string }[];   // bonus: capa, nome, valor riscado e selo
+  abas?: { rotulo: string; sub?: string; titulo: string; objetivo?: string; grupos: { titulo: string; itens: string[] }[] }[];   // abas: o que se aprende, uma aba por etapa
   vitrine?: PaginaVitrine;                   // vitrine: a página de oferta inteira (app no celular, recursos, preço)
 }
 /** Mesmo formato da oferta em vitrine do quiz: `oferta.vitrine` guarda telas, recursos e cores. */
@@ -31,6 +36,7 @@ export const novoId = () => Math.random().toString(36).slice(2, 10);
 export const ROTULO_BLOCO: Record<TipoBloco, string> = {
   vsl: "Vídeo (VSL)", titulo: "Título", texto: "Texto", imagem: "Imagem", lista: "Lista de benefícios", depoimentos: "Depoimentos",
   apresentacao: "Quem é (foto + texto)", preco: "Preço e compra", faq: "Perguntas frequentes", botao: "Botão", vitrine: "Oferta em vitrine",
+  galeria: "Galeria (arrasta para o lado)", cartoes: "Cartões (para quem é)", bonus: "Bônus", abas: "Abas (o que você aprende)", aviso: "Caixa de aviso",
 };
 
 export function blocoNovo(tipo: TipoBloco): Bloco {
@@ -46,7 +52,7 @@ export function blocoNovo(tipo: TipoBloco): Bloco {
     case "preco": return { ...b, titulo: "Comece hoje", de: "", por: "R$ 97,00", detalhe: "à vista ou no cartão", botao_texto: "Quero o meu", botao_url: "", garantia: "7 dias de garantia: se não gostar, devolvemos o seu dinheiro." };
     case "faq": return { ...b, titulo: "Perguntas frequentes", faq: [{ p: "Como funciona?", r: "Resposta." }] };
     case "botao": return { ...b, botao_texto: "Quero começar", botao_url: "" };
-    case "vitrine": return b;   // nasce pronta (por script); não entra no menu de adicionar
+    case "vitrine": case "galeria": case "cartoes": case "bonus": case "abas": case "aviso": return b;   // nascem prontos (por script); não entram no menu de adicionar
   }
 }
 

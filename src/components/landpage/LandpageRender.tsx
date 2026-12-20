@@ -111,6 +111,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     case "vsl": return <Vsl b={b} cor={cor} grifoVsl={grifo} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
     case "titulo": return (
       <header className="mx-auto max-w-3xl space-y-3 text-center">
+        {b.etiqueta && <p className="mx-auto w-fit rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider" style={{ borderColor: cor, color: cor, background: `${cor}1f` }}>{b.etiqueta}</p>}
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h1>
         {b.subtitulo && <p className={cn("text-lg", suave)}>{F(b.subtitulo)}</p>}
       </header>
@@ -168,7 +169,92 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         ))}
       </section>
     );
+    case "galeria": return (
+      <section className="mx-auto max-w-3xl space-y-4">
+        {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+        {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
+        <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(b.imagens ?? []).map((im, i) => (
+            <figure key={i} className="w-[68%] max-w-[300px] shrink-0 snap-center space-y-2 sm:w-[300px]">
+              <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className={cn("w-full rounded-2xl border", escuro ? "border-white/15" : "border-neutral-200")} />
+              {im.legenda && <figcaption className={cn("text-center text-xs font-semibold", suave)}>{im.legenda}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </section>
+    );
+    case "cartoes": return (
+      <section className="mx-auto max-w-2xl space-y-4">
+        {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+        {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
+        <div className="space-y-3">
+          {(b.cartoes ?? []).map((c, i) => (
+            <div key={i} className={cn("flex items-start gap-4 rounded-2xl border p-4", cartao)}>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl" style={{ background: `${cor}26` }} aria-hidden>{c.icone}</span>
+              <div className="space-y-1"><h3 className="text-lg font-extrabold leading-snug">{F(c.titulo)}</h3><p className={cn("text-sm leading-relaxed", suave)}>{F(c.texto)}</p></div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+    case "bonus": return (
+      <section className="mx-auto max-w-2xl space-y-4">
+        {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+        <div className="space-y-3">
+          {(b.bonus ?? []).map((x, i) => (
+            <article key={i} className={cn("flex items-center gap-4 rounded-2xl border p-3", cartao)}>
+              {x.capa && <img src={x.capa} alt={`Capa: ${x.titulo}`} loading="lazy" draggable={false} className="h-28 w-20 shrink-0 rounded-xl object-cover shadow-lg" />}
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: cor }}>Bônus {i + 1}</p>
+                <h3 className="text-base font-extrabold leading-snug">{F(x.titulo)}</h3>
+                {x.texto && <p className={cn("text-[13px] leading-snug", suave)}>{F(x.texto)}</p>}
+                {(x.valor || x.selo) && <p className="flex items-center gap-2 pt-0.5">{x.valor && <span className={cn("text-sm font-bold line-through", suave)}>{x.valor}</span>}{x.selo && <span className="rounded-full px-2.5 py-0.5 text-xs font-extrabold" style={{ background: `${cor}2b`, color: cor }}>{x.selo}</span>}</p>}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    );
+    case "abas": return <AbasBloco b={b} cor={cor} escuro={escuro} F={F} suave={suave} />;
+    case "aviso": return (
+      <section className={cn("mx-auto max-w-2xl space-y-2 rounded-2xl border p-5", cartao)}>
+        {b.titulo && <h2 className="text-lg font-extrabold">{F(b.titulo)}</h2>}
+        <Paragrafos texto={b.texto} grifo={grifo} className={cn("text-sm", suave)} />
+      </section>
+    );
     case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />;
     case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /> : null;
   }
+}
+
+/** Abas ("o que você aprende"): uma aba por etapa, com o objetivo e as listas dela. */
+function AbasBloco({ b, cor, escuro, F, suave }: { b: Bloco; cor: string; escuro: boolean; F: (t?: string) => React.ReactNode; suave: string }) {
+  const [i, setI] = useState(0);
+  const abas = b.abas ?? [];
+  const a = abas[Math.min(i, Math.max(0, abas.length - 1))];
+  if (!a) return null;
+  return (
+    <section className="mx-auto max-w-2xl space-y-4">
+      {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
+      {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {abas.map((x, k) => (
+          <button key={k} type="button" onClick={() => setI(k)} className={cn("flex min-w-[112px] shrink-0 flex-col items-center gap-0.5 rounded-2xl border px-3 py-3 text-center transition", k === i ? "border-transparent bg-white text-neutral-900 shadow-lg" : "border-white/15 bg-white/5 text-white/80")}>
+            <span className="text-base font-extrabold" style={k === i ? { color: cor } : undefined}>{x.rotulo}</span>
+            {x.sub && <span className="text-[11px] font-semibold opacity-80">{x.sub}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="space-y-3 rounded-3xl bg-white p-4 text-neutral-900 shadow-xl">
+        <h3 className="text-lg font-extrabold leading-snug">{F(a.titulo)}</h3>
+        {a.objetivo && <p className="rounded-xl bg-neutral-100 p-3 text-sm leading-relaxed text-neutral-700"><strong>Objetivo:</strong> {F(a.objetivo)}</p>}
+        {a.grupos.map((g, k) => (
+          <div key={k} className="rounded-2xl border border-neutral-200 p-3">
+            <p className="mb-2 text-sm font-extrabold">{g.titulo}</p>
+            <ul className="space-y-1.5">{g.itens.map((it, j) => <li key={j} className="flex items-start gap-2 text-sm text-neutral-700"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color: cor }} strokeWidth={3} />{F(it)}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }
