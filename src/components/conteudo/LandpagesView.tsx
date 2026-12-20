@@ -84,6 +84,14 @@ function EditorLandpage({ lp, onVoltar, onContatos }: { lp: LandpageResumo; onVo
   const [publicada, setPublicada] = useState<ConfigLandpage | null>(lp.publicada);
   const [aberto, setAberto] = useState<string | null>(lp.config.blocos?.[0]?.id ?? null);
   const [celular, setCelular] = useState(true);
+  const previaRef = useRef<HTMLIFrameElement>(null);
+  const enviarPrevia = useCallback(() => { previaRef.current?.contentWindow?.postMessage({ tipo: "lp-previa", config, mostrarTudo: true }, window.location.origin); }, [config]);
+  useEffect(() => { enviarPrevia(); }, [enviarPrevia, celular]);
+  useEffect(() => {
+    const ouvir = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.tipo === "lp-previa-pronta") enviarPrevia(); };
+    window.addEventListener("message", ouvir);
+    return () => window.removeEventListener("message", ouvir);
+  }, [enviarPrevia]);
   const [metricas, setMetricas] = useState<Metricas | null>(null);
   const [salvando, setSalvando] = useState(false);
   const primeira = useRef(true);
@@ -184,8 +192,9 @@ function EditorLandpage({ lp, onVoltar, onContatos }: { lp: LandpageResumo; onVo
 
         <div className="min-w-0 space-y-2">
           <div className="flex gap-1 text-xs"><button type="button" onClick={() => setCelular(true)} className={cn("rounded-full border px-3 py-1", celular && "bg-primary text-primary-foreground")}>Celular</button><button type="button" onClick={() => setCelular(false)} className={cn("rounded-full border px-3 py-1", !celular && "bg-primary text-primary-foreground")}>Computador</button><span className="ml-2 self-center text-muted-foreground">Prévia do rascunho</span></div>
-          <div className="max-h-[78vh] overflow-y-auto rounded-xl border bg-muted/20">
-            <div className={cn("mx-auto", celular ? "max-w-[390px]" : "max-w-5xl")}><LandpageRender config={config} mostrarTudo /></div>
+          <div className="rounded-xl border bg-muted/20 p-2">
+            {/* iframe: a página é desenhada com a largura real da janela (390 px no celular), igual ao link público */}
+            <iframe ref={previaRef} title="Prévia da página" src="/landpage-previa" onLoad={enviarPrevia} className={cn("mx-auto block h-[78vh] rounded-lg border-0 bg-black", celular ? "w-[390px] max-w-full" : "w-full")} />
           </div>
         </div>
       </div>
