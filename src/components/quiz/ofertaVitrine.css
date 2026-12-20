@@ -81,3 +81,30 @@
 /* Plano personalizado da oferta: imagem do app embaixo de cada item (06/12) */
 .quiz-skin .ov .ov-plano li { grid-template-columns: 42px 1fr; }
 .quiz-skin .ov .ov-plano .ov-plano-img { grid-column: 1 / -1; width: 100%; max-height: 220px; object-fit: cover; object-position: top; border-radius: 12px; margin-top: 4px; }
+
+/* Oferta no estilo "claudia" (19/12/2026): azul-claro, cartões com borda 3D, texto escuro. Só vale com `visual.skin: "claudia"`. */
+.quiz-skin .ov.ov-claro { --ig: linear-gradient(100deg, #5b9bf5, #2f6fdf 55%, #1f4fa8); --ov-forte: #2f6fdf; color: #1b2a5c; --cl-t: #1b2a5c; --cl-m: rgba(27,42,92,.74); --cl-b: #cfe0f5; }
+.quiz-skin .ov-claro h1, .quiz-skin .ov-claro h2, .quiz-skin .ov-claro h3, .quiz-skin .ov-claro b, .quiz-skin .ov-claro strong, .quiz-skin .ov-claro summary { color: var(--cl-t); }
+.quiz-skin .ov-claro .ov-sub, .quiz-skin .ov-claro .ov-cartao-texto p, .quiz-skin .ov-claro .ov-porque-abre, .quiz-skin .ov-claro .ov-final > p, .quiz-skin .ov-claro .ov-preco small, .quiz-skin .ov-claro .ov-preco > p, .quiz-skin .ov-claro .ov-preco ul, .quiz-skin .ov-claro .ov-faq p, .quiz-skin .ov-claro .ov-faq details > div, .quiz-skin .ov-claro .ov-bonus p, .quiz-skin .ov-claro .ov-porque p, .quiz-skin .ov-claro .ov-nota, .quiz-skin .ov-claro .ov-usuarios, .quiz-skin .ov-claro .ov-mentora p, .quiz-skin .ov-claro .ov-barra small { color: var(--cl-m); }
+.quiz-skin .ov-claro .ov-topo::before { display: none; }
+.quiz-skin .ov-claro .ov-selo { background: #eaf2ff; border-color: var(--cl-b); color: #1f4fa8; }
+.quiz-skin .ov-claro .ov-cartoes article, .quiz-skin .ov-claro .ov-versus, .quiz-skin .ov-claro .ov-porque li, .quiz-skin .ov-claro .ov-faq details, .quiz-skin .ov-claro .ov-porque-fecho, .quiz-skin .ov-claro .ov-faixa > div { background: #fff; border: 2px solid var(--cl-b); box-shadow: 0 4px 0 var(--cl-b); color: var(--cl-t); }
+.quiz-skin .ov-claro .ov-porque li > i { background: #eaf2ff; color: #2f6fdf; }
+.quiz-skin .ov-claro .ov-cartao-texto > span { background: var(--ig); color: #fff; }
+.quiz-skin .ov-claro .ov-bonus article { background: #f3f8ff; border: 2px dashed #9fc0ee; }
+.quiz-skin .ov-claro .ov-bonus span { background: var(--ig); color: #fff; }
+.quiz-skin .ov-claro .ov-versus p { color: var(--cl-m); } .quiz-skin .ov-claro .ov-versus p:last-child { background: #eaf2ff; color: var(--cl-t); }
+.quiz-skin .ov-claro .ov-versus-cab b { color: var(--cl-m); }
+.quiz-skin .ov-claro .ov-preco { background: #fff; border: 2px solid #2f6fdf; box-shadow: 0 6px 0 #1f4fa8; color: var(--cl-t); }
+.quiz-skin .ov-claro .ov-preco-selo { background: var(--ig); color: #fff; }
+.quiz-skin .ov-claro .ov-preco-v { color: #1f4fa8; }
+.quiz-skin .ov-claro .ov-preco li svg { color: #2f6fdf; }
+.quiz-skin .ov-claro .ov-preco.ov-so-botao { background: none; border: 0; box-shadow: none; }
+.quiz-skin .ov-claro .qs-cta, .quiz-skin .ov .ov-claro .qs-cta, .quiz-skin .ov.ov-claro .qs-cta { background: linear-gradient(180deg, #4a89f2, #2f6fdf) !important; border-radius: 16px; box-shadow: 0 4px 0 #1f4fa8 !important; color: #fff !important; animation: none; }
+.quiz-skin .ov-claro .ov-barra { background: rgba(255,255,255,.96); border: 2px solid var(--cl-b); box-shadow: 0 -2px 18px rgba(31,79,168,.12); }
+.quiz-skin .ov-claro .ov-barra b { color: var(--cl-t); }
+.quiz-skin .ov .ov-claro .ov-faixa > p, .quiz-skin .ov.ov-claro .ov-faixa > p { color: #1f4fa8; }
+.quiz-skin .ov.ov-claro .ov-faixa svg { color: #2f6fdf; }
+.quiz-skin .ov.ov-claro .ov-faixa-selo { background: #2f6fdf; color: #fff; }
+.quiz-skin .ov.ov-claro .ov-faq summary svg { color: #2f6fdf; }
+.quiz-skin .ov.ov-claro .ov-objecao { border: 2px solid var(--cl-b); box-shadow: 0 4px 0 var(--cl-b); }

@@ -1,5 +1,6 @@
 // Oferta em "vitrine" (30/11): o app no celular com telas reais, recursos em cartões com imagem, preço em destaque
 // e botão de compra que acompanha a rolagem. Lê os mesmos campos da oferta; só entra quando existe `oferta.vitrine`.
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type ElementType, type ReactNode } from "react";
 import { Check, ChevronDown, ShieldCheck, Users, X } from "lucide-react";
 import type { EstruturaQuiz } from "@/lib/quiz/quiz";
@@ -62,7 +63,7 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
     </section>
   );
   return (
-    <div className="ov" style={variaveisDaVitrine(v.cores)}>
+    <div className={cn("ov", e.visual?.skin === "claudia" && "ov-claro")} style={variaveisDaVitrine(v.cores)}>
       <header ref={topo} className="ov-topo">
         <T caminho={`${b}.selo`} valor={v.selo} className="ov-selo" />
         {v.usuarios && <p className="ov-usuarios"><Users aria-hidden /><T caminho={`${b}.usuarios`} valor={v.usuarios} /></p>}
