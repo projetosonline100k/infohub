@@ -198,8 +198,13 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         </section>
       );
       const item = (im: { url: string; legenda?: string }, k: string) => (
-        <figure key={k} className="w-[200px] shrink-0 space-y-2 sm:w-[240px]">
-          <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className={cn("w-full rounded-2xl border", escuro ? "border-white/15" : "border-neutral-200")} />
+        <figure key={k} className={cn("shrink-0 space-y-2", b.celular ? "w-[226px] sm:w-[260px]" : "w-[200px] sm:w-[240px]")}>
+          {b.celular ? (
+            <div className="relative rounded-[2.4rem] bg-neutral-900 p-[7px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
+              <span aria-hidden className="absolute left-1/2 top-[13px] z-10 h-[15px] w-[60px] -translate-x-1/2 rounded-full bg-black" />
+              <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className="w-full rounded-[2rem]" />
+            </div>
+          ) : <img src={im.url} alt={im.legenda ?? ""} loading="lazy" draggable={false} className={cn("w-full rounded-2xl border", escuro ? "border-white/15" : "border-neutral-200")} />}
           {im.legenda && <figcaption className={cn("text-center text-xs font-semibold", suave)}>{im.legenda}</figcaption>}
         </figure>
       );

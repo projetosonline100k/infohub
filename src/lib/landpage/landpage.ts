@@ -22,6 +22,7 @@ export interface Bloco {
   prova?: string;                            // titulo: linha de prova social com estrelas (só aparece se preenchida)
   animar?: boolean;                          // imagem/titulo: entra com animação
   auto?: "direita" | "esquerda";             // galeria: corre sozinha nesse sentido
+  celular?: boolean;                         // galeria: cada imagem dentro de uma moldura de celular
   modo?: "leque";                            // galeria: imagens sobrepostas em leque
   carrossel?: boolean;                       // depoimentos: cartões que se arrastam para o lado
   recebe?: { nome: string; valor?: string }[];   // preco: lista "Tudo o que você recebe" com valor riscado de cada item
