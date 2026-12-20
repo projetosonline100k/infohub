@@ -109,3 +109,4 @@
 .quiz-skin .ov.ov-claro .ov-faixa-selo { background: #2f6fdf; color: #fff; }
 .quiz-skin .ov.ov-claro .ov-faq summary svg { color: #2f6fdf; }
 .quiz-skin .ov.ov-claro .ov-objecao { border: 2px solid var(--cl-b); box-shadow: 0 4px 0 var(--cl-b); }
+.quiz-skin .ov.ov-claro .ov-porque li p, .quiz-skin .ov.ov-claro .ov-porque li div p { color: var(--cl-m); }
