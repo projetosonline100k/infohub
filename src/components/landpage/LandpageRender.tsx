@@ -152,7 +152,18 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     case "preco": return (
       <section className={cn("mx-auto max-w-md space-y-4 rounded-3xl border p-6 text-center", cartao)}>
         {b.titulo && <h2 className="text-2xl font-extrabold">{F(b.titulo)}</h2>}
-        <div>
+        {b.recebe?.length ? (
+          <div className="space-y-3 text-left">
+            <p className="text-xs font-extrabold uppercase tracking-wider">{b.recebe_titulo || "Tudo o que você recebe"}</p>
+            <ul className={cn("divide-y", escuro ? "divide-white/15" : "divide-neutral-200")}>
+              {b.recebe.map((r, i) => <li key={i} className="flex items-start justify-between gap-3 py-3 text-sm"><span className={suave}>{F(r.nome)}</span>{r.valor && <span className="shrink-0 font-extrabold line-through">{r.valor}</span>}</li>)}
+            </ul>
+            {b.valor_total && <p className="flex items-baseline justify-between pt-1 text-base font-bold"><span className={suave}>Valor total:</span><span className="line-through opacity-80">{b.valor_total}</span></p>}
+            <p className="flex items-end justify-between gap-3"><span className="pb-1.5 text-base font-extrabold uppercase">Hoje:</span><span className="text-5xl font-extrabold leading-none" style={{ color: cor }}>{b.por}</span></p>
+            {b.detalhe && <p className={cn("text-sm font-semibold", suave)}>{F(b.detalhe)}</p>}
+          </div>
+        ) : null}
+        <div className={b.recebe?.length ? "hidden" : undefined}>
           {b.de && <p className={cn("text-sm line-through", suave)}>de {b.de}</p>}
           <p className="text-4xl font-extrabold" style={{ color: cor }}>{b.por}</p>
           {b.detalhe && <p className={cn("text-sm", suave)}>{F(b.detalhe)}</p>}

@@ -24,6 +24,9 @@ export interface Bloco {
   auto?: "direita" | "esquerda";             // galeria: corre sozinha nesse sentido
   modo?: "leque";                            // galeria: imagens sobrepostas em leque
   carrossel?: boolean;                       // depoimentos: cartões que se arrastam para o lado
+  recebe?: { nome: string; valor?: string }[];   // preco: lista "Tudo o que você recebe" com valor riscado de cada item
+  recebe_titulo?: string;
+  valor_total?: string;                      // preco: "Valor total" riscado, logo acima do preço de hoje
   total?: string;                            // bonus: "valor total" riscado abaixo da lista (só aparece se preenchido)
   etiqueta?: string;                         // titulo: etiqueta pequena acima do título
   imagens?: { url: string; legenda?: string }[];                                       // galeria: carrossel que se arrasta para o lado
