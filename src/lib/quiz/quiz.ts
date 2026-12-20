@@ -91,9 +91,11 @@ export interface BarraFixa { rotulo: string; valor: number; legenda?: string; de
 export interface TelaQuiz {
   id: string;
   depois_de: string;   // "intro" ou o id da pergunta
-  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise" | "demo_app";
+  tipo: "respiro" | "especialista" | "carregando" | "resultado" | "perfil" | "plano_livros" | "barras_mentores" | "depoimento_animado" | "projecao" | "compromisso" | "amostra" | "previa_perfil" | "depoimento" | "curtir_livros" | "desafio" | "carrossel" | "analise" | "demo_app" | "plano_cl";
   /** Tela "demo_app": treino de um trecho de Reel com as telas do app (ver demoApp.ts). */
   demo?: import("./demoApp").ConfigDemoApp;
+  /** Estilo "claudia": telas de resultado com gráfico e data prevista (ver planoCl.ts). */
+  plano_cl?: import("./planoCl").ConfigPlanoCl;
   carrossel?: import("./modeloPlano").ConfigCarrossel; analise?: import("./modeloPlano").ConfigAnalise;
   /** Respiro que muda conforme a resposta (ver espelho.ts); sem resposta, vale o conteúdo comum da tela. */
   espelho?: import("./espelho").ConfigEspelho;

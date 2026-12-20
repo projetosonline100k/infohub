@@ -14,6 +14,8 @@ import { beneficiosDoIndice } from "@/lib/quiz/indice";
 import { faixaDoNumero, limitesDoNumero, listaEmTexto, livrosEm12Meses, resumosPorSemana, textoDoNumero } from "@/lib/quiz/numeros";
 import { comDadosDoLead } from "@/lib/quiz/utm";
 import { comCupom } from "@/lib/quiz/saida";
+import { TelaPlanoCl } from "./PlanoCl";
+import { calcularPlano } from "@/lib/quiz/planoCl";
 import { AnalisePlano, CapaFoto, CapaReels, CarrosselPlano, EspecialistaPlano, OfertaPlano, PerguntaPlano, TopoPlano } from "./ModeloPlano";
 import { DemoApp } from "./DemoApp";
 import { OfertaVitrine } from "./OfertaVitrine";
@@ -1644,6 +1646,7 @@ export function QuizPlayer({ titulo, estrutura, onFim, onAtualizar, teste, edita
             if (t.tipo === "plano_livros") return <PlanoLivros key={t.id} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} />;
             if (t.tipo === "amostra") return <AmostraLivro key={t.id} teste={teste} t={t} base={base} e={e} perfil={perfil} escolhas={escolhas} marcadas={marcadas} f={f} cor={cor} escuro={escuro} suave={suave} onSeguir={avancar} onEvento={(d) => evento.current?.("amostra", undefined, d)} pular={!editar && !travado} chaveQuiz={titulo} cheia={amostraCheia} onVoltar={pos > 1 && !editar && !travado ? voltar : undefined} />;
             if (t.tipo === "resultado") return <Resultado e={e} t={t} base={base} perfil={perfil} iPerfil={iPerfil} escolhas={escolhas} nome={contato.nome} f={f} onSeguir={avancar} suave={suave} />;
+            if (modeloPlano && t.tipo === "plano_cl" && t.plano_cl) return <TelaPlanoCl key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} avatar={v?.skin === "claudia" ? v?.marca?.imagem : undefined} calc={calcularPlano(perguntas, escolhas, marcadas)} continuar={botaoSeguir(t.botao || "Continuar")} />;
             if (modeloPlano && t.tipo === "especialista") return <EspecialistaPlano key={t.id} t={t} base={base} T={Txt} f={f} editar={editar} continuar={botaoSeguir(t.botao || "Continuar")} />;
             if (t.tipo === "demo_app" && t.demo) {
               // No editor e nas miniaturas não abre o app (ele cobriria a tela do Hub).
