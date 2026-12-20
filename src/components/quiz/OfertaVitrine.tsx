@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from "r
 import { Check, ChevronDown, ShieldCheck, Users, X } from "lucide-react";
 import type { EstruturaQuiz } from "@/lib/quiz/quiz";
 import { negritoEmPartes, separarDestaque, variaveisDaVitrine } from "@/lib/quiz/vitrine";
+import { Galeria } from "./ModeloPlano";
 import "./ofertaVitrine.css";
 
 type Texto = (p: { caminho: string; valor?: string; mostrar?: string; as?: ElementType; className?: string }) => ReactNode;
@@ -114,6 +115,14 @@ export function OfertaVitrine({ e, T, editar, botao, video, depoimentos, whatsap
       })()}
 
       {!o.video_depois_do_preco && secaoVideo}
+
+      {v.galeria?.imagens?.length ? (
+        <section className="ov-galeria">
+          <T caminho={`${b}.galeria.titulo`} valor={v.galeria.titulo} as="h2" />
+          {(v.galeria.texto || editar) && <T caminho={`${b}.galeria.texto`} valor={v.galeria.texto} as="p" className="ov-galeria-sub" />}
+          <Galeria imagens={v.galeria.imagens} />
+        </section>
+      ) : null}
 
       {(["como", "porque"] as const).map((chave) => {
         const x = v[chave];

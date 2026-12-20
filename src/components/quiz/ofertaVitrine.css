@@ -110,3 +110,8 @@
 .quiz-skin .ov.ov-claro .ov-faq summary svg { color: #2f6fdf; }
 .quiz-skin .ov.ov-claro .ov-objecao { border: 2px solid var(--cl-b); box-shadow: 0 4px 0 var(--cl-b); }
 .quiz-skin .ov.ov-claro .ov-porque li p, .quiz-skin .ov.ov-claro .ov-porque li div p { color: var(--cl-m); }
+
+/* galeria "É assim que o treino acontece dentro do app": telas do app para arrastar para o lado */
+.quiz-skin .ov-galeria { text-align: center; min-width: 0; }
+.quiz-skin .ov-galeria .ov-galeria-sub { margin: -8px 0 14px; font-size: 14.5px; opacity: .75; }
+.quiz-skin .ov-galeria .qp-galeria { text-align: left; margin: 0 -4px; padding: 0 4px 10px; }

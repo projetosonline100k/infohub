@@ -5,6 +5,8 @@ export interface SecaoExplicada { titulo: string; abertura?: string; itens: { ic
 export interface ConfigVitrine {
   selo?: string; /** Trecho do título que ganha o degradê. */ destaque?: string; chamada?: string; preco_titulo?: string; botao_curto?: string;
   telas: { url: string; legenda?: string }[];
+  /** Faixa de telas do app para arrastar para o lado (20/12/2026), logo abaixo do topo da oferta. */
+  galeria?: { titulo: string; texto?: string; imagens: { url: string; legenda?: string }[] };
   /** Cores de outra marca. `a`, `b` e `claro` são "r,g,b". Sem isso, vale o degradê do Instagram. */
   cores?: { degrade?: string; a?: string; b?: string; claro?: string; forte?: string; painel?: string; barra?: string };
   /** Linha pequena da barra de compra, acima do preço. */ barra_rotulo?: string;

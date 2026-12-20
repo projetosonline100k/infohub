@@ -152,7 +152,7 @@ export function CarrosselPlano({ t, base, T, f, continuar }: Base & { t: TelaQui
   );
 }
 
-function Galeria({ imagens }: { imagens: { url: string; legenda?: string }[] }) {
+export function Galeria({ imagens }: { imagens: { url: string; legenda?: string }[] }) {
   return (
     <div className="qp-galeria">
       {imagens.map((im, k) => (
