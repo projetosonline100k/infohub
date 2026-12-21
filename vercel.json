@@ -1,10 +1,30 @@
 {
   "redirects": [
-    { "source": "/", "has": [{ "type": "host", "value": "zapcut.*" }], "destination": "/zapcut", "permanent": false }
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "zapcut.*"
+        }
+      ],
+      "destination": "/zapcut",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/zapcut", "destination": "/zapcut.html" },
-    { "source": "/quiz/leitura-speed", "destination": "/leitura-speed/index.html" },
+    {
+      "source": "/zapcut",
+      "destination": "/zapcut.html"
+    },
+    {
+      "source": "/croche",
+      "destination": "/croche/index.html"
+    },
+    {
+      "source": "/quiz/leitura-speed",
+      "destination": "/leitura-speed/index.html"
+    },
     {
       "source": "/quiz/:slug",
       "destination": "/api/quiz?slug=:slug"
