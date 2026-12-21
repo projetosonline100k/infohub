@@ -1,0 +1,27 @@
+(function () {
+  'use strict';
+  var PIXEL_ID = '1214352214584641';
+  var trackedParams = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','utm_source_platform','utm_creative_format','utm_marketing_tactic','src','sck','fbclid'];
+  // Repassa as UTMs (e o fbclid) da página para o checkout da Cakto.
+  function decorateCheckout() {
+    var current = new URLSearchParams(location.search);
+    document.querySelectorAll('a.purchase').forEach(function(link) {
+      var target = new URL('https://pay.cakto.com.br/3bvruah_1519041');
+      trackedParams.forEach(function(key) { if (current.has(key)) target.searchParams.set(key,current.get(key)); });
+      link.href = target.toString();
+    });
+  }
+  // Pixel da Meta: liga direto, sem banner de cookies (decisão do Davi, 21/12/2026).
+  function startPixel() {
+    (function(f,b,e,v,n,t,s) {
+      if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+      if(!f._fbq)f._fbq=n;n.push=n;n.loaded=true;n.version='2.0';n.queue=[];
+      t=b.createElement(e);t.async=true;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);
+    })(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    window.fbq('init',PIXEL_ID);
+    window.fbq('track','PageView');
+    window.fbq('track','ViewContent',{content_name:'50 Vestidos de Crochê',content_type:'product',content_ids:['3bvruah_1519041'],value:13.90,currency:'BRL'});
+  }
+  decorateCheckout();
+  startPixel();
+})();
