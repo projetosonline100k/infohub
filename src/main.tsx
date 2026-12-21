@@ -16,6 +16,9 @@ window.addEventListener("storage", (e) => { if (e.key && CHAVES_APARENCIA.includ
 if (/^\/quiz(-previa)?\//.test(window.location.pathname)) {
   // Quiz público: entrada enxuta, sem o app (nem canais ao vivo, login ou janelas do desktop).
   void import("./QuizApp").then(({ default: QuizApp }) => raiz.render(<QuizApp />));
+} else if (/^\/p\/[^/]+\/?$/.test(window.location.pathname)) {
+  // Página aberta (landpage) publicada: mesma entrada enxuta do quiz, sem o app (login, painel, janelas do desktop).
+  void import("./LandpageApp").then(({ default: LandpageApp }) => raiz.render(<LandpageApp />));
 } else if (window.location.pathname === "/aviso") {
   void import("./pages/AvisoWindow").then(({ default: AvisoWindow }) => raiz.render(<AvisoWindow />));
 } else {
