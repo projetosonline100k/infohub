@@ -9,7 +9,7 @@ import { abrirLinkExterno } from "@/lib/abrirLink";
 import { linkDoQuiz } from "@/lib/quiz/quiz";
 import { cn } from "@/lib/utils";
 import {
-  aplicarUtmHerdada, vendasDasCampanhas, funilZero, historicoPorDia, vendasPorLinha, hojeBrasilia, intervalo, montarTabela, somarDias,
+  aplicarUtmHerdada, vendasDasCampanhas, liquidoDe, funilZero, historicoPorDia, vendasPorLinha, hojeBrasilia, intervalo, montarTabela, somarDias,
   type EventoSimples, type InsightDia, type LeadSimples, type LinhaTrafego, type Nivel, type PeriodoId, type Tabela, type VendaTrafego,
 } from "@/lib/trafego/atribuicao";
 import { custosValidos, custosZero, periodoAnterior, type Custos, type EventoVenda } from "@/lib/trafego/painel";
@@ -253,6 +253,15 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
   }, [isolada]);
   const vendasVisao = useMemo(() => (visaoCaixa === "caixa" ? vendasBase : vendasBase.filter((v) => v.tipo !== "reembolso")), [vendasBase, visaoCaixa]);
   const { de, ate } = useMemo(() => intervalo(periodo, hojeBrasilia(), custom), [periodo, custom]);
+  /** Conta isolada: vendas do período que ficaram de fora por não terem anúncio desta conta (WhatsApp, orgânico, outra conta), para o total bater com a Kiwify. */
+  const foraDaConta = useMemo(() => {
+    if (!base || !isolada) return null;
+    const dentro = new Set(vendasBase.map((v) => `${v.plataforma ?? ""}|${v.transacao_id}|${v.tipo}`));
+    const dia = (v: { recebido_em: string }) => new Date(Date.parse(v.recebido_em) - 3 * 3600_000).toISOString().slice(0, 10);
+    const fora = base.vendas.filter((v) => v.tipo === "venda" && !dentro.has(`${v.plataforma ?? ""}|${v.transacao_id}|${v.tipo}`) && dia(v) >= de && dia(v) <= ate);
+    if (!fora.length) return null;
+    return { n: fora.length, liquido: fora.reduce((t, v) => t + (liquidoDe(v) ?? (Number(v.valor) || 0)), 0), whats: fora.filter((v) => String(v.utm_source ?? "").toLowerCase().includes("whats")).length };
+  }, [base, isolada, vendasBase, de, ate]);
   const tabela: Tabela | null = useMemo(() => {
     if (!base) return null;
     const statusDe: Record<string, { status: string | null; orcamento: number | null }> = {};
@@ -468,9 +477,10 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     {visao !== "utm" && visao !== "criativos" && visao !== "funil" && regrasDaTela.length > 0 && <AutomacoesTrafego regras={regrasDaTela} situacoes={situacoes} mudancas={mudancasAuto} moeda={moeda} hoje={hoje} nomeConta={(ref) => contas.find((c) => c.conta_ref === ref)?.nome ?? ref} alterar={alterarRegra} />}
     {visao === "utm" ? <GeradorUtm urlQuiz={urlQuiz} nomeCampanha={nomeCampanha} />
       : !base ? <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-white/50" />
-      : visao === "resultados" ? (
+      : visao === "resultados" ? (<>
+        {foraDaConta && aviso("amber", <>Esta conta mostra só as vendas que vieram dos anúncios dela. Ficaram de fora <b>{foraDaConta.n} venda{foraDaConta.n > 1 ? "s" : ""}</b> ({brl(foraDaConta.liquido, moeda)} líquido){foraDaConta.whats ? `, ${foraDaConta.whats} do WhatsApp/recuperação` : ""}, sem anúncio desta conta. Em <b>Todas</b> elas entram e o total bate com a Kiwify.</>)}
         <PainelResultados vendas={vendasBase} est={estrutura} insights={base.insights} temMeta={metaPronta && base.insights.campanha.length > 0} funil={tabela?.total.funil ?? funilZero()} funilAnterior={tabelaAnt?.total.funil ?? funilZero()}
-          de={de} ate={ate} moeda={moeda} custos={custos} custosDisponivel={custosDisponivel} salvarCustos={salvarCustos} atualizadoEm={atualizadoEm} visao={visaoCaixa} escolherVisao={escolherVisaoCaixa} />)
+          de={de} ate={ate} moeda={moeda} custos={custos} custosDisponivel={custosDisponivel} salvarCustos={salvarCustos} atualizadoEm={atualizadoEm} visao={visaoCaixa} escolherVisao={escolherVisaoCaixa} /></>)
       : !metaPronta ? blocoMeta
       : semDados ? (
         <section className={`${painel} space-y-3 p-6 text-center`}>
