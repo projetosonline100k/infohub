@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../supabase/functions/vendas-webhook/interpretar.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ES2022 } });
-const { interpretarWebhook, diaBrasilia } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { interpretarWebhook, diaBrasilia, liquidoCentavosCakto } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 const agora = new Date('2026-10-16T02:30:00Z'); // 15/10 23:30 em Brasília
 
@@ -152,4 +152,29 @@ test('Kiwify parcelado: vale o preço do produto, sem os juros do parcelamento',
   assert.equal(e.valor, 67);
   assert.equal(interpretarWebhook({ order_id: 'k8', webhook_event_type: 'order_approved', installments: 1, Commissions: { charge_amount: 6700, product_base_price: 6700 } }, agora).valor, 67);
   assert.equal(interpretarWebhook({ order_id: 'k7', webhook_event_type: 'order_refunded', installments: '12', Commissions: { charge_amount: '18244', product_base_price: '14700' } }, agora).valor, 147);
+});
+
+test('Cakto: compra aprovada (valor em reais, UTMs, comprador, dia em Brasília) e líquido = pago - taxas', () => {
+  const corpo = { secret: 's', event: 'purchase_approved', data: {
+    id: 'c1', refId: 'ABC', status: 'paid', amount: 13.9, baseAmount: 13.9, fees: 1.2, paymentMethod: 'pix', paidAt: '2026-12-22T02:10:00.000Z',
+    customer: { name: 'Maria Silva', email: 'm@x.com', phone: '5534999999999' }, product: { id: 'p', name: '50 Vestidos de Crochê' }, offer: { name: 'Guia', price: 13.9 },
+    utm_source: 'FB', utm_medium: 'Conj|123456', utm_campaign: 'Camp|654321', utm_term: 'Feed', utm_content: 'ad|111222', sck: null } };
+  const e = interpretarWebhook(corpo, agora);
+  assert.deepEqual(e, { plataforma: 'cakto', transacao_id: 'c1', tipo: 'venda', valor: 13.9, data: '2026-12-21', produto_plataforma: '50 Vestidos de Crochê',
+    utm_source: 'FB', utm_medium: 'Conj|123456', utm_campaign: 'Camp|654321', utm_content: 'ad|111222', utm_term: 'Feed',
+    comprador_email: 'm@x.com', comprador_nome: 'Maria Silva', comprador_telefone: '5534999999999', metodo_pagamento: 'pix' });
+  assert.equal(liquidoCentavosCakto(corpo), 1270);
+  assert.equal(liquidoCentavosCakto({ data: { amount: 10, fees: 0 } }), null);
+});
+
+test('Cakto: reembolso, pix gerado, recusada, abandono; assinatura e eventos soltos ficam de fora; não vira Hotmart', () => {
+  const d = { id: 'c2', amount: 27, customer: { name: 'A', email: 'a@x.com' }, product: { name: 'P' }, refundedAt: '2026-12-21T15:00:00Z', createdAt: '2026-12-21T12:00:00Z' };
+  assert.equal(interpretarWebhook({ secret: 's', event: 'refund', data: d }, agora).tipo, 'reembolso');
+  assert.equal(interpretarWebhook({ secret: 's', event: 'chargeback', data: d }, agora).tipo, 'reembolso');
+  assert.equal(interpretarWebhook({ secret: 's', event: 'pix_gerado', data: d }, agora).tipo, 'pendente');
+  assert.equal(interpretarWebhook({ secret: 's', event: 'purchase_refused', data: d }, agora).tipo, 'recusada');
+  const ab = interpretarWebhook({ secret: 's', event: 'checkout_abandonment', data: { customerName: 'B', customerEmail: 'b@x.com', customerCellphone: '5511', product: { name: 'P' }, createdAt: '2026-12-21T12:00:00Z' } }, agora);
+  assert.equal(ab.tipo, 'abandono'); assert.equal(ab.plataforma, 'cakto'); assert.equal(ab.comprador_email, 'b@x.com'); assert.equal(ab.transacao_id, 'b@x.com:2026-12-21T12:00:00Z');
+  assert.equal(interpretarWebhook({ secret: 's', event: 'subscription_paused', data: d }, agora), null);
+  assert.equal(interpretarWebhook({ event: 'PURCHASE_APPROVED', data: { purchase: { transaction: 'h1', price: { value: 10 } } } }, agora).plataforma, 'hotmart');
 });

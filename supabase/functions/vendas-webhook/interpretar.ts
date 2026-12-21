@@ -6,7 +6,7 @@
 
 export type TipoEvento = "venda" | "reembolso" | "pendente" | "recusada" | "cancelada" | "abandono";
 export type EventoVenda = {
-  plataforma: "kiwify" | "hotmart" | "eduzz";
+  plataforma: "kiwify" | "hotmart" | "eduzz" | "cakto";
   transacao_id: string;
   tipo: TipoEvento;
   valor: number;
@@ -221,9 +221,59 @@ function utmAgrupada(u: Json): Partial<EventoVenda> {
   return e;
 }
 
+// Cakto (21/12/2026): POST { secret, event, data }, valores em reais (number). Sem campo de líquido: `fees` é o total de taxas.
+// Docs: docs.cakto.com.br/conceitos/webhooks. Pix/boleto gerado = pendente; assinatura renovada conta como venda nova.
+const CAKTO: Record<string, TipoEvento> = {
+  purchase_approved: "venda", subscription_renewed: "venda", smart_installment_paid: "venda",
+  refund: "reembolso", chargeback: "reembolso",
+  pix_gerado: "pendente", boleto_gerado: "pendente", picpay_gerado: "pendente", openfinance_nubank_gerado: "pendente",
+  purchase_refused: "recusada", pix_expirado: "cancelada", checkout_abandonment: "abandono",
+};
+export const ehCakto = (corpo: Json) =>
+  !!corpo && typeof corpo === "object" && typeof corpo.event === "string" && corpo.data && typeof corpo.data === "object" && !Array.isArray(corpo.data)
+  && ("secret" in corpo || /^(purchase_|refund|chargeback|pix_|boleto_|checkout_abandonment|subscription_|smart_installment_)/.test(corpo.event));
+
+/** Dia em Brasília de uma data ISO da Cakto (paidAt etc., em UTC ou com fuso). */
+const diaCakto = (texto: unknown, agora: Date) => {
+  const t = typeof texto === "string" ? Date.parse(texto) : NaN;
+  return Number.isFinite(t) ? diaBrasilia(new Date(t)) : diaBrasilia(agora);
+};
+
+function cakto(corpo: Json, agora: Date): EventoVenda | null {
+  const tipo = CAKTO[String(corpo.event)] ?? null;
+  const d = corpo.data ?? {};
+  if (!tipo) return null;
+  const email = d.customer?.email ?? d.customerEmail;
+  const id = d.id ?? (tipo === "abandono" ? `${email ?? ""}:${d.createdAt ?? ""}` : null);
+  if (!id) return null;
+  const nome = d.customer?.name ?? d.customerName, fone = d.customer?.phone ?? d.customerCellphone;
+  const quando = tipo === "venda" ? d.paidAt : tipo === "reembolso" ? (d.refundedAt ?? d.chargedbackAt) : d.createdAt;
+  return {
+    plataforma: "cakto",
+    transacao_id: String(id),
+    tipo,
+    valor: numero(d.amount ?? d.baseAmount ?? d.offer?.price),
+    data: diaCakto(quando, agora),
+    produto_plataforma: d.product?.name ?? null,
+    ...extras(d),
+    ...(email ? { comprador_email: String(email) } : {}),
+    ...(email && nome ? { comprador_nome: String(nome) } : {}),
+    ...(email && fone ? { comprador_telefone: String(fone) } : {}),
+    ...(d.paymentMethod ? { metodo_pagamento: String(d.paymentMethod) } : {}),
+  };
+}
+
+/** Líquido em centavos de uma venda da Cakto (valor pago menos o total de taxas), no formato que o Tráfego lê (Commissions.my_commission). null = sem taxas informadas (usa o bruto). */
+export function liquidoCentavosCakto(corpo: Json): number | null {
+  const d = corpo?.data ?? {};
+  const pago = numero(d.amount), taxas = numero(d.fees);
+  return pago > 0 && taxas > 0 && taxas < pago ? Math.round((pago - taxas) * 100) : null;
+}
+
 // null = evento que não interessa (protesto, assinatura atrasada…).
 export function interpretarWebhook(corpo: Json, agora = new Date()): EventoVenda | null {
   if (!corpo || typeof corpo !== "object") return null;
+  if (ehCakto(corpo)) return cakto(corpo, agora);
   if (ehEduzz(corpo)) return eduzz(corpo, agora);
   if (corpo.event && corpo.data) return hotmart(corpo, agora);
   return kiwify(corpo, agora);
