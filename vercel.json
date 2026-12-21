@@ -10,6 +10,10 @@
       "destination": "/api/quiz?slug=:slug"
     },
     {
+      "source": "/p/:slug",
+      "destination": "/api/p?slug=:slug"
+    },
+    {
       "source": "/r/:codigo",
       "destination": "/api/r?c=:codigo"
     },

@@ -12,8 +12,11 @@ import type { ConfigLandpage } from "@/lib/landpage/landpage";
 // /p/<slug> — a land page publicada, aberta para qualquer pessoa (sem login). Visita, play do vídeo e clique no botão entram por RPC.
 export default function LandpagePublica() {
   const { slug = "" } = useParams();
-  const [pagina, setPagina] = useState<{ nome: string; config: ConfigLandpage } | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  // (21/12, velocidade) o servidor já entrega a página dentro do HTML (api/p.js): desenha sem esperar a ida ao banco
+  const pre = (window as unknown as { __lpPre?: { slug?: string; dados?: { nome: string; config: ConfigLandpage } } }).__lpPre;
+  const dadosPre = pre && pre.slug === slug && pre.dados?.config?.blocos?.length ? pre.dados : null;
+  const [pagina, setPagina] = useState<{ nome: string; config: ConfigLandpage } | null>(dadosPre);
+  const [carregando, setCarregando] = useState(!dadosPre);
   const sessao = useRef(crypto.randomUUID());
   const utm = useRef(utmDaUrl(window.location.search));
   const pagina_slug = useRef(slug);   // no link de afiliado, é o endereço da página sem o nome dele
@@ -37,6 +40,7 @@ export default function LandpagePublica() {
 
   useEffect(() => {
     const buscar = async (endereco: string) => {
+      if (dadosPre && endereco === slug) return dadosPre;
       const { data } = await supabase.rpc("landpage_publica" as never, { p_slug: endereco } as never);
       return data as { nome: string; config: ConfigLandpage } | null;
     };

@@ -125,7 +125,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
       </header>
     );
     case "texto": return <Paragrafos texto={b.texto} grifo={grifo} className="mx-auto max-w-2xl" />;
-    case "imagem": return b.url ? <figure className={cn("mx-auto max-w-3xl", b.animar && "animate-in fade-in zoom-in-95 slide-in-from-bottom-6 duration-1000")}><img src={b.url} alt={b.titulo ?? ""} draggable={false} className="w-full rounded-2xl" /></figure> : <div className={cn("mx-auto max-w-3xl rounded-2xl border border-dashed p-8 text-center text-sm", suave)}>Cole o link da imagem no editor</div>;
+    case "imagem": return b.url ? <figure className={cn("mx-auto max-w-3xl", b.animar && "animate-in fade-in zoom-in-95 slide-in-from-bottom-6 duration-1000")}><img src={b.url} alt={b.titulo ?? ""} width={b.w} height={b.h} draggable={false} className="h-auto w-full rounded-2xl" /></figure> : <div className={cn("mx-auto max-w-3xl rounded-2xl border border-dashed p-8 text-center text-sm", suave)}>Cole o link da imagem no editor</div>;
     case "lista": return (
       <section className="mx-auto max-w-2xl space-y-4">
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}

@@ -12,7 +12,9 @@ export interface Bloco {
   url?: string;                              // imagem
   video?: string; poster?: string;           // vsl: mp4/Backblaze, YouTube ou Vimeo
   cupom?: { titulo: string; nome: string; selo?: string };   // preco: barra "Sua oferta foi aplicada!" acima do preço
-  ancora?: string;                           // botao: em vez do checkout, rola a página até o bloco com esse id
+  ancora?: string;
+  /** Tamanho da imagem (só em `imagem`): reserva o espaço antes de carregar e a página não pula. */
+  w?: number; h?: number;                           // botao: em vez do checkout, rola a página até o bloco com esse id
   botao_texto?: string; botao_url?: string;  // vsl, preco, botao
   botao_apos?: number;                       // vsl: segundos de vídeo até o botão aparecer (0 = já aparece)
   de?: string; por?: string; detalhe?: string; garantia?: string;   // preco
