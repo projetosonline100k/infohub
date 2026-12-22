@@ -167,6 +167,15 @@ test('Cakto: compra aprovada (valor em reais, UTMs, comprador, dia em Brasília)
   assert.equal(liquidoCentavosCakto({ data: { amount: 10, fees: 0 } }), null);
 });
 
+test('Cakto: acréscimo pago pelo comprador (Apple Pay/parcelado) não entra: vale o preço do produto e o líquido é a parte do produtor', () => {
+  const corpo = { secret: 's', event: 'purchase_approved', data: { id: 'c9', status: 'paid', amount: 14.89, baseAmount: 13.9, fees: 3.74, paymentMethod: 'applepay', paidAt: '2026-12-22T14:33:47Z',
+    commissions: [{ type: 'producer', user: 'x@x.com', percentage: 100, totalAmount: 10.16 }], customer: { name: 'Y', email: 'y@x.com' }, product: { name: '50 Vestidos de Crochê' } } };
+  assert.equal(interpretarWebhook(corpo, agora).valor, 13.9);
+  assert.equal(liquidoCentavosCakto(corpo), 1016);
+  const semComissao = { data: { amount: 14.89, baseAmount: 13.9, fees: 3.74 } };
+  assert.equal(liquidoCentavosCakto(semComissao), 1016);
+});
+
 test('Cakto: reembolso, pix gerado, recusada, abandono; assinatura e eventos soltos ficam de fora; não vira Hotmart', () => {
   const d = { id: 'c2', amount: 27, customer: { name: 'A', email: 'a@x.com' }, product: { name: 'P' }, refundedAt: '2026-12-21T15:00:00Z', createdAt: '2026-12-21T12:00:00Z' };
   assert.equal(interpretarWebhook({ secret: 's', event: 'refund', data: d }, agora).tipo, 'reembolso');

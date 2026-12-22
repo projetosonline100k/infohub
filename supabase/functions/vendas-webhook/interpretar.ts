@@ -252,7 +252,7 @@ function cakto(corpo: Json, agora: Date): EventoVenda | null {
     plataforma: "cakto",
     transacao_id: String(id),
     tipo,
-    valor: numero(d.amount ?? d.baseAmount ?? d.offer?.price),
+    valor: numero(d.baseAmount ?? d.amount ?? d.offer?.price), // preço do produto (o amount pode trazer acréscimo pago pelo comprador)
     data: diaCakto(quando, agora),
     produto_plataforma: d.product?.name ?? null,
     ...extras(d),
@@ -263,11 +263,19 @@ function cakto(corpo: Json, agora: Date): EventoVenda | null {
   };
 }
 
-/** Líquido em centavos de uma venda da Cakto (valor pago menos o total de taxas), no formato que o Tráfego lê (Commissions.my_commission). null = sem taxas informadas (usa o bruto). */
+/** Líquido em centavos de uma venda da Cakto, no formato que o Tráfego lê (Commissions.my_commission).
+ *  1º a parte do produtor (data.commissions, é o que cai na conta); senão o valor do produto menos as taxas
+ *  (data.baseAmount - data.fees: o `amount` pode trazer um acréscimo pago pelo comprador, ex. parcelamento/Apple Pay,
+ *  que já está dentro das taxas); senão amount - fees. null = sem taxas informadas (usa o bruto). */
 export function liquidoCentavosCakto(corpo: Json): number | null {
   const d = corpo?.data ?? {};
-  const pago = numero(d.amount), taxas = numero(d.fees);
-  return pago > 0 && taxas > 0 && taxas < pago ? Math.round((pago - taxas) * 100) : null;
+  const pago = numero(d.amount), taxas = numero(d.fees), base = numero(d.baseAmount);
+  const comissoes = Array.isArray(d.commissions) ? d.commissions : [];
+  const produtor = comissoes.find((c: Json) => String(c?.type ?? "").toLowerCase() === "producer");
+  const parte = numero(produtor?.totalAmount);
+  if (parte > 0 && (pago <= 0 || parte < pago)) return Math.round(parte * 100);
+  const bruto = base > 0 ? base : pago;
+  return bruto > 0 && taxas > 0 && taxas < bruto ? Math.round((bruto - taxas) * 100) : null;
 }
 
 // null = evento que não interessa (protesto, assinatura atrasada…).

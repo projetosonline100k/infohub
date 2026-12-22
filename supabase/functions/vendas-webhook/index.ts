@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
 
   // Cakto não manda o líquido pronto: guarda o calculado (pago − taxas) no mesmo lugar onde a Kiwify manda o dela.
   const liquidoCakto = evento.plataforma === "cakto" && evento.tipo === "venda" ? liquidoCentavosCakto(corpo) : null;
-  const payload = liquidoCakto ? { ...corpo, secret: undefined, Commissions: { my_commission: liquidoCakto, origem: "cakto: amount - fees" } } : { ...corpo, secret: undefined };
+  const payload = liquidoCakto ? { ...corpo, secret: undefined, Commissions: { my_commission: liquidoCakto, origem: "cakto: parte do produtor" } } : { ...corpo, secret: undefined };
   const gravar = () => admin.from("vendas_plataforma_eventos").upsert(
     { ...evento, produto_id: webhook.produto_id, payload },
     { onConflict: "plataforma,transacao_id,tipo", ignoreDuplicates: true },
