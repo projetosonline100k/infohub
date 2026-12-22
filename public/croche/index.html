@@ -61,6 +61,7 @@
 #oferta{scroll-margin-top:12px}
 @media(prefers-reduced-motion:reduce){.btn.go-offer{animation:none}}
 @media(max-width:740px){.btn.go-offer{max-width:none}}
+.medido .section{content-visibility:visible}
 </style></head><body>
 <main>
 <section class="hero"><div class="wrap top-pill-wrap"><div class="top-pill">OFERTA ESPECIAL - 84% DE DESCONTO</div></div><div class="wrap hero-grid"><div><h1>Aprenda a fazer <strong>50 vestidos de crochê</strong> com o passo a passo completo, mesmo que você seja iniciante</h1><p>Um guia digital com 50 modelos diferentes de vestidos de crochê, com fotos de referência, materiais, pontos utilizados, medidas, montagem, acabamento e sugestões de cores. Tudo organizado para você escolher seu modelo favorito e começar a criar.</p><div class="meta"><span>50 MODELOS</span><span>PASSO A PASSO DETALHADO</span><span>PDF DIGITAL</span></div><a class="btn go-offer" href="#oferta">QUERO VER O QUE VEM NO GUIA</a></div><div class="hero-media"><span class="badge-off" aria-hidden="true">84% OFF</span><img class="image hero-image" src="guia.webp" srcset="guia-640.webp 640w, guia-960.webp 960w, guia.webp 1536w" sizes="(max-width:740px) calc(100vw - 40px), 520px" width="1536" height="1024" fetchpriority="high" decoding="async" alt="Apresentação ilustrativa do guia digital 50 Vestidos de Crochê"><div class="pill-today"><b>Somente Hoje!</b><span>São 50 modelos de vestidos de crochê</span></div></div></div></section>
@@ -81,4 +82,14 @@
 <details><summary>Posso produzir para vender?</summary><p>Sim, a proposta do guia é ajudar você a criar peças para uso próprio, para presentear ou vender.</p></details>
 <details><summary>E se eu não gostar?</summary><p>Você conta com 7 dias de garantia para solicitar o reembolso.</p></details>
 </div></div></section>
-</main><footer class="foot">50 Vestidos de Crochê · Guia digital em PDF · </footer><script src="tracking-v3.js" defer></script></body></html>
+</main><footer class="foot">50 Vestidos de Crochê · Guia digital em PDF · </footer><script src="tracking-v3.js" defer></script><script>
+/* Botão do topo: desenha todas as seções antes de rolar, para parar exatamente no começo da oferta */
+document.addEventListener('click',function(e){
+  var a=e.target.closest&&e.target.closest('a.go-offer'); if(!a) return;
+  e.preventDefault();
+  document.documentElement.classList.add('medido');
+  var o=document.getElementById('oferta'); if(!o) return;
+  o.scrollIntoView({behavior:'smooth',block:'start'});
+  history.replaceState(null,'','#oferta');
+});
+</script></body></html>
