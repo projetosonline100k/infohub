@@ -11,7 +11,7 @@
       link.href = target.toString();
     });
   }
-  // Pixel da Meta: liga direto, sem banner de cookies (decisão do Davi, 21/12/2026).
+  // Pixel da Meta: liga sem banner de cookies (decisão do Davi, 21/12/2026), logo depois do carregamento.
   function startPixel() {
     (function(f,b,e,v,n,t,s) {
       if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -23,5 +23,17 @@
     window.fbq('track','ViewContent',{content_name:'50 Vestidos de Crochê',content_type:'product',content_ids:['3bvruah_1519041'],value:13.90,currency:'BRL'});
   }
   decorateCheckout();
-  startPixel();
+  // O Pixel entra depois que a página já apareceu (não disputa processamento com a imagem principal). Dispara no máximo
+  // 1,5 s após o carregamento, ou antes se a pessoa já mexer na página (rolar, tocar ou clicar).
+  var iniciado = false;
+  function iniciar() {
+    if (iniciado) return; iniciado = true;
+    ['scroll','touchstart','pointerdown','keydown'].forEach(function(e){ removeEventListener(e, iniciar); });
+    startPixel();
+  }
+  function agendar() {
+    ['scroll','touchstart','pointerdown','keydown'].forEach(function(e){ addEventListener(e, iniciar, { passive: true, once: true }); });
+    setTimeout(iniciar, 1500);
+  }
+  if (document.readyState === 'complete') agendar(); else addEventListener('load', agendar);
 })();
