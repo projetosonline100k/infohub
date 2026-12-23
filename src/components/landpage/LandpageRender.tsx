@@ -220,7 +220,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         </section>
       );
       const item = (im: { url: string; legenda?: string }, k: string) => (
-        <figure key={k} className={cn("shrink-0 space-y-2", b.celular ? "w-[226px] sm:w-[260px]" : "w-[200px] sm:w-[240px]")}>
+        <figure key={k} className={cn("shrink-0 space-y-2", b.linhas === 2 ? "w-[132px] sm:w-[156px]" : b.celular ? "w-[226px] sm:w-[260px]" : "w-[200px] sm:w-[240px]")}>
           {b.celular ? (
             <div className="relative rounded-[2.4rem] bg-neutral-900 p-[7px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
               <span aria-hidden className="absolute left-1/2 top-[13px] z-10 h-[15px] w-[60px] -translate-x-1/2 rounded-full bg-black" />
@@ -234,7 +234,13 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         <section className="mx-auto max-w-3xl space-y-4">
           {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
           {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
-          {b.auto ? (
+          {b.linhas === 2 ? (
+            <div className="-mx-5 space-y-3 overflow-hidden">
+              {[imgs.filter((_, i) => i % 2 === 0), imgs.filter((_, i) => i % 2 === 1)].map((linha, l) => (
+                <div key={l} className={cn("lp-faixa-corre px-3", (l === 0 ? b.auto !== "direita" : b.auto === "direita") ? "" : "dir")} style={l === 1 ? { animationDuration: "46s" } : undefined}>{[...linha, ...linha].map((im, i) => item(im, `l${l}-${i}`))}</div>
+              ))}
+            </div>
+          ) : b.auto ? (
             <div className="-mx-5 overflow-hidden"><div className={cn("lp-faixa-corre px-3", b.auto === "direita" && "dir")}>{[...imgs, ...imgs].map((im, i) => item(im, `a${i}`))}</div></div>
           ) : (
             <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
