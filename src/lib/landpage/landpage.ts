@@ -28,7 +28,7 @@ export interface Bloco {
   auto?: "direita" | "esquerda";             // galeria: corre sozinha nesse sentido
   linhas?: 2;                                // galeria: imagens menores, em duas faixas que correm em sentidos opostos
   celular?: boolean;                         // galeria: cada imagem dentro de uma moldura de celular
-  modo?: "leque" | "inclinado";   // galeria: leque sobreposto, ou 4 celulares inclinados lado a lado que trocam de tela sozinhos
+  modo?: "leque" | "inclinado" | "cartoes";   // galeria: leque ou celulares inclinados · bonus: "cartoes" = cartões grandes lado a lado (imagem, itens ✓ e valor)
   carrossel?: boolean;                       // depoimentos: cartões que se arrastam para o lado
   recebe?: { nome: string; valor?: string }[];   // preco: lista "Tudo o que você recebe" com valor riscado de cada item
   recebe_titulo?: string;
@@ -38,7 +38,7 @@ export interface Bloco {
   imagens?: { url: string; legenda?: string }[];                                       // galeria: carrossel que se arrasta para o lado
   colunas?: 2;                               // cartoes: dois por linha no computador (no celular continua um embaixo do outro)
   cartoes?: { icone?: string; imagem?: string; titulo: string; texto: string }[];                       // cartoes: "para quem é"
-  bonus?: { capa?: string; titulo: string; texto?: string; valor?: string; selo?: string }[];   // bonus: capa, nome, valor riscado e selo
+  bonus?: { capa?: string; titulo: string; texto?: string; itens?: string[]; valor?: string; selo?: string }[];   // bonus: capa, nome, valor riscado e selo
   abas?: { rotulo: string; sub?: string; titulo: string; objetivo?: string; grupos: { titulo: string; itens: string[] }[] }[];   // abas: o que se aprende, uma aba por etapa
   vitrine?: PaginaVitrine;                   // vitrine: a página de oferta inteira (app no celular, recursos, preço)
 }

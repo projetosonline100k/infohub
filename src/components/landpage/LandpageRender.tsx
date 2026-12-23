@@ -265,7 +265,27 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         </div>
       </section>
     );
-    case "bonus": return (
+    case "bonus": return b.modo === "cartoes" ? (
+      <section className="mx-auto max-w-3xl space-y-5">
+        {b.titulo && <h2 className="text-center text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h2>}
+        {b.subtitulo && <p className="text-center text-lg font-semibold italic">{F(b.subtitulo)}</p>}
+        {b.etiqueta && <p className="mx-auto w-fit rounded-full px-6 py-2 text-base font-extrabold uppercase tracking-wide text-white sm:text-lg" style={{ background: cor }}>{b.etiqueta}</p>}
+        <div className="grid gap-4 pt-1 sm:grid-cols-2">
+          {(b.bonus ?? []).map((x, i) => (
+            <article key={i} className={cn("flex flex-col gap-3 rounded-2xl border p-3", cartao)}>
+              {x.capa && <div className="flex h-64 items-center justify-center rounded-xl" style={{ background: `${cor}1f` }}><img src={x.capa} alt={`Capa: ${x.titulo}`} loading="lazy" draggable={false} className="h-full w-auto max-w-full object-contain py-2 drop-shadow-xl" /></div>}
+              <div className="flex flex-1 flex-col gap-2 px-1.5 pb-1.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: cor }}>Bônus {i + 1}</p>
+                <h3 className="text-xl font-extrabold leading-snug">{F(x.titulo)}</h3>
+                {x.texto && <p className={cn("text-sm leading-relaxed", suave)}>{F(x.texto)}</p>}
+                {x.itens && x.itens.length > 0 && <ul className="space-y-1.5 pt-1">{x.itens.map((it, k) => <li key={k} className="flex items-start gap-2 text-[15px] leading-snug"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" strokeWidth={3} />{F(it)}</li>)}</ul>}
+                {(x.valor || x.selo) && <p className="mt-auto rounded-xl border bg-black/60 px-3 py-2.5 text-center text-sm font-bold text-white" style={{ borderColor: `${cor}99` }}>{x.valor && <>Valor: <span className="line-through opacity-80">{x.valor}</span> </>}<span className="font-extrabold">GRÁTIS</span></p>}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    ) : (
       <section className="mx-auto max-w-2xl space-y-4">
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
         <div className="space-y-3">
