@@ -251,7 +251,21 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         </section>
       );
     }
-    case "cartoes": return (
+    case "cartoes": return b.colunas === 4 ? (
+      <section className="mx-auto max-w-4xl space-y-6">
+        {b.titulo && <h2 className="text-center text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h2>}
+        {b.subtitulo && <p className={cn("-mt-3 text-center text-sm font-bold uppercase tracking-wide", suave)}>{F(b.subtitulo)}</p>}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-4">
+          {(b.cartoes ?? []).map((c, i) => (
+            <div key={i} className="flex flex-col items-center gap-2.5 text-center">
+              {c.imagem && <img src={c.imagem} alt="" aria-hidden width={96} height={96} loading="lazy" draggable={false} className="h-20 w-20 object-contain sm:h-24 sm:w-24" />}
+              <h3 className="text-base font-extrabold leading-snug sm:text-lg">{F(c.titulo)}</h3>
+              <p className={cn("text-[13px] leading-relaxed sm:text-sm", suave)}>{F(c.texto)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    ) : (
       <section className={cn("mx-auto space-y-4", b.colunas === 2 ? "max-w-3xl" : "max-w-2xl")}>
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
         {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
