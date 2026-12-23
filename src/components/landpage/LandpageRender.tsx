@@ -191,7 +191,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
           {b.detalhe && <p className={cn("text-sm", suave)}>{F(b.detalhe)}</p>}
         </div>
         <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />
-        {b.garantia && <p className={cn("text-xs", suave)}>{F(b.garantia)}</p>}
+        {b.garantia && <p className={cn("flex items-center justify-center gap-2 text-xs", suave)}>{b.garantia_imagem && <img src={b.garantia_imagem} alt="" aria-hidden width={44} height={44} loading="lazy" draggable={false} className="h-11 w-11 shrink-0 object-contain" />}{F(b.garantia)}</p>}
       </section>
     );
     case "faq": return (
@@ -255,7 +255,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
       <section className="mx-auto max-w-4xl space-y-6">
         {b.titulo && <h2 className="text-center text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h2>}
         {b.subtitulo && <p className={cn("-mt-3 text-center text-sm font-bold uppercase tracking-wide", suave)}>{F(b.subtitulo)}</p>}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-4">
+        <div className={cn("grid grid-cols-2 gap-x-4 gap-y-7", (b.cartoes?.length ?? 0) === 3 ? "sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1" : "sm:grid-cols-4")}>
           {(b.cartoes ?? []).map((c, i) => (
             <div key={i} className="flex flex-col items-center gap-2.5 text-center">
               {c.imagem && <img src={c.imagem} alt="" aria-hidden width={96} height={96} loading="lazy" draggable={false} className="h-20 w-20 object-contain sm:h-24 sm:w-24" />}
@@ -320,9 +320,12 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     );
     case "abas": return <AbasBloco b={b} cor={cor} escuro={escuro} F={F} suave={suave} />;
     case "aviso": return (
-      <section className={cn("mx-auto max-w-2xl space-y-2 rounded-2xl border p-5", cartao)}>
-        {b.titulo && <h2 className="text-lg font-extrabold">{F(b.titulo)}</h2>}
-        <Paragrafos texto={b.texto} grifo={grifo} className={cn("text-sm", suave)} />
+      <section className={cn("mx-auto flex max-w-2xl items-center gap-4 rounded-2xl border p-5", cartao)}>
+        {b.selo && <img src={b.selo} alt="" aria-hidden width={96} height={96} loading="lazy" draggable={false} className="h-24 w-24 shrink-0 object-contain" />}
+        <div className="min-w-0 flex-1 space-y-2">
+          {b.titulo && <h2 className="text-lg font-extrabold">{F(b.titulo)}</h2>}
+          <Paragrafos texto={b.texto} grifo={grifo} className={cn("text-sm", suave)} />
+        </div>
       </section>
     );
     case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} ancora={b.ancora} />;

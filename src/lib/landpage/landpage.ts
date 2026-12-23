@@ -10,6 +10,7 @@ export interface Bloco {
   aparecer_apos?: number;                    // qualquer bloco: segundos depois de abrir a página até ele aparecer (0 ou vazio = já aparece)
   titulo?: string; subtitulo?: string; texto?: string;
   url?: string;                              // imagem
+  selo?: string;                            // aviso: selo/imagem ao lado do texto (ex.: selo de garantia)
   video?: string; poster?: string;           // vsl: mp4/Backblaze, YouTube ou Vimeo
   cupom?: { titulo: string; nome: string; selo?: string };   // preco: barra "Sua oferta foi aplicada!" acima do preço
   ancora?: string;
@@ -17,7 +18,7 @@ export interface Bloco {
   w?: number; h?: number;                           // botao: em vez do checkout, rola a página até o bloco com esse id
   botao_texto?: string; botao_url?: string;  // vsl, preco, botao
   botao_apos?: number;                       // vsl: segundos de vídeo até o botão aparecer (0 = já aparece)
-  de?: string; por?: string; detalhe?: string; garantia?: string;   // preco
+  de?: string; por?: string; detalhe?: string; garantia?: string; garantia_imagem?: string;   // preco
   nome?: string; foto?: string;              // apresentacao
   itens?: string[];                          // lista
   depoimentos?: { nome: string; texto: string; foto?: string; estrelas?: number }[];
