@@ -297,46 +297,64 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
 }
 
 /** Abas ("o que você aprende"): uma aba por etapa, com o objetivo e as listas dela. */
-/** Galeria "inclinada": 4 celulares lado a lado, em perspectiva, que trocam de tela sozinhos (passam todas as imagens). */
-const INCLINADOS = [
-  { t: "translateY(34px) rotateY(30deg) rotateZ(-5deg) scale(.96)", z: 1 },
-  { t: "translateY(6px) rotateY(15deg) rotateZ(-2deg)", z: 3 },
-  { t: "translateY(22px) rotateY(-13deg) rotateZ(2deg)", z: 4 },
-  { t: "translateY(-2px) rotateY(-28deg) rotateZ(5deg) scale(1.03)", z: 2 },
-];
+/** Galeria "inclinada": faixa de celulares que corre sozinha para o lado; cada um se inclina conforme a posição (os das pontas viram e escurecem, o do meio fica reto). Dá para arrastar. */
 function GaleriaInclinada({ imgs, titulo, subtitulo, suave }: { imgs: { url: string; legenda?: string }[]; titulo: React.ReactNode; subtitulo: React.ReactNode; suave: string }) {
   const n = imgs.length;
-  const passo = Math.max(1, Math.floor(n / INCLINADOS.length));
-  const [idx, setIdx] = useState(() => INCLINADOS.map((_, s) => (s * passo) % Math.max(n, 1)));
+  const caixa = useRef<HTMLDivElement>(null);
+  const off = useRef(0);
+  const [, atualizar] = useState(0);
+  const [larg, setLarg] = useState(380);
+  const arrasto = useRef<{ x: number; off: number } | null>(null);
+  const pausaAte = useRef(0);
+  const visivel = useRef(true);
+  const w = Math.min(larg * 0.36, 190);
+  const passo = w * 0.8;
+  const total = Math.max(n, 1) * passo;
+
   useEffect(() => {
-    if (n < 2) return;
-    const cronos: number[] = [];
-    INCLINADOS.forEach((_, s) => {
-      const inicio = window.setTimeout(() => {
-        const troca = () => setIdx((a) => { const c = [...a]; c[s] = (c[s] + 1) % n; new Image().src = imgs[(c[s] + 1) % n].url; return c; });
-        troca();
-        cronos.push(window.setInterval(troca, 3200));
-      }, 1800 + s * 800);
-      cronos.push(inicio);
-    });
-    return () => cronos.forEach((c) => { window.clearTimeout(c); window.clearInterval(c); });
-  }, [n, imgs]);
+    const el = caixa.current; if (!el) return;
+    const ro = new ResizeObserver(() => setLarg(el.clientWidth || 380)); ro.observe(el); setLarg(el.clientWidth || 380);
+    const io = new IntersectionObserver(([e]) => { visivel.current = e.isIntersecting; }); io.observe(el);
+    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0, ant = performance.now();
+    const quadro = (t: number) => {
+      const dt = Math.min(0.05, (t - ant) / 1000); ant = t;
+      if (visivel.current && !reduz && !arrasto.current && t > pausaAte.current) { off.current += 30 * dt; atualizar((v) => v + 1); }
+      raf = requestAnimationFrame(quadro);
+    };
+    raf = requestAnimationFrame(quadro);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+  }, []);
+
+  const itens: React.ReactNode[] = [];
+  const metade = total / 2;
+  for (let i = 0; i < n; i++) {
+    let x = (i * passo - off.current) % total; if (x < 0) x += total; if (x > metade) x -= total;
+    if (Math.abs(x) > larg / 2 + w * 1.6) continue;
+    const r = Math.max(-1, Math.min(1, x / (larg * 0.55)));
+    itens.push(
+      <div key={i} className="absolute top-3" style={{ width: w, left: larg / 2 + x - w / 2, zIndex: 100 - Math.round(Math.abs(x) / 4), opacity: 1 - 0.45 * Math.abs(r), transform: `translateY(${Math.abs(r) * 26}px) rotateY(${-r * 36}deg) rotateZ(${-r * 5}deg) scale(${1 - Math.abs(r) * 0.07})`, willChange: "transform" }}>
+        <div className="relative rounded-[1.7rem] bg-neutral-900 p-[5px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
+          <span aria-hidden className="absolute left-1/2 top-[9px] z-10 h-[10px] w-[38px] -translate-x-1/2 rounded-full bg-black" />
+          <img src={imgs[i].url} alt={imgs[i].legenda ?? "Tela do Instalingo"} width={330} height={714} loading="lazy" draggable={false} className="h-auto w-full rounded-[1.4rem]" />
+        </div>
+      </div>,
+    );
+  }
   return (
     <section className="mx-auto max-w-3xl space-y-4">
       {titulo && <h2 className="text-center text-2xl font-extrabold">{titulo}</h2>}
       {subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{subtitulo}</p>}
-      <div className="-mx-2 flex max-w-[540px] items-start justify-center pb-10 pt-2 sm:mx-auto" style={{ perspective: "1100px" }}>
-        {INCLINADOS.map((p, s) => {
-          const im = imgs[idx[s]];
-          return im ? (
-            <div key={s} className="relative -ml-[10%] w-[33%] shrink-0 first:ml-0" style={{ transform: p.t, zIndex: p.z, transformStyle: "preserve-3d" }}>
-              <div className="relative rounded-[1.7rem] bg-neutral-900 p-[5px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
-                <span aria-hidden className="absolute left-1/2 top-[9px] z-10 h-[10px] w-[38px] -translate-x-1/2 rounded-full bg-black" />
-                <img key={im.url} src={im.url} alt={im.legenda ?? "Tela do Instalingo"} width={330} height={714} draggable={false} className="h-auto w-full animate-in rounded-[1.4rem] fade-in duration-700" />
-              </div>
-            </div>
-          ) : null;
-        })}
+      <div
+        ref={caixa}
+        className="relative -mx-5 cursor-grab touch-pan-y select-none overflow-hidden active:cursor-grabbing"
+        style={{ height: w * 2.16 + 56, perspective: "1100px" }}
+        onPointerDown={(e) => { arrasto.current = { x: e.clientX, off: off.current }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => { if (arrasto.current) { off.current = arrasto.current.off - (e.clientX - arrasto.current.x); atualizar((v) => v + 1); } }}
+        onPointerUp={() => { arrasto.current = null; pausaAte.current = performance.now() + 1500; }}
+        onPointerCancel={() => { arrasto.current = null; pausaAte.current = performance.now() + 1500; }}
+      >
+        {itens}
       </div>
     </section>
   );
