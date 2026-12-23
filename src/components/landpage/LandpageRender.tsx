@@ -120,7 +120,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         {b.faixa && <p className="-mx-5 -mt-5 mb-1 px-3 py-2 text-center text-[11px] font-extrabold uppercase tracking-wider text-white" style={{ background: cor }}>{b.faixa}</p>}
         {b.prova && <p className="text-sm font-bold"><span className="mr-1.5 text-amber-400">★★★★★</span>{b.prova}</p>}
         {b.etiqueta && <p className="mx-auto w-fit rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider" style={{ borderColor: cor, color: cor, background: `${cor}1f` }}>{b.etiqueta}</p>}
-        <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h1>
+        {b.titulo && <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">{F(b.titulo)}</h1>}
         {b.subtitulo && <p className={cn("text-lg", suave)}>{F(b.subtitulo)}</p>}
       </header>
     );
