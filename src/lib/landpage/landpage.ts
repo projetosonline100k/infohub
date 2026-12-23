@@ -45,7 +45,7 @@ export interface Bloco {
 }
 /** Mesmo formato da oferta em vitrine do quiz: `oferta.vitrine` guarda telas, recursos e cores. */
 export interface PaginaVitrine { visual: VisualQuiz; oferta: NonNullable<EstruturaQuiz["oferta"]> }
-export interface ConfigLandpage { cor?: string; escuro?: boolean; fundo?: string; grifo?: string; pixels?: PixelsQuiz; blocos: Bloco[] }
+export interface ConfigLandpage { cor?: string; cor_botao?: string; escuro?: boolean; fundo?: string; grifo?: string; pixels?: PixelsQuiz; blocos: Bloco[] }
 export interface LandpageResumo { id: string; nome: string; slug: string; status: "rascunho" | "publicado" | "pausado"; config: ConfigLandpage; publicada: ConfigLandpage | null; publicado_em: string | null; criado_em: string }
 
 export const linkDaLandpage = (slug: string) => `${PUBLIC_SITE_URL}/p/${slug}`;

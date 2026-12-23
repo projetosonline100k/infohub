@@ -19,7 +19,7 @@ export function LandpageRender({ config, utm = {}, onEvento, onLead, onCheckout,
   const cor = config.cor || "#16a34a";
   return (
     <div className={cn("mx-auto w-full space-y-10 px-5 py-8", config.blocos[0]?.tipo === "vitrine" && "pt-5", !config.fundo && (escuro ? "bg-[#0b0b0f]" : "bg-white"), escuro ? "text-white" : "text-neutral-900", className)} style={{ ["--lp-cor" as string]: cor, ...(config.fundo ? { background: config.fundo } : {}) }}>
-      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} grifo={config.grifo} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /></Temporizado>)}
+      {config.blocos.map((b) => <Temporizado key={b.id} b={b} mostrarTudo={mostrarTudo}><BlocoView b={b} escuro={escuro} cor={cor} corBotao={config.cor_botao} grifo={config.grifo} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /></Temporizado>)}
     </div>
   );
 }
@@ -109,7 +109,7 @@ function Vsl({ b, cor, grifoVsl, utm, onEvento, onCheckout }: { b: Bloco; cor: s
   );
 }
 
-function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }: { b: Bloco; escuro: boolean; cor: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"]; onLead?: Props["onLead"]; onCheckout?: Props["onCheckout"] }) {
+function BlocoView({ b, escuro, cor, corBotao, grifo, utm, onEvento, onLead, onCheckout }: { b: Bloco; escuro: boolean; cor: string; corBotao?: string; grifo?: string; utm: Utm; onEvento?: Props["onEvento"]; onLead?: Props["onLead"]; onCheckout?: Props["onCheckout"] }) {
   const F = (t?: string) => formatar(t, grifo);
   const suave = escuro ? "text-white/70" : "text-neutral-600";
   const cartao = escuro ? "border-white/15 bg-white/5" : "border-neutral-200 bg-neutral-50";
@@ -190,7 +190,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
           <p className="text-4xl font-extrabold" style={{ color: cor }}>{b.por}</p>
           {b.detalhe && <p className={cn("text-sm", suave)}>{F(b.detalhe)}</p>}
         </div>
-        <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />
+        <Botao texto={b.botao_texto} url={b.botao_url} cor={corBotao || cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} />
         {b.garantia && <p className={cn("flex items-center justify-center gap-2 text-xs", suave)}>{b.garantia_imagem && <img src={b.garantia_imagem} alt="" aria-hidden width={44} height={44} loading="lazy" draggable={false} className="h-11 w-11 shrink-0 object-contain" />}{F(b.garantia)}</p>}
       </section>
     );
@@ -328,7 +328,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
         </div>
       </section>
     );
-    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} ancora={b.ancora} />;
+    case "botao": return <Botao texto={b.botao_texto} url={b.botao_url} cor={corBotao || cor} utm={utm} onEvento={onEvento} onCheckout={onCheckout} ancora={b.ancora} />;
     case "vitrine": return b.vitrine ? <BlocoVitrine pagina={b.vitrine} utm={utm} onEvento={onEvento} onLead={onLead} onCheckout={onCheckout} /> : null;
   }
 }
