@@ -37,7 +37,7 @@ export interface Bloco {
   etiqueta?: string;                         // titulo: etiqueta pequena acima do título
   imagens?: { url: string; legenda?: string }[];                                       // galeria: carrossel que se arrasta para o lado
   colunas?: 2;                               // cartoes: dois por linha no computador (no celular continua um embaixo do outro)
-  cartoes?: { icone?: string; titulo: string; texto: string }[];                       // cartoes: "para quem é"
+  cartoes?: { icone?: string; imagem?: string; titulo: string; texto: string }[];                       // cartoes: "para quem é"
   bonus?: { capa?: string; titulo: string; texto?: string; valor?: string; selo?: string }[];   // bonus: capa, nome, valor riscado e selo
   abas?: { rotulo: string; sub?: string; titulo: string; objetivo?: string; grupos: { titulo: string; itens: string[] }[] }[];   // abas: o que se aprende, uma aba por etapa
   vitrine?: PaginaVitrine;                   // vitrine: a página de oferta inteira (app no celular, recursos, preço)

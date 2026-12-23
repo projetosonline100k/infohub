@@ -255,8 +255,13 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
       <section className={cn("mx-auto space-y-4", b.colunas === 2 ? "max-w-3xl" : "max-w-2xl")}>
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
         {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
-        <div className={b.colunas === 2 ? "grid gap-3 sm:grid-cols-2" : "space-y-3"}>
-          {(b.cartoes ?? []).map((c, i) => (
+        <div className={b.colunas === 2 ? (b.cartoes ?? []).some((c) => c.imagem) ? "grid grid-cols-2 gap-3" : "grid gap-3 sm:grid-cols-2" : "space-y-3"}>
+          {(b.cartoes ?? []).map((c, i) => c.imagem ? (
+            <div key={i} className={cn("flex flex-col gap-3 rounded-2xl border p-2.5 sm:p-3", cartao)}>
+              <img src={c.imagem} alt={c.titulo} width={520} height={390} loading="lazy" draggable={false} className="aspect-[4/3] w-full rounded-xl object-cover" />
+              <div className="space-y-1 px-1 pb-1"><h3 className="text-base font-extrabold leading-snug sm:text-lg">{F(c.titulo)}</h3><p className={cn("text-xs leading-relaxed sm:text-sm", suave)}>{F(c.texto)}</p></div>
+            </div>
+          ) : (
             <div key={i} className={cn("flex items-start gap-4 rounded-2xl border p-4", cartao)}>
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl" style={{ background: `${cor}26` }} aria-hidden>{c.icone}</span>
               <div className="space-y-1"><h3 className="text-lg font-extrabold leading-snug">{F(c.titulo)}</h3><p className={cn("text-sm leading-relaxed", suave)}>{F(c.texto)}</p></div>
