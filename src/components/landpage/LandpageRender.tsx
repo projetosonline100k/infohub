@@ -252,10 +252,10 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
       );
     }
     case "cartoes": return (
-      <section className="mx-auto max-w-2xl space-y-4">
+      <section className={cn("mx-auto space-y-4", b.colunas === 2 ? "max-w-3xl" : "max-w-2xl")}>
         {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
         {b.subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{F(b.subtitulo)}</p>}
-        <div className="space-y-3">
+        <div className={b.colunas === 2 ? "grid gap-3 sm:grid-cols-2" : "space-y-3"}>
           {(b.cartoes ?? []).map((c, i) => (
             <div key={i} className={cn("flex items-start gap-4 rounded-2xl border p-4", cartao)}>
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl" style={{ background: `${cor}26` }} aria-hidden>{c.icone}</span>
