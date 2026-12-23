@@ -325,11 +325,11 @@ function GaleriaInclinada({ imgs, titulo, subtitulo, suave }: { imgs: { url: str
     <section className="mx-auto max-w-3xl space-y-4">
       {titulo && <h2 className="text-center text-2xl font-extrabold">{titulo}</h2>}
       {subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{subtitulo}</p>}
-      <div className="mx-auto flex max-w-[460px] items-start justify-center px-1 pb-10 pt-2" style={{ perspective: "1100px" }}>
+      <div className="-mx-2 flex max-w-[540px] items-start justify-center pb-10 pt-2 sm:mx-auto" style={{ perspective: "1100px" }}>
         {INCLINADOS.map((p, s) => {
           const im = imgs[idx[s]];
           return im ? (
-            <div key={s} className="relative -ml-[7%] w-[31%] shrink-0 first:ml-0" style={{ transform: p.t, zIndex: p.z, transformStyle: "preserve-3d" }}>
+            <div key={s} className="relative -ml-[10%] w-[33%] shrink-0 first:ml-0" style={{ transform: p.t, zIndex: p.z, transformStyle: "preserve-3d" }}>
               <div className="relative rounded-[1.7rem] bg-neutral-900 p-[5px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
                 <span aria-hidden className="absolute left-1/2 top-[9px] z-10 h-[10px] w-[38px] -translate-x-1/2 rounded-full bg-black" />
                 <img key={im.url} src={im.url} alt={im.legenda ?? "Tela do Instalingo"} width={330} height={714} draggable={false} className="h-auto w-full animate-in rounded-[1.4rem] fade-in duration-700" />
