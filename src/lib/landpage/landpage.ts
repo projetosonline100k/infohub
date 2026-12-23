@@ -28,7 +28,7 @@ export interface Bloco {
   auto?: "direita" | "esquerda";             // galeria: corre sozinha nesse sentido
   linhas?: 2;                                // galeria: imagens menores, em duas faixas que correm em sentidos opostos
   celular?: boolean;                         // galeria: cada imagem dentro de uma moldura de celular
-  modo?: "leque";                            // galeria: imagens sobrepostas em leque
+  modo?: "leque" | "inclinado";   // galeria: leque sobreposto, ou 4 celulares inclinados lado a lado que trocam de tela sozinhos
   carrossel?: boolean;                       // depoimentos: cartões que se arrastam para o lado
   recebe?: { nome: string; valor?: string }[];   // preco: lista "Tudo o que você recebe" com valor riscado de cada item
   recebe_titulo?: string;

@@ -207,6 +207,7 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
     );
     case "galeria": {
       const imgs = b.imagens ?? [];
+      if (b.modo === "inclinado") return <GaleriaInclinada imgs={imgs} titulo={b.titulo ? F(b.titulo) : null} subtitulo={b.subtitulo ? F(b.subtitulo) : null} suave={suave} />;
       if (b.modo === "leque") return (
         <section className="mx-auto max-w-2xl space-y-3">
           {b.titulo && <h2 className="text-center text-2xl font-extrabold">{F(b.titulo)}</h2>}
@@ -296,6 +297,51 @@ function BlocoView({ b, escuro, cor, grifo, utm, onEvento, onLead, onCheckout }:
 }
 
 /** Abas ("o que você aprende"): uma aba por etapa, com o objetivo e as listas dela. */
+/** Galeria "inclinada": 4 celulares lado a lado, em perspectiva, que trocam de tela sozinhos (passam todas as imagens). */
+const INCLINADOS = [
+  { t: "translateY(34px) rotateY(30deg) rotateZ(-5deg) scale(.96)", z: 1 },
+  { t: "translateY(6px) rotateY(15deg) rotateZ(-2deg)", z: 3 },
+  { t: "translateY(22px) rotateY(-13deg) rotateZ(2deg)", z: 4 },
+  { t: "translateY(-2px) rotateY(-28deg) rotateZ(5deg) scale(1.03)", z: 2 },
+];
+function GaleriaInclinada({ imgs, titulo, subtitulo, suave }: { imgs: { url: string; legenda?: string }[]; titulo: React.ReactNode; subtitulo: React.ReactNode; suave: string }) {
+  const n = imgs.length;
+  const passo = Math.max(1, Math.floor(n / INCLINADOS.length));
+  const [idx, setIdx] = useState(() => INCLINADOS.map((_, s) => (s * passo) % Math.max(n, 1)));
+  useEffect(() => {
+    if (n < 2) return;
+    const cronos: number[] = [];
+    INCLINADOS.forEach((_, s) => {
+      const inicio = window.setTimeout(() => {
+        const troca = () => setIdx((a) => { const c = [...a]; c[s] = (c[s] + 1) % n; new Image().src = imgs[(c[s] + 1) % n].url; return c; });
+        troca();
+        cronos.push(window.setInterval(troca, 3200));
+      }, 1800 + s * 800);
+      cronos.push(inicio);
+    });
+    return () => cronos.forEach((c) => { window.clearTimeout(c); window.clearInterval(c); });
+  }, [n, imgs]);
+  return (
+    <section className="mx-auto max-w-3xl space-y-4">
+      {titulo && <h2 className="text-center text-2xl font-extrabold">{titulo}</h2>}
+      {subtitulo && <p className={cn("-mt-2 text-center text-sm", suave)}>{subtitulo}</p>}
+      <div className="mx-auto flex max-w-[460px] items-start justify-center px-1 pb-10 pt-2" style={{ perspective: "1100px" }}>
+        {INCLINADOS.map((p, s) => {
+          const im = imgs[idx[s]];
+          return im ? (
+            <div key={s} className="relative -ml-[7%] w-[31%] shrink-0 first:ml-0" style={{ transform: p.t, zIndex: p.z, transformStyle: "preserve-3d" }}>
+              <div className="relative rounded-[1.7rem] bg-neutral-900 p-[5px] shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9),inset_0_0_0_2px_rgba(255,255,255,0.18)] ring-1 ring-white/10">
+                <span aria-hidden className="absolute left-1/2 top-[9px] z-10 h-[10px] w-[38px] -translate-x-1/2 rounded-full bg-black" />
+                <img key={im.url} src={im.url} alt={im.legenda ?? "Tela do Instalingo"} width={330} height={714} draggable={false} className="h-auto w-full animate-in rounded-[1.4rem] fade-in duration-700" />
+              </div>
+            </div>
+          ) : null;
+        })}
+      </div>
+    </section>
+  );
+}
+
 function AbasBloco({ b, cor, escuro, F, suave }: { b: Bloco; cor: string; escuro: boolean; F: (t?: string) => React.ReactNode; suave: string }) {
   const [i, setI] = useState(0);
   const abas = b.abas ?? [];
