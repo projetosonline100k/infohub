@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { confirmar } from "@/components/DialogosGlobais";
 import { StatTile } from "@/components/dashboard/StatTile";
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
+import { PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
 import { brl, nf, pct } from "@/components/trafego/formato";
 import { cn } from "@/lib/utils";
 import { hojeBrasilia, intervalo, somarDias, type InsightDia, type PeriodoId } from "@/lib/trafego/atribuicao";
@@ -27,7 +28,7 @@ const SITUACAO: Record<Situacao, { r: string; cls: string }> = {
   sem_vendas: { r: "Sem vendas", cls: "bg-muted text-muted-foreground" },
 };
 
-interface Projeto { id: string; nome: string; produtos: string[] }
+interface Projeto { id: string; nome: string; produtos: string[]; ficha: FichaProjeto }
 interface Dados { projetos: Projeto[]; resumos: Map<string, ProjetoResumo>; carregadoEm: number }
 
 /** Operação low ticket (24/12/2026, Davi: "estou testando vários produtos"): os projetos de ticket baixo juntos, com as
@@ -39,6 +40,7 @@ export default function OperacaoLowTicket() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [aba, setAba] = useState<"ficha" | "trafego">("ficha");
   const [adicionando, setAdicionando] = useState(false);
   const [fora, setFora] = useState<{ id: string; nome_especialista: string }[]>([]);
 
@@ -47,9 +49,9 @@ export default function OperacaoLowTicket() {
     try {
       const hoje = hojeBrasilia();
       const de30 = somarDias(hoje, -29);
-      const { data: cl, error: e1 } = await db.from("clientes").select("id, nome_especialista").eq("operacao", OPERACAO).eq("arquivado", false).order("nome_especialista");
+      const { data: cl, error: e1 } = await db.from("clientes").select("id, nome_especialista, operacao_info").eq("operacao", OPERACAO).eq("arquivado", false).order("nome_especialista");
       if (e1) throw new Error(e1.message);
-      const clientes = (cl ?? []) as { id: string; nome_especialista: string }[];
+      const clientes = (cl ?? []) as { id: string; nome_especialista: string; operacao_info: FichaProjeto | null }[];
       const ids = clientes.map((c) => c.id);
       if (!ids.length) { setDados({ projetos: [], resumos: new Map(), carregadoEm: Date.now() }); return; }
 
@@ -84,7 +86,7 @@ export default function OperacaoLowTicket() {
       const resumos = new Map<string, ProjetoResumo>();
       for (const c of clientes) resumos.set(c.id, resumirProjeto({ id: c.id, vendas: vendasPor.get(c.id) ?? [], gastoCampanhas: gastoPor.get(c.id) ?? [], custos: custoPor.get(c.id) ?? null }, de, ate));
       setDados({
-        projetos: clientes.map((c) => ({ id: c.id, nome: c.nome_especialista, produtos: produtos.filter((p) => p.cliente_id === c.id && p.status !== "Pausado").map((p) => p.nome_produto) })),
+        projetos: clientes.map((c) => ({ id: c.id, nome: c.nome_especialista, produtos: produtos.filter((p) => p.cliente_id === c.id && p.status !== "Pausado").map((p) => p.nome_produto), ficha: c.operacao_info ?? {} })),
         resumos, carregadoEm: Date.now(),
       });
     } catch (e) { setErro(e instanceof Error ? e.message : "Não consegui carregar a operação"); }
@@ -151,7 +153,7 @@ export default function OperacaoLowTicket() {
 
       {dados && dados.projetos.length > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatTile icon={Banknote} label="Faturamento" value={brl(total.faturamento)} tone="neutral" hint={`${total.vendas} ${total.vendas === 1 ? "venda" : "vendas"}`} />
             <StatTile icon={Megaphone} label="Gasto em anúncios" value={brl(total.gasto)} tone="neutral" />
             <StatTile icon={Wallet} label="Lucro líquido" value={brl(total.lucro)} tone={total.lucro === null ? "neutral" : total.lucro > 0 ? "good" : total.lucro < 0 ? "critical" : "neutral"} hint={total.lucro === null ? "Sem gasto da Meta" : undefined} />
@@ -189,20 +191,30 @@ export default function OperacaoLowTicket() {
           </div>
           <p className="text-xs text-muted-foreground">Lucro = vendas líquidas (descontados taxa da plataforma, imposto e reembolso) menos o gasto da Meta, com os custos de cada projeto. Sem conta de anúncios ligada ao projeto, gasto e lucro ficam "—". Atualiza sozinho a cada minuto.</p>
 
-          {aberto && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Tráfego · {dados.projetos.find((p) => p.id === aberto)?.nome}</h2>
-                <Button variant="outline" size="sm" onClick={() => navigate(`/clientes/${aberto}`)}>Abrir projeto<ArrowUpRight className="ml-1 h-4 w-4" /></Button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {dados.projetos.map((p) => (
-                  <button key={p.id} onClick={() => setAberto(p.id)} className={cn("rounded-full border px-3 py-1 text-sm", aberto === p.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{p.nome}</button>
-                ))}
-              </div>
-              <TrafegoProjeto key={aberto} clienteId={aberto} />
-            </section>
-          )}
+          {aberto && (() => {
+            const proj = dados.projetos.find((p) => p.id === aberto);
+            if (!proj) return null;
+            return (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-lg font-semibold">{proj.nome}</h2>
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/clientes/${aberto}`)}>Abrir projeto<ArrowUpRight className="ml-1 h-4 w-4" /></Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {dados.projetos.map((p) => (
+                    <button key={p.id} onClick={() => setAberto(p.id)} className={cn("rounded-full border px-3 py-1 text-sm", aberto === p.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{p.nome}</button>
+                  ))}
+                  <span className="mx-1 h-5 w-px bg-border" />
+                  {([["ficha", "Página e info"], ["trafego", "Tráfego e criativos"]] as const).map(([id, r]) => (
+                    <button key={id} onClick={() => setAba(id)} className={cn("rounded-md px-3 py-1 text-sm font-medium", aba === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{r}</button>
+                  ))}
+                </div>
+                {aba === "ficha"
+                  ? <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
+                  : <TrafegoProjeto key={aberto} clienteId={aberto} />}
+              </section>
+            );
+          })()}
         </>
       )}
 
