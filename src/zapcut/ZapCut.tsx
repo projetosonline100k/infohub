@@ -8,8 +8,8 @@ const MODELOS = [
   { id: "claude-haiku-5-5", nome: "Haiku 5.5", nota: "o mais barato" },
 ];
 const ESTADOS: Record<string, string> = {
-  aguardando_claude: "Esperando o Claude", aguardando_estilo: "Escolha o estilo no WhatsApp", na_fila: "Na fila", editando: "Editando",
-  enviando: "Enviando", pronto: "Entregue", erro: "Não deu", cancelado: "Cancelado", expirado: "Expirado",
+  aguardando_claude: "Esperando o Claude", aguardando_estilo: "Escolha o formato no WhatsApp", na_fila: "Na fila", editando: "Editando",
+  enviando: "Enviando", pronto: "Entregue", erro: "Não deu", cancelado: "Cancelado", expirado: "Expirado", repetido: "Repetido",
 };
 const ESTILOS: Record<string, string> = { destaque: "Destaque", limpo: "Limpo", impacto: "Impacto", cortes: "Só cortes" };
 
@@ -41,12 +41,12 @@ function Entrada() {
   return (
     <>
       <h1 className="text-3xl font-bold leading-tight sm:text-5xl">Mande o vídeo no WhatsApp.<br /><span className="text-emerald-300">Receba editado.</span></h1>
-      <p className="mt-4 max-w-xl text-base text-emerald-50/70">O ZapCut tira as pausas e as tomadas repetidas, coloca a legenda no estilo que você escolher e devolve o vídeo na mesma conversa, usando o seu Claude.</p>
+      <p className="mt-4 max-w-xl text-base text-emerald-50/70">O ZapCut tira as pausas e as tomadas repetidas, edita no formato que você escolher e devolve o vídeo na mesma conversa, usando o seu Claude.</p>
       <div className="mt-8"><BotaoZap numero={numero} texto="Começar no WhatsApp" /></div>
       <ol className="mt-12 grid gap-3 sm:grid-cols-3">
         {[["Conecte o seu Claude", "O ZapCut manda um link só seu para você ligar a conta."],
           ["Mande o vídeo", "Um vídeo falando, de até 5 minutos."],
-          ["Escolha o estilo", "Destaque, Limpo, Impacto ou só cortes. Depois é só pedir ajustes."]].map(([t, d], i) => (
+          ["Escolha o formato", "Pode mandar vários vídeos de uma vez. Depois é só pedir ajustes."]].map(([t, d], i) => (
           <li key={t} className={cartao}>
             <span className="text-sm font-semibold text-emerald-300">{i + 1}</span>
             <h2 className="mt-2 font-semibold">{t}</h2>
@@ -115,7 +115,7 @@ function Videos({ videos }: { videos: Video[] }) {
         {videos.map((v) => (
           <li key={v.criado_em} className="py-3">
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span>{new Date(v.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}{v.estilo ? ` · ${ESTILOS[v.estilo] ?? v.estilo}` : ""}{v.versao > 1 ? ` · versão ${v.versao}` : ""}</span>
+              <span>{new Date(v.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}{v.estilo ? ` · ${v.formato_nome ?? ESTILOS[v.estilo] ?? v.estilo}` : ""}{v.versao > 1 ? ` · versão ${v.versao}` : ""}</span>
               <span className="font-semibold text-emerald-200">{ESTADOS[v.estado] ?? v.estado}</span>
             </div>
             <p className="mt-1 text-xs text-emerald-50/50">{mmss(v.duracao)}{v.duracao_final != null ? ` → ${mmss(v.duracao_final)}` : ""}{v.mensagem ? ` · ${v.mensagem}` : ""}</p>

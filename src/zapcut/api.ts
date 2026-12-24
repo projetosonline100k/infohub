@@ -5,7 +5,7 @@ const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "zapcut" },
 });
 
-export type Video = { estado: string; estilo: string | null; versao: number; duracao: number | null; duracao_final: number | null; mensagem: string | null; criado_em: string };
+export type Video = { estado: string; estilo: string | null; formato_nome?: string | null; versao: number; duracao: number | null; duracao_final: number | null; mensagem: string | null; criado_em: string };
 export type Painel = {
   nome: string | null; telefone_final: string; modelo: string; numero: string | null;
   claude: { ligado: boolean; casa: boolean; final: string | null; erro: string | null };

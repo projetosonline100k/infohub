@@ -108,3 +108,47 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
     </div>
   );
 }
+
+interface ContaLinha { id: string; conta_ref: string; nome: string | null; empresa: string | null; cliente_id: string | null; sincronizada_em: string | null }
+
+/** Contas de anúncios do projeto (Gerenciador da Meta): ligar uma conta a um projeto faz o gasto, os anúncios e os criativos que venderam aparecerem em Tráfego. */
+export function GerenciadorDoProjeto({ clienteId, nomes, aoMudar }: { clienteId: string; nomes: Map<string, string>; aoMudar: () => void }) {
+  const [contas, setContas] = useState<ContaLinha[]>([]);
+  const ler = async () => {
+    const { data } = await db.from("ads_contas").select("id, conta_ref, nome, empresa, cliente_id, sincronizada_em").order("nome");
+    setContas((data ?? []) as ContaLinha[]);
+  };
+  useEffect(() => { void ler(); }, [clienteId]);
+  const ligar = async (id: string, para: string | null) => {
+    const { error } = await db.from("ads_contas").update({ cliente_id: para }).eq("id", id);
+    if (error) { toast.error("Não consegui mudar a ligação da conta"); return; }
+    toast.success(para ? "Conta ligada ao projeto. Abra Tráfego e criativos para puxar os dados." : "Conta desligada do projeto"); await ler(); aoMudar();
+  };
+  const minhas = contas.filter((c) => c.cliente_id === clienteId);
+  const outras = contas.filter((c) => c.cliente_id !== clienteId);
+  const rotulo = (c: ContaLinha) => `${c.nome ?? c.conta_ref}${c.empresa ? ` · ${c.empresa}` : ""}`;
+  return (
+    <div className="rounded-xl border border-border bg-card p-5">
+      <h4 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Gerenciador de anúncios</h4>
+      <p className="mb-3 text-xs text-muted-foreground">Com a conta ligada, o gasto, o lucro e os criativos que venderam aparecem em "Tráfego e criativos".</p>
+      {minhas.length === 0 && <p className="mb-3 text-sm">Nenhuma conta ligada a este projeto.</p>}
+      <ul className="mb-3 space-y-1.5">
+        {minhas.map((c) => (
+          <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <span>{rotulo(c)}<span className="ml-2 text-xs text-muted-foreground">{c.sincronizada_em ? `atualizada ${new Date(c.sincronizada_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "ainda não puxou dados"}</span></span>
+            <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => void ligar(c.id, null)}>Desligar</button>
+          </li>
+        ))}
+      </ul>
+      {outras.length > 0 && (
+        <label className="block text-sm">
+          <span className="mb-1 block text-muted-foreground">Ligar outra conta a este projeto</span>
+          <select className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value="" onChange={(e) => { if (e.target.value) void ligar(e.target.value, clienteId); }}>
+            <option value="">Escolher conta…</option>
+            {outras.map((c) => <option key={c.id} value={c.id}>{rotulo(c)}{c.cliente_id ? ` (hoje em ${nomes.get(c.cliente_id) ?? "outro projeto"})` : ""}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}

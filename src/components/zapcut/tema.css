@@ -1,0 +1,21 @@
+/* O modo adm do ZapCut é escuro e roxo mesmo com o Hub no tema claro. Só vale dentro da página. */
+.zapcut-adm.dark {
+  --background: 240 24% 6%;
+  --foreground: 240 20% 96%;
+  --card: 240 22% 10%;
+  --card-foreground: 240 20% 96%;
+  --popover: 240 22% 10%;
+  --popover-foreground: 240 20% 96%;
+  --primary: 262 83% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 18% 17%;
+  --secondary-foreground: 240 20% 96%;
+  --muted: 240 18% 16%;
+  --muted-foreground: 240 12% 66%;
+  --accent: 262 40% 24%;
+  --accent-foreground: 0 0% 100%;
+  --border: 240 18% 19%;
+  --input: 240 18% 22%;
+  --ring: 262 83% 66%;
+  color-scheme: dark;
+}

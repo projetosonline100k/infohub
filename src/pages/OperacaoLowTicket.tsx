@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowUpRight, Loader2, Plus, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { confirmar } from "@/components/DialogosGlobais";
 import { StatTile } from "@/components/dashboard/StatTile";
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
-import { PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
+import { GerenciadorDoProjeto, PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
 import { brl, nf, pct } from "@/components/trafego/formato";
 import { cn } from "@/lib/utils";
 import { hojeBrasilia, intervalo, somarDias, type InsightDia, type PeriodoId } from "@/lib/trafego/atribuicao";
@@ -35,12 +35,13 @@ interface Dados { projetos: Projeto[]; resumos: Map<string, ProjetoResumo>; carr
  *  mesmas contas do painel Resultados do Tráfego (lucro líquido, ROAS, CPA) e o Tráfego completo de cada projeto logo abaixo. */
 export default function OperacaoLowTicket() {
   const navigate = useNavigate();
+  const [busca] = useSearchParams();   // /operacao?projeto=<id>&aba=trafego abre direto num projeto
   const [periodo, setPeriodo] = useState<PeriodoId>("7d");
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
-  const [aba, setAba] = useState<"ficha" | "trafego">("ficha");
+  const [aberto, setAberto] = useState<string | null>(busca.get("projeto"));
+  const [aba, setAba] = useState<"ficha" | "trafego">(busca.get("aba") === "trafego" ? "trafego" : "ficha");
   const [adicionando, setAdicionando] = useState(false);
   const [fora, setFora] = useState<{ id: string; nome_especialista: string }[]>([]);
 
@@ -210,7 +211,10 @@ export default function OperacaoLowTicket() {
                   ))}
                 </div>
                 {aba === "ficha"
-                  ? <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
+                  ? <div className="space-y-4">
+                      <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
+                      <GerenciadorDoProjeto clienteId={proj.id} nomes={new Map(dados.projetos.map((p) => [p.id, p.nome]))} aoMudar={() => void ler()} />
+                    </div>
                   : <TrafegoProjeto key={aberto} clienteId={aberto} />}
               </section>
             );
