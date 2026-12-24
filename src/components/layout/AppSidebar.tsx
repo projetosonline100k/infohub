@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, Archive, Brain, Building2, CalendarDays, CalendarRange, ChevronRight, FileText, Folder, FolderOpen,
   Gauge, Info, Lightbulb, LayoutDashboard, ListChecks, MessageCircle, Moon, ShieldCheck, Sparkles, StickyNote, Target, Users,
-  Video, Youtube, Zap, BookOpen, HelpCircle, Workflow, Loader2, Plus, FolderPlus, PenTool, Radio, MoreHorizontal, Trash2, Timer, LogOut, MessagesSquare, type LucideIcon, } from "lucide-react";
+  Video, Youtube, Zap, BookOpen, HelpCircle, Workflow, Loader2, Plus, FolderPlus, PenTool, Radio, MoreHorizontal, Trash2, Timer, LogOut, MessagesSquare, Rocket, type LucideIcon, } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarHeader, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { AvisosEquipe } from "@/components/layout/AvisosEquipe";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -289,6 +289,8 @@ export function AppSidebar() {
           ...(arquivados.length ? [{ chave: "arquivados", titulo: "Arquivados", icone: Archive, filhos: arquivados.map(noDoProjeto) }] : []),
         ],
       },
+      // 24/12 (Davi: "área Operação low ticket"): os produtos de ticket baixo juntos, com métricas e tráfego. Só o admin (mostra dinheiro).
+      ...(ehAdmin(user?.email) ? [{ chave: "operacao", titulo: "Operação low ticket", icone: Rocket, ir: "/operacao" } as No] : []),
       { chave: "atividades", titulo: "Atividades", icone: Activity, ir: "/atividades" },
       { chave: "conversas", titulo: "Conversas", icone: MessagesSquare, ir: "/conversas" },
       { chave: "notas", titulo: "Notas", icone: StickyNote, ir: "/notas" },

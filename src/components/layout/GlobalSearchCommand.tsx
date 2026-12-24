@@ -1,7 +1,7 @@
 import { useWorkspaceTabsOpcional } from "@/components/workspace/WorkspaceTabs";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, Activity, StickyNote, ShieldCheck, User, Gauge, CalendarDays, Zap, CheckSquare, FileText, Loader2, Radio, ArrowLeft, ChevronRight, Clapperboard, FolderOpen, Workflow, BookOpen } from "lucide-react";
+import { LayoutDashboard, Users, Activity, StickyNote, ShieldCheck, User, Gauge, CalendarDays, Zap, CheckSquare, FileText, Loader2, Radio, ArrowLeft, ChevronRight, Clapperboard, FolderOpen, Workflow, BookOpen, Rocket } from "lucide-react";
 import { SECOES, SECOES_ESCRITORIO } from "@/lib/projeto/secoes";
 import { cn } from "@/lib/utils";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -193,6 +193,7 @@ export function GlobalSearchCommand({ open, onOpenChange }: GlobalSearchCommandP
     ...(ehAdmin(user?.email)
       ? [
           { titulo: "Many Hub", rota: "/automacoes", icon: Zap },
+          { titulo: "Operação low ticket", rota: "/operacao", icon: Rocket },
           { titulo: "Ponte", rota: "/ponte", icon: Radio },
           { titulo: "Administração", rota: "/admin", icon: ShieldCheck },
         ]

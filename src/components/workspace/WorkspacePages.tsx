@@ -11,6 +11,7 @@ import Agenda from "@/pages/Agenda";
 import Admin from "@/pages/Admin";
 import AdminZapCut from "@/pages/AdminZapCut";
 import Automacoes from "@/pages/Automacoes";
+import OperacaoLowTicket from "@/pages/OperacaoLowTicket";
 import Ponte from "@/pages/Ponte";
 import Conversas from "@/pages/Conversas";
 import Desenho from "@/pages/Desenho";
@@ -133,6 +134,7 @@ const ConteudoDaGuia = memo(function ConteudoDaGuia({ tabId, pathname, search, v
         <Route path="/admin" element={<Admin />} />
         <Route path="/admin/zapcut" element={<AdminZapCut />} />
         <Route path="/automacoes" element={<Automacoes />} />
+        <Route path="/operacao" element={<OperacaoLowTicket />} />
         <Route path="/ponte" element={<Ponte />} />
         <Route path="/conversas" element={<Conversas />} />
         <Route path="/desenho/:id" element={<Desenho />} />
