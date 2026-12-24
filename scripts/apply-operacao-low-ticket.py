@@ -33,6 +33,8 @@ try:
         q.execute("INSERT INTO public.clientes (nome_especialista, idade, nicho, user_id, operacao) VALUES ('107 Dates', 30, 'Dates para recém-casados', %s, 'low_ticket') RETURNING id", (dono,))
         novo = q.fetchone()[0]
     q.execute("UPDATE public.clientes SET operacao='low_ticket' WHERE id=%s", (novo,))
+    # ATENÇÃO: o gatilho team_stamp_owner zera user_id em clientes criados por esta conexão (auth.uid() nulo) e a RLS esconde o projeto do dono.
+    # Foi corrigido à mão em 24/12 (gatilho pausado, user_id = dono, gatilho religado). Quem recriar este script deve repetir isso.
     q.execute("UPDATE public.produtos_cliente SET cliente_id=%s WHERE id=%s AND cliente_id=%s", (novo, PRODUTO_DATES, INSTALIVROS))
     q.execute("UPDATE public.entregas_acesso SET cliente_id=%s WHERE produto_id=%s", (novo, PRODUTO_DATES))
     q.execute("SELECT count(*) FROM public.produtos_cliente WHERE cliente_id=%s", (novo,))
