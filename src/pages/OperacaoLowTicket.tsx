@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowUpRight, Loader2, Plus, RefreshCw, X } from "lucide-react";
@@ -11,6 +11,8 @@ import { StatTile } from "@/components/dashboard/StatTile";
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
 import { GerenciadorDoProjeto, PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
 import { brl, nf, pct } from "@/components/trafego/formato";
+import { chamarFacebook } from "@/lib/empresa/adsApi";
+import { etiqueta, gastoPorSigla, limparSigla } from "@/lib/operacao/sigla";
 import { cn } from "@/lib/utils";
 import { hojeBrasilia, intervalo, somarDias, type InsightDia, type PeriodoId } from "@/lib/trafego/atribuicao";
 import type { Custos, EventoVenda } from "@/lib/trafego/painel";
@@ -28,8 +30,13 @@ const SITUACAO: Record<Situacao, { r: string; cls: string }> = {
   sem_vendas: { r: "Sem vendas", cls: "bg-muted text-muted-foreground" },
 };
 
-interface Projeto { id: string; nome: string; produtos: string[]; ficha: FichaProjeto }
-interface Dados { projetos: Projeto[]; resumos: Map<string, ProjetoResumo>; carregadoEm: number }
+interface Projeto { id: string; nome: string; produtos: string[]; ficha: FichaProjeto; contas: string[]; aviso: string | null }
+interface Dados {
+  projetos: Projeto[]; resumos: Map<string, ProjetoResumo>; carregadoEm: number;
+  semSigla: { campanhas: number; gasto: number; nomes: string[] };
+  contasVelhas: { conta_ref: string; sincronizada_em: string | null }[];
+}
+const MIN_SYNC = 15;   // a Meta é puxada de novo quando a conta tem mais de 15 min (como na aba Tráfego)
 
 /** Operação low ticket (24/12/2026, Davi: "estou testando vários produtos"): os projetos de ticket baixo juntos, com as
  *  mesmas contas do painel Resultados do Tráfego (lucro líquido, ROAS, CPA) e o Tráfego completo de cada projeto logo abaixo. */
@@ -54,20 +61,24 @@ export default function OperacaoLowTicket() {
       if (e1) throw new Error(e1.message);
       const clientes = (cl ?? []) as { id: string; nome_especialista: string; operacao_info: FichaProjeto | null }[];
       const ids = clientes.map((c) => c.id);
-      if (!ids.length) { setDados({ projetos: [], resumos: new Map(), carregadoEm: Date.now() }); return; }
+      if (!ids.length) { setDados({ projetos: [], resumos: new Map(), carregadoEm: Date.now(), semSigla: { campanhas: 0, gasto: 0, nomes: [] }, contasVelhas: [] }); return; }
 
       const [prods, contas, custos] = await Promise.all([
         db.from("produtos_cliente").select("id, cliente_id, nome_produto, status").in("cliente_id", ids),
-        db.from("ads_contas").select("conta_ref, cliente_id").in("cliente_id", ids),
+        db.from("ads_contas").select("conta_ref, cliente_id, sincronizada_em"),
         db.from("trafego_custos").select("cliente_id, taxa_plataforma_pct, imposto_pct, outros_custos_dia").in("cliente_id", ids),
       ]);
       const produtos = (prods.data ?? []) as { id: string; cliente_id: string; nome_produto: string; status: string }[];
-      const contaDe = new Map(((contas.data ?? []) as { conta_ref: string; cliente_id: string }[]).map((c) => [c.conta_ref, c.cliente_id]));
+      const todasContas = (contas.data ?? []) as { conta_ref: string; cliente_id: string | null; sincronizada_em: string | null }[];
+      // contas do projeto: as escolhidas na ficha (várias ofertas na mesma conta) + as ligadas pelo cadastro antigo (ads_contas.cliente_id)
+      const contasDe = new Map<string, string[]>();
+      for (const c of clientes) contasDe.set(c.id, [...new Set([...(c.operacao_info?.contas ?? []), ...todasContas.filter((x) => x.cliente_id === c.id).map((x) => x.conta_ref)])]);
       const prodIds = produtos.map((p) => p.id);
-      const refs = [...contaDe.keys()];
-      const [vs, ins] = await Promise.all([
+      const refs = [...new Set([...contasDe.values()].flat())];
+      const [vs, ins, camp] = await Promise.all([
         prodIds.length ? db.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", prodIds).gte("data", de30).order("recebido_em", { ascending: false }).limit(20000) : Promise.resolve({ data: [], error: null }),
         refs.length ? db.from("ads_insights_diarios").select("conta_ref, ref, dia, gasto, impressoes, cliques, resultados").eq("nivel", "campanha").in("conta_ref", refs).gte("dia", de30).limit(50000) : Promise.resolve({ data: [], error: null }),
+        refs.length ? db.from("ads_campanhas").select("campanha_ref, nome, conta").in("conta", refs) : Promise.resolve({ data: [], error: null }),
       ]);
       if (vs.error) throw new Error(vs.error.message);
       const clienteDoProduto = new Map(produtos.map((p) => [p.id, p.cliente_id]));
@@ -76,25 +87,51 @@ export default function OperacaoLowTicket() {
         const c = clienteDoProduto.get(v.produto_id); if (!c) continue;
         (vendasPor.get(c) ?? vendasPor.set(c, []).get(c)!).push(v);
       }
-      const gastoPor = new Map<string, InsightDia[]>();
-      for (const x of (ins.data ?? []) as (InsightDia & { conta_ref: string })[]) {
-        const c = contaDe.get(x.conta_ref); if (!c) continue;
-        (gastoPor.get(c) ?? gastoPor.set(c, []).get(c)!).push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques, resultados: +(x.resultados ?? 0) });
-      }
+      const insights = ((ins.data ?? []) as (InsightDia & { conta_ref: string })[]).map((x) => ({ conta_ref: x.conta_ref, ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques, resultados: +(x.resultados ?? 0) }));
+      const campanhas = ((camp.data ?? []) as { campanha_ref: string; nome: string; conta: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, conta: x.conta }));
+      const { de, ate } = intervalo(periodo, hoje);
+      // projetos com sigla: só o gasto das campanhas com [sigla] no nome; sem sigla: o gasto inteiro das contas do projeto (como era)
+      const comSigla = clientes.filter((c) => limparSigla(c.operacao_info?.sigla)).map((c) => ({ id: c.id, sigla: c.operacao_info!.sigla!, contas: contasDe.get(c.id) ?? [] }));
+      const g = gastoPorSigla(comSigla, campanhas, insights, de, ate);
+      const gastoDo = (id: string): InsightDia[] => {
+        const sig = g.porProjeto.get(id);
+        if (sig) return sig.campanhas === 0 ? [] : sig.insights.length ? sig.insights : [{ ref: "zero", dia: de, gasto: 0, impressoes: 0, cliques: 0 }];   // campanha etiquetada sem gasto = R$ 0, não "—"
+        const minhas = new Set(contasDe.get(id) ?? []);
+        return insights.filter((x) => minhas.has(x.conta_ref));
+      };
       const custoPor = new Map(((custos.data ?? []) as { cliente_id: string; taxa_plataforma_pct: number | string; imposto_pct: number | string; outros_custos_dia: number | string }[])
         .map((c): [string, Partial<Custos>] => [c.cliente_id, { taxaPct: +c.taxa_plataforma_pct, impostoPct: +c.imposto_pct, outrosDia: +c.outros_custos_dia }]));
-      const { de, ate } = intervalo(periodo, hoje);
       const resumos = new Map<string, ProjetoResumo>();
-      for (const c of clientes) resumos.set(c.id, resumirProjeto({ id: c.id, vendas: vendasPor.get(c.id) ?? [], gastoCampanhas: gastoPor.get(c.id) ?? [], custos: custoPor.get(c.id) ?? null }, de, ate));
+      for (const c of clientes) resumos.set(c.id, resumirProjeto({ id: c.id, vendas: vendasPor.get(c.id) ?? [], gastoCampanhas: gastoDo(c.id), custos: custoPor.get(c.id) ?? null }, de, ate));
+      const aviso = (c: typeof clientes[number]): string | null => {
+        const sig = limparSigla(c.operacao_info?.sigla);
+        if (!sig) return (contasDe.get(c.id) ?? []).length ? null : "Sem sigla nem conta de anúncios";
+        if (!(contasDe.get(c.id) ?? []).length) return `Sigla ${etiqueta(sig)}, mas nenhuma conta escolhida`;
+        return g.porProjeto.get(c.id)?.campanhas ? null : `Nenhuma campanha com ${etiqueta(sig)} no nome`;
+      };
+      const velhas = todasContas.filter((x) => refs.includes(x.conta_ref) && (!x.sincronizada_em || Date.now() - Date.parse(x.sincronizada_em) > MIN_SYNC * 60_000)).map((x) => ({ conta_ref: x.conta_ref, sincronizada_em: x.sincronizada_em }));
       setDados({
-        projetos: clientes.map((c) => ({ id: c.id, nome: c.nome_especialista, produtos: produtos.filter((p) => p.cliente_id === c.id && p.status !== "Pausado").map((p) => p.nome_produto), ficha: c.operacao_info ?? {} })),
-        resumos, carregadoEm: Date.now(),
+        projetos: clientes.map((c) => ({ id: c.id, nome: c.nome_especialista, produtos: produtos.filter((p) => p.cliente_id === c.id && p.status !== "Pausado").map((p) => p.nome_produto), ficha: c.operacao_info ?? {}, contas: contasDe.get(c.id) ?? [], aviso: aviso(c) })),
+        resumos, carregadoEm: Date.now(), semSigla: comSigla.length ? g.semSigla : { campanhas: 0, gasto: 0, nomes: [] }, contasVelhas: velhas,
       });
     } catch (e) { setErro(e instanceof Error ? e.message : "Não consegui carregar a operação"); }
     finally { setCarregando(false); }
   }, [periodo]);
 
   useEffect(() => { void ler(); }, [ler]);
+  // Meta: contas com mais de 15 min são puxadas aqui mesmo (como na aba Tráfego), no máximo 1 tentativa a cada 15 min por conta
+  const tentouSync = useRef(new Map<string, number>());
+  const [sincronizando, setSincronizando] = useState(false);
+  useEffect(() => {
+    const velhas = (dados?.contasVelhas ?? []).filter((c) => Date.now() - (tentouSync.current.get(c.conta_ref) ?? 0) > MIN_SYNC * 60_000);
+    if (!velhas.length || sincronizando) return;
+    velhas.forEach((c) => tentouSync.current.set(c.conta_ref, Date.now()));
+    setSincronizando(true);
+    void Promise.all(velhas.map(async (c) => {
+      const antiga = !c.sincronizada_em || Date.now() - Date.parse(c.sincronizada_em) > 24 * 3600_000;
+      try { await chamarFacebook("sync", { conta_ref: c.conta_ref, dias: antiga ? 30 : 3 }); } catch (e) { toast.error(`Meta: ${(e as Error).message}`); }
+    })).finally(() => { setSincronizando(false); void ler(); });
+  }, [dados, sincronizando, ler]);
   useEffect(() => {   // vendas novas aparecem sozinhas (a cada minuto e quando a janela volta ao foco)
     const t = setInterval(() => void ler(), 60_000);
     const f = () => void ler();
@@ -136,7 +173,7 @@ export default function OperacaoLowTicket() {
               <button key={p.id} onClick={() => setPeriodo(p.id)} className={cn("rounded-md px-3 py-1.5 text-sm transition-colors", periodo === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{p.r}</button>
             ))}
           </div>
-          <Button variant="outline" size="icon" onClick={() => void ler()} disabled={carregando} aria-label="Atualizar">{carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button>
+          <Button variant="outline" size="icon" onClick={() => void ler()} disabled={carregando} aria-label="Atualizar">{carregando || sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button>
           <Button onClick={() => void abrirAdicionar()}><Plus className="mr-1 h-4 w-4" />Adicionar projeto</Button>
         </div>
       </div>
@@ -175,7 +212,8 @@ export default function OperacaoLowTicket() {
               <tbody>
                 {lista.map(({ p, x }) => (
                   <tr key={p.id} onClick={() => setAberto(p.id)} className={cn("cursor-pointer border-t border-border transition-colors hover:bg-muted/40", aberto === p.id && "bg-primary/5")}>
-                    <td className="px-4 py-3"><div className="font-medium">{p.nome}</div>{p.produtos.length > 0 && <div className="text-xs text-muted-foreground">{p.produtos.join(" · ")}</div>}</td>
+                    <td className="px-4 py-3"><div className="font-medium">{p.nome}</div>{p.produtos.length > 0 && <div className="text-xs text-muted-foreground">{p.produtos.join(" · ")}{limparSigla(p.ficha.sigla) ? ` · ${etiqueta(p.ficha.sigla!)}` : ""}</div>}
+                      {p.aviso && <div className="text-xs text-status-warning">{p.aviso}</div>}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{brl(x.r.faturamento)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{x.r.aprovadas}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{brl(x.r.gasto)}</td>
@@ -190,7 +228,13 @@ export default function OperacaoLowTicket() {
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-muted-foreground">Lucro = vendas líquidas (descontados taxa da plataforma, imposto e reembolso) menos o gasto da Meta, com os custos de cada projeto. Sem conta de anúncios ligada ao projeto, gasto e lucro ficam "—". Atualiza sozinho a cada minuto.</p>
+          {dados.semSigla.campanhas > 0 && (
+            <div className="rounded-lg border border-status-warning/40 bg-status-warning/10 p-3 text-sm" title={dados.semSigla.nomes.join("\n")}>
+              <b>{brl(dados.semSigla.gasto)}</b> gastos neste período em {dados.semSigla.campanhas} {dados.semSigla.campanhas === 1 ? "campanha" : "campanhas"} <b>sem sigla</b> nas contas da operação, então não entram no lucro de nenhum projeto.
+              Coloque a sigla entre colchetes no início do nome na Meta, ex.: <b>[croche] {dados.semSigla.nomes[0]}</b>.
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">Lucro = vendas líquidas (descontados taxa da plataforma, imposto e reembolso) menos o gasto da Meta, com os custos de cada projeto. Com sigla, só entram as campanhas que levam a sigla entre colchetes no nome. Sem campanha da sigla (ou sem conta), gasto e lucro ficam "—". Atualiza sozinho a cada minuto.</p>
 
           {aberto && (() => {
             const proj = dados.projetos.find((p) => p.id === aberto);
@@ -213,9 +257,9 @@ export default function OperacaoLowTicket() {
                 {aba === "ficha"
                   ? <div className="space-y-4">
                       <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
-                      <GerenciadorDoProjeto clienteId={proj.id} nomes={new Map(dados.projetos.map((p) => [p.id, p.nome]))} aoMudar={() => void ler()} />
+                      <GerenciadorDoProjeto clienteId={proj.id} ficha={proj.ficha} aoMudar={() => void ler()} />
                     </div>
-                  : <TrafegoProjeto key={aberto} clienteId={aberto} />}
+                  : <TrafegoProjeto key={`${aberto}|${proj.ficha.sigla ?? ""}|${proj.contas.join(",")}`} clienteId={aberto} sigla={limparSigla(proj.ficha.sigla) || undefined} contasRefs={proj.contas} />}
               </section>
             );
           })()}

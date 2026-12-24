@@ -24,6 +24,7 @@ import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
 import { eventosDasSessoes, type SessaoQuiz } from "@/lib/trafego/sessoes";
 import { separarRobos } from "@/lib/quiz/robos";
+import { filtrarPorSigla } from "@/lib/operacao/sigla";
 
 const db = supabase as unknown as SupabaseClient;
 interface Status { conectado: boolean; nome: string | null; expira_em: string | null; configurado: boolean }
@@ -57,7 +58,10 @@ async function temVersaoNova(): Promise<boolean> {
   } catch { return false; }
 }
 
-export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
+/** `sigla` + `contasRefs` (Operação low ticket, 24/12/2026): várias ofertas na MESMA conta de anúncios. As contas vêm da escolha do projeto (não de ads_contas.cliente_id)
+ *  e só entram as campanhas com [sigla] no nome (com os conjuntos, anúncios e gasto delas). Sem esses dois, tudo funciona como antes. */
+export function TrafegoProjeto({ clienteId, sigla, contasRefs }: { clienteId: string; sigla?: string; contasRefs?: string[] }) {
+  const contasRefsChave = contasRefs ? [...contasRefs].sort().join(",") : null;
   const [status, setStatus] = useState<Status | null>(null);
   const [erroStatus, setErroStatus] = useState<string | null>(null);
   const [contas, setContas] = useState<ContaAds[]>([]);
@@ -101,8 +105,8 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
     ]);
     setStatus(s);
     const lista = (c.data ?? []) as ContaAds[];
-    setTodasContas(lista); setContas(lista.filter((x) => x.cliente_id === clienteId));
-  }, [clienteId]);
+    setTodasContas(lista); setContas(contasRefsChave !== null ? lista.filter((x) => contasRefsChave.split(",").includes(x.conta_ref)) : lista.filter((x) => x.cliente_id === clienteId));
+  }, [clienteId, contasRefsChave]);
   useEffect(() => { setStatus(null); setBase(null); void lerContas(); }, [lerContas]);
 
   const lerRegras = useCallback(async () => {
@@ -160,7 +164,7 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       quizIds.length ? paginar<any>((a, b) => db.from("quiz_respostas").select("criada_em, utm").in("quiz_id", quizIds).gte("criada_em", `${de}T00:00:00Z`).order("criada_em").order("id").range(a, b)) : Promise.resolve({ data: [] }),
     ]);
     const publicado = quizList.find((q) => !q.variante_de && q.status === "publicado") ?? quizList.find((q) => !q.variante_de) ?? null;
-    setBase({
+    const bruta: Base = {
       campanhas: ((camp?.data ?? []) as { campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo ?? x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta })),
       conjuntos: ((conj?.data ?? []) as { conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; status_efetivo: string | null; orcamento_diario: number | string | null; conta_ref: string }[]).map((x) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null, conta: x.conta_ref })),
       anuncios: ((anu?.data ?? []) as { anuncio_ref: string; conjunto_ref: string; campanha_ref: string; nome: string; status: string | null; miniatura: string | null; conta_ref: string }[]).map((x) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref, status: x.status, miniatura: x.miniatura, conta: x.conta_ref })),
@@ -173,9 +177,10 @@ export function TrafegoProjeto({ clienteId }: { clienteId: string }) {
       },
       acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
-    });
+    };
+    setBase(sigla ? filtrarPorSigla(bruta, sigla) : bruta);
     setAtualizadoEm(Date.now());
-  }, [refsChave, outrasChave, clienteId]);
+  }, [refsChave, outrasChave, clienteId, sigla]);
   useEffect(() => { void lerDados(); }, [lerDados]);
   useEffect(() => {   // "vendas ao vivo": o banco avisa quando entra venda; a cada 30 s confere também (plano B se o aviso cair)
     const canal = supabase.channel(`trafego-vendas-${clienteId}`).on("postgres_changes", { event: "*", schema: "public", table: "vendas_plataforma_eventos" }, () => { void lerVendas(); }).subscribe();

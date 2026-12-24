@@ -7,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { abrirLinkExterno } from "@/lib/abrirLink";
 import { brl } from "@/components/trafego/formato";
+import { etiqueta, limparSigla } from "@/lib/operacao/sigla";
 import type { ProjetoResumo } from "@/lib/operacao/resumo";
 
 const db = supabase as unknown as SupabaseClient;
 
 /** Ficha do projeto na Operação low ticket (clientes.operacao_info): página de venda, checkout, Pixel e preço. */
-export interface FichaProjeto { pagina_url?: string; checkout_url?: string; pixel_id?: string; preco?: string; notas?: string }
-const CAMPOS: { k: keyof FichaProjeto; r: string; ph: string }[] = [
+export interface FichaProjeto { pagina_url?: string; checkout_url?: string; pixel_id?: string; preco?: string; notas?: string; sigla?: string; contas?: string[] }
+const CAMPOS: { k: "pagina_url" | "checkout_url" | "pixel_id" | "preco" | "notas"; r: string; ph: string }[] = [
   { k: "pagina_url", r: "Página de venda", ph: "https://…" },
   { k: "checkout_url", r: "Checkout", ph: "https://pay.cakto.com.br/…" },
   { k: "pixel_id", r: "Pixel da Meta", ph: "id do Pixel" },
@@ -32,8 +33,8 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
   useEffect(() => { setRascunho(ficha); setEditando(false); }, [clienteId, fichaTxt]);
 
   const salvar = async () => {
-    const limpa: FichaProjeto = {};
-    for (const c of CAMPOS) { const v = (rascunho[c.k] ?? "").trim(); if (v) limpa[c.k] = v; }
+    const limpa: FichaProjeto = { ...(ficha.sigla ? { sigla: ficha.sigla } : {}), ...(ficha.contas ? { contas: ficha.contas } : {}) };
+    for (const c of CAMPOS) { const v = String(rascunho[c.k] ?? "").trim(); if (v) (limpa as Record<string, unknown>)[c.k] = v; }
     const { error } = await db.from("clientes").update({ operacao_info: limpa }).eq("id", clienteId);
     if (error) { toast.error("Não consegui salvar a ficha"); return; }
     toast.success("Ficha salva"); setEditando(false); aoSalvar();
@@ -109,46 +110,61 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
   );
 }
 
-interface ContaLinha { id: string; conta_ref: string; nome: string | null; empresa: string | null; cliente_id: string | null; sincronizada_em: string | null }
+interface ContaLinha { id: string; conta_ref: string; nome: string | null; empresa: string | null; sincronizada_em: string | null }
 
-/** Contas de anúncios do projeto (Gerenciador da Meta): ligar uma conta a um projeto faz o gasto, os anúncios e os criativos que venderam aparecerem em Tráfego. */
-export function GerenciadorDoProjeto({ clienteId, nomes, aoMudar }: { clienteId: string; nomes: Map<string, string>; aoMudar: () => void }) {
+/** Gerenciador do projeto (24/12/2026): várias ofertas usam a MESMA conta de anúncios; a campanha diz de qual projeto é pela sigla entre colchetes no nome
+ *  (ex.: "[croche] Vestidos BR - 13,90"). Sigla e contas ficam na ficha (clientes.operacao_info). */
+export function GerenciadorDoProjeto({ clienteId, ficha, aoMudar }: { clienteId: string; ficha: FichaProjeto; aoMudar: () => void }) {
   const [contas, setContas] = useState<ContaLinha[]>([]);
-  const ler = async () => {
-    const { data } = await db.from("ads_contas").select("id, conta_ref, nome, empresa, cliente_id, sincronizada_em").order("nome");
-    setContas((data ?? []) as ContaLinha[]);
+  const [sigla, setSigla] = useState(ficha.sigla ?? "");
+  useEffect(() => { setSigla(ficha.sigla ?? ""); }, [clienteId, ficha.sigla]);
+  useEffect(() => {
+    void db.from("ads_contas").select("id, conta_ref, nome, empresa, sincronizada_em").order("nome").then(({ data }) => setContas((data ?? []) as ContaLinha[]));
+  }, [clienteId]);
+  const gravar = async (parcial: Partial<FichaProjeto>) => {
+    const nova = { ...ficha, ...parcial };
+    if (!nova.sigla) delete nova.sigla;
+    if (!nova.contas?.length) delete nova.contas;
+    const { error } = await db.from("clientes").update({ operacao_info: nova }).eq("id", clienteId);
+    if (error) { toast.error("Não consegui salvar"); return false; }
+    aoMudar(); return true;
   };
-  useEffect(() => { void ler(); }, [clienteId]);
-  const ligar = async (id: string, para: string | null) => {
-    const { error } = await db.from("ads_contas").update({ cliente_id: para }).eq("id", id);
-    if (error) { toast.error("Não consegui mudar a ligação da conta"); return; }
-    toast.success(para ? "Conta ligada ao projeto. Abra Tráfego e criativos para puxar os dados." : "Conta desligada do projeto"); await ler(); aoMudar();
+  const marcadas = ficha.contas ?? [];
+  const alternar = async (ref: string) => {
+    const novas = marcadas.includes(ref) ? marcadas.filter((x) => x !== ref) : [...marcadas, ref];
+    if (await gravar({ contas: novas })) toast.success(marcadas.includes(ref) ? "Conta desligada deste projeto" : "Conta ligada. Abra Tráfego e criativos para puxar os dados.");
   };
-  const minhas = contas.filter((c) => c.cliente_id === clienteId);
-  const outras = contas.filter((c) => c.cliente_id !== clienteId);
+  const salvarSigla = async () => {
+    const limpa = limparSigla(sigla);
+    if (limpa === (ficha.sigla ?? "")) return;
+    if (await gravar({ sigla: limpa || undefined })) toast.success(limpa ? `Sigla ${etiqueta(limpa)} salva` : "Sigla removida");
+  };
   const rotulo = (c: ContaLinha) => `${c.nome ?? c.conta_ref}${c.empresa ? ` · ${c.empresa}` : ""}`;
   return (
     <div className="rounded-xl border border-border bg-card p-5">
-      <h4 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Gerenciador de anúncios</h4>
-      <p className="mb-3 text-xs text-muted-foreground">Com a conta ligada, o gasto, o lucro e os criativos que venderam aparecem em "Tráfego e criativos".</p>
-      {minhas.length === 0 && <p className="mb-3 text-sm">Nenhuma conta ligada a este projeto.</p>}
-      <ul className="mb-3 space-y-1.5">
-        {minhas.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-            <span>{rotulo(c)}<span className="ml-2 text-xs text-muted-foreground">{c.sincronizada_em ? `atualizada ${new Date(c.sincronizada_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "ainda não puxou dados"}</span></span>
-            <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => void ligar(c.id, null)}>Desligar</button>
-          </li>
-        ))}
-      </ul>
-      {outras.length > 0 && (
+      <h4 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Gerenciador de anúncios e sigla</h4>
+      <p className="mb-4 text-xs text-muted-foreground">Vários projetos podem usar a mesma conta. O que separa um do outro é a sigla no nome da campanha: o gasto e os criativos deste projeto são só das campanhas com a sigla entre colchetes.</p>
+      <div className="mb-4 flex flex-wrap items-end gap-2">
         <label className="block text-sm">
-          <span className="mb-1 block text-muted-foreground">Ligar outra conta a este projeto</span>
-          <select className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value="" onChange={(e) => { if (e.target.value) void ligar(e.target.value, clienteId); }}>
-            <option value="">Escolher conta…</option>
-            {outras.map((c) => <option key={c.id} value={c.id}>{rotulo(c)}{c.cliente_id ? ` (hoje em ${nomes.get(c.cliente_id) ?? "outro projeto"})` : ""}</option>)}
-          </select>
+          <span className="mb-1 block text-muted-foreground">Sigla do projeto</span>
+          <Input className="w-44" value={sigla} placeholder="ex.: croche" onChange={(e) => setSigla(e.target.value)} onBlur={() => void salvarSigla()} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         </label>
-      )}
+        <p className="pb-2 text-sm text-muted-foreground">{limparSigla(sigla) ? <>Nomeie as campanhas assim: <b className="text-foreground">{etiqueta(sigla)} nome da campanha</b></> : "Sem sigla, o projeto não separa o gasto da conta."}</p>
+      </div>
+      <div className="text-sm">
+        <span className="mb-1 block text-muted-foreground">Contas de anúncios deste projeto</span>
+        <ul className="space-y-1.5">
+          {contas.map((c) => (
+            <li key={c.id}>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-muted/40">
+                <input type="checkbox" checked={marcadas.includes(c.conta_ref)} onChange={() => void alternar(c.conta_ref)} />
+                <span className="flex-1">{rotulo(c)}</span>
+                <span className="text-xs text-muted-foreground">{c.sincronizada_em ? `atualizada ${new Date(c.sincronizada_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : "nunca puxou dados"}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
