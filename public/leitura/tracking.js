@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var PIXEL_ID = '1747450220135546';
+  var PIXEL_ID = '1166715096279371';
   var trackedParams = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','utm_source_platform','utm_creative_format','utm_marketing_tactic','src','sck','fbclid'];
   // Repassa as UTMs (e o fbclid) da página para o checkout da Cakto.
   function decorateCheckout() {
