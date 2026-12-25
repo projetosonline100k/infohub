@@ -4,7 +4,7 @@
   var CHECKOUT = 'https://pay.cakto.com.br/uemjia2_1539592';            // link do checkout (Cakto)
   var trackedParams = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','utm_source_platform','utm_creative_format','utm_marketing_tactic','src','sck','fbclid'];
   function decorateCheckout(){ if(!CHECKOUT) return; var cur=new URLSearchParams(location.search);
-    document.querySelectorAll('a.purchase').forEach(function(l){ var t=new URL(CHECKOUT); trackedParams.forEach(function(k){ if(cur.has(k)) t.searchParams.set(k,cur.get(k)); }); l.href=t.toString(); }); }
+    document.querySelectorAll('a.purchase').forEach(function(l){ var t=new URL(l.getAttribute('data-checkout')||CHECKOUT); trackedParams.forEach(function(k){ if(cur.has(k)) t.searchParams.set(k,cur.get(k)); }); l.href=t.toString(); }); }
   decorateCheckout();
 
   // Pixel: PageView ao abrir e InitiateCheckout no clique de compra. Sem id, não faz nada.
@@ -13,6 +13,6 @@
   fbq('init',PIXEL_ID);
   fbq('track','PageView');
   document.addEventListener('click',function(e){
-    if(e.target.closest && e.target.closest('a.purchase')) fbq('track','InitiateCheckout',{value:17.90,currency:'BRL'});
+    if(e.target.closest && e.target.closest('a.purchase')) fbq('track','InitiateCheckout',{value:parseFloat(e.target.closest('a.purchase').getAttribute('data-valor')||'17.90'),currency:'BRL'});
   });
 })();
