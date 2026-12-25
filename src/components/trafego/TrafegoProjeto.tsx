@@ -60,7 +60,7 @@ async function temVersaoNova(): Promise<boolean> {
 
 /** `sigla` + `contasRefs` (Operação low ticket, 24/12/2026): várias ofertas na MESMA conta de anúncios. As contas vêm da escolha do projeto (não de ads_contas.cliente_id)
  *  e só entram as campanhas com [sigla] no nome (com os conjuntos, anúncios e gasto delas). Sem esses dois, tudo funciona como antes. */
-export function TrafegoProjeto({ clienteId, sigla, contasRefs }: { clienteId: string; sigla?: string; contasRefs?: string[] }) {
+export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs }: { clienteId: string; sigla?: string; campanhasLigadas?: string[]; contasRefs?: string[] }) {
   const contasRefsChave = contasRefs ? [...contasRefs].sort().join(",") : null;
   const [status, setStatus] = useState<Status | null>(null);
   const [erroStatus, setErroStatus] = useState<string | null>(null);
@@ -178,9 +178,9 @@ export function TrafegoProjeto({ clienteId, sigla, contasRefs }: { clienteId: st
       acoes: (acs?.data ?? []) as Base["acoes"],
       minimoComecou: quizList.length > 0 && quizList.every((q) => q.intro?.pular) ? 2 : 1,
     };
-    setBase(sigla ? filtrarPorSigla(bruta, sigla) : bruta);
+    setBase(sigla || campanhasLigadas?.length ? filtrarPorSigla(bruta, sigla ?? "", campanhasLigadas) : bruta);
     setAtualizadoEm(Date.now());
-  }, [refsChave, outrasChave, clienteId, sigla]);
+  }, [refsChave, outrasChave, clienteId, sigla, campanhasLigadas]);
   useEffect(() => { void lerDados(); }, [lerDados]);
   useEffect(() => {   // "vendas ao vivo": o banco avisa quando entra venda; a cada 30 s confere também (plano B se o aviso cair)
     const canal = supabase.channel(`trafego-vendas-${clienteId}`).on("postgres_changes", { event: "*", schema: "public", table: "vendas_plataforma_eventos" }, () => { void lerVendas(); }).subscribe();

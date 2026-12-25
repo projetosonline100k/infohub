@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { abrirLinkExterno } from "@/lib/abrirLink";
 import { brl } from "@/components/trafego/formato";
-import { etiqueta, limparSigla } from "@/lib/operacao/sigla";
+import { etiqueta, limparSigla, temSigla } from "@/lib/operacao/sigla";
 import type { ProjetoResumo } from "@/lib/operacao/resumo";
 
 const db = supabase as unknown as SupabaseClient;
 
 /** Ficha do projeto na Operação low ticket (clientes.operacao_info): página de venda, checkout, Pixel e preço. */
-export interface FichaProjeto { pagina_url?: string; checkout_url?: string; pixel_id?: string; preco?: string; notas?: string; sigla?: string; contas?: string[] }
+export interface FichaProjeto { pagina_url?: string; checkout_url?: string; pixel_id?: string; preco?: string; notas?: string; sigla?: string; contas?: string[]; campanhas?: string[] }
 const CAMPOS: { k: "pagina_url" | "checkout_url" | "pixel_id" | "preco" | "notas"; r: string; ph: string }[] = [
   { k: "pagina_url", r: "Página de venda", ph: "https://…" },
   { k: "checkout_url", r: "Checkout", ph: "https://pay.cakto.com.br/…" },
@@ -33,7 +33,7 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
   useEffect(() => { setRascunho(ficha); setEditando(false); }, [clienteId, fichaTxt]);
 
   const salvar = async () => {
-    const limpa: FichaProjeto = { ...(ficha.sigla ? { sigla: ficha.sigla } : {}), ...(ficha.contas ? { contas: ficha.contas } : {}) };
+    const limpa: FichaProjeto = { ...(ficha.sigla ? { sigla: ficha.sigla } : {}), ...(ficha.contas ? { contas: ficha.contas } : {}), ...(ficha.campanhas ? { campanhas: ficha.campanhas } : {}) };
     for (const c of CAMPOS) { const v = String(rascunho[c.k] ?? "").trim(); if (v) (limpa as Record<string, unknown>)[c.k] = v; }
     const { error } = await db.from("clientes").update({ operacao_info: limpa }).eq("id", clienteId);
     if (error) { toast.error("Não consegui salvar a ficha"); return; }
@@ -125,11 +125,24 @@ export function GerenciadorDoProjeto({ clienteId, ficha, aoMudar }: { clienteId:
     const nova = { ...ficha, ...parcial };
     if (!nova.sigla) delete nova.sigla;
     if (!nova.contas?.length) delete nova.contas;
+    if (!nova.campanhas?.length) delete nova.campanhas;
     const { error } = await db.from("clientes").update({ operacao_info: nova }).eq("id", clienteId);
     if (error) { toast.error("Não consegui salvar"); return false; }
     aoMudar(); return true;
   };
   const marcadas = ficha.contas ?? [];
+  // campanhas das contas do projeto, para ligar à mão as que ainda não têm a [sigla] no nome
+  const [campanhas, setCampanhas] = useState<{ campanha_ref: string; nome: string; conta: string; status: string | null }[]>([]);
+  const chaveContas = marcadas.join(",");
+  useEffect(() => {
+    if (!chaveContas) { setCampanhas([]); return; }
+    void db.from("ads_campanhas").select("campanha_ref, nome, conta, status").in("conta", chaveContas.split(",")).order("nome").then(({ data }) => setCampanhas((data ?? []) as typeof campanhas));
+  }, [chaveContas]);
+  const ligadas = ficha.campanhas ?? [];
+  const alternarCampanha = async (ref: string) => {
+    const novas = ligadas.includes(ref) ? ligadas.filter((x) => x !== ref) : [...ligadas, ref];
+    if (await gravar({ campanhas: novas })) toast.success(ligadas.includes(ref) ? "Campanha desligada deste projeto" : "Campanha ligada a este projeto");
+  };
   const alternar = async (ref: string) => {
     const novas = marcadas.includes(ref) ? marcadas.filter((x) => x !== ref) : [...marcadas, ref];
     if (await gravar({ contas: novas })) toast.success(marcadas.includes(ref) ? "Conta desligada deste projeto" : "Conta ligada. Abra Tráfego e criativos para puxar os dados.");
@@ -165,6 +178,26 @@ export function GerenciadorDoProjeto({ clienteId, ficha, aoMudar }: { clienteId:
           ))}
         </ul>
       </div>
+      {campanhas.length > 0 && (
+        <div className="mt-4 text-sm">
+          <span className="mb-1 block text-muted-foreground">Campanhas deste projeto</span>
+          <p className="mb-2 text-xs text-muted-foreground">As que têm a sigla no nome entram sozinhas. As outras você pode ligar à mão, sem mudar o nome na Meta.</p>
+          <ul className="space-y-1.5">
+            {campanhas.map((c) => {
+              const auto = temSigla(c.nome, ficha.sigla);
+              return (
+                <li key={c.campanha_ref}>
+                  <label className={`flex items-center gap-2 rounded-lg border border-border px-3 py-2 ${auto ? "opacity-70" : "cursor-pointer hover:bg-muted/40"}`}>
+                    <input type="checkbox" checked={auto || ligadas.includes(c.campanha_ref)} disabled={auto} onChange={() => void alternarCampanha(c.campanha_ref)} />
+                    <span className="flex-1">{c.nome}</span>
+                    <span className="text-xs text-muted-foreground">{auto ? `pela sigla ${etiqueta(ficha.sigla!)}` : ligadas.includes(c.campanha_ref) ? "ligada à mão" : c.status === "ativa" ? "ativa" : (c.status ?? "")}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

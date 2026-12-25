@@ -91,7 +91,7 @@ export default function OperacaoLowTicket() {
       const campanhas = ((camp.data ?? []) as { campanha_ref: string; nome: string; conta: string }[]).map((x) => ({ ref: x.campanha_ref, nome: x.nome, conta: x.conta }));
       const { de, ate } = intervalo(periodo, hoje);
       // projetos com sigla: só o gasto das campanhas com [sigla] no nome; sem sigla: o gasto inteiro das contas do projeto (como era)
-      const comSigla = clientes.filter((c) => limparSigla(c.operacao_info?.sigla)).map((c) => ({ id: c.id, sigla: c.operacao_info!.sigla!, contas: contasDe.get(c.id) ?? [] }));
+      const comSigla = clientes.filter((c) => limparSigla(c.operacao_info?.sigla) || c.operacao_info?.campanhas?.length).map((c) => ({ id: c.id, sigla: c.operacao_info?.sigla ?? "", contas: contasDe.get(c.id) ?? [], ligadas: c.operacao_info?.campanhas ?? [] }));
       const g = gastoPorSigla(comSigla, campanhas, insights, de, ate);
       const gastoDo = (id: string): InsightDia[] => {
         const sig = g.porProjeto.get(id);
@@ -105,9 +105,10 @@ export default function OperacaoLowTicket() {
       for (const c of clientes) resumos.set(c.id, resumirProjeto({ id: c.id, vendas: vendasPor.get(c.id) ?? [], gastoCampanhas: gastoDo(c.id), custos: custoPor.get(c.id) ?? null }, de, ate));
       const aviso = (c: typeof clientes[number]): string | null => {
         const sig = limparSigla(c.operacao_info?.sigla);
+        if (!sig && c.operacao_info?.campanhas?.length) return (contasDe.get(c.id) ?? []).length ? null : "Campanha ligada, mas nenhuma conta escolhida";
         if (!sig) return (contasDe.get(c.id) ?? []).length ? null : "Sem sigla nem conta de anúncios";
         if (!(contasDe.get(c.id) ?? []).length) return `Sigla ${etiqueta(sig)}, mas nenhuma conta escolhida`;
-        return g.porProjeto.get(c.id)?.campanhas ? null : `Nenhuma campanha com ${etiqueta(sig)} no nome`;
+        return g.porProjeto.get(c.id)?.campanhas ? null : `Nenhuma campanha com ${etiqueta(sig)} no nome (ou ligada à mão)`;
       };
       const velhas = todasContas.filter((x) => refs.includes(x.conta_ref) && (!x.sincronizada_em || Date.now() - Date.parse(x.sincronizada_em) > MIN_SYNC * 60_000)).map((x) => ({ conta_ref: x.conta_ref, sincronizada_em: x.sincronizada_em }));
       setDados({
@@ -259,7 +260,7 @@ export default function OperacaoLowTicket() {
                       <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
                       <GerenciadorDoProjeto clienteId={proj.id} ficha={proj.ficha} aoMudar={() => void ler()} />
                     </div>
-                  : <TrafegoProjeto key={`${aberto}|${proj.ficha.sigla ?? ""}|${proj.contas.join(",")}`} clienteId={aberto} sigla={limparSigla(proj.ficha.sigla) || undefined} contasRefs={proj.contas} />}
+                  : <TrafegoProjeto key={`${aberto}|${proj.ficha.sigla ?? ""}|${proj.contas.join(",")}|${(proj.ficha.campanhas ?? []).join(",")}`} clienteId={aberto} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} contasRefs={proj.contas} />}
               </section>
             );
           })()}
