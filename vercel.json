@@ -30,6 +30,10 @@
       "destination": "/leitura/index.html"
     },
     {
+      "source": "/upsell-insta-insights",
+      "destination": "/upsell-insta-insights/index.html"
+    },
+    {
       "source": "/upsell-instalivros",
       "destination": "/upsell-instalivros/index.html"
     },
