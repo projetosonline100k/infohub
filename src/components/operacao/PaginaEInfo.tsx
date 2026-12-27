@@ -45,13 +45,13 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-4">
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="rounded-xl border border-border bg-card p-4 md:p-5">
           <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <h3 className="text-lg font-semibold">{nome}</h3>
               <p className="text-sm text-muted-foreground">{produtos.length ? produtos.join(" · ") : "Sem produto ativo"}{ficha.preco ? ` · R$ ${ficha.preco}` : ""}</p>
             </div>
-            {!editando && <Button variant="outline" size="sm" onClick={() => setEditando(true)}><Pencil className="mr-1 h-3.5 w-3.5" />Editar ficha</Button>}
+            {!editando && <Button variant="outline" size="sm" className="shrink-0" onClick={() => setEditando(true)}><Pencil className="mr-1 h-3.5 w-3.5" />Editar</Button>}
           </div>
 
           {editando ? (
@@ -67,7 +67,7 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
           ) : (
             <dl className="space-y-3 text-sm">
               {([["Página de venda", ficha.pagina_url], ["Checkout", ficha.checkout_url]] as const).map(([rot, url]) => (
-                <div key={rot} className="flex items-center justify-between gap-3">
+                <div key={rot} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <dt className="text-muted-foreground">{rot}</dt>
                   <dd className="flex min-w-0 items-center gap-1">
                     {url ? <>
@@ -86,7 +86,7 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
         </div>
 
         {r && (
-          <div className="rounded-xl border border-border bg-card p-5">
+          <div className="rounded-xl border border-border bg-card p-4 md:p-5">
             <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">No período escolhido</h4>
             <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
               {([["Vendas aprovadas", String(r.aprovadas)], ["Faturamento", brl(r.faturamento)], ["Ticket médio", brl(r.ticketMedio)], ["Pendentes", String(r.pendentes)], ["Canceladas", String(r.canceladas)], ["Taxa de aprovação", r.taxaAprovacao === null ? "—" : `${Math.round(r.taxaAprovacao * 100)}%`]] as const).map(([rot, v]) => (
@@ -103,7 +103,7 @@ export function PaginaEInfo({ clienteId, nome, produtos, ficha, resumo, aoSalvar
           {http(ficha.pagina_url) && <button className="flex items-center gap-1 text-xs text-primary hover:underline" onClick={() => abrirLinkExterno(ficha.pagina_url!)}>Abrir<ExternalLink className="h-3 w-3" /></button>}
         </div>
         {http(ficha.pagina_url)
-          ? <iframe key={ficha.pagina_url} src={ficha.pagina_url} title={`Página de ${nome}`} loading="lazy" className="h-[640px] w-full rounded-lg border border-border bg-white" />
+          ? <iframe key={ficha.pagina_url} src={ficha.pagina_url} title={`Página de ${nome}`} loading="lazy" className="h-[480px] w-full rounded-lg md:h-[640px] border border-border bg-white" />
           : <div className="flex h-60 items-center justify-center rounded-lg border border-dashed border-border px-6 text-center text-sm text-muted-foreground">Cole o endereço da página de venda em "Editar ficha" para ver ela aqui.</div>}
       </div>
     </div>

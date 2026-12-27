@@ -4,9 +4,9 @@ import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { GlobalSearchCommand } from "@/components/layout/GlobalSearchCommand";
-import { Assistant } from "@/components/assistant/Assistant";
 import { DesktopUpdateBanner } from "@/components/DesktopUpdateBanner";
 import { isDesktop } from "@/lib/platform";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { abrirJanelaAgenda, abrirJanelaNotas } from "@/lib/desktop/window";
 import { onMainNavigate, emitClienteAtualMudou } from "@/lib/desktop/events";
 import { useWorkspaceTabs, WorkspaceTabs } from "@/components/workspace/WorkspaceTabs";
@@ -28,6 +28,7 @@ import { SinoImplementacoes } from "@/components/layout/SinoImplementacoes";
 // DesktopUpdateBanner, o Assistant flutuante e a ponte onMainNavigate
 // (Tauri) continuam exatamente como estavam — só o chrome visual mudou.
 export const DashboardLayout = () => {
+  const isMobile = useIsMobile();
   const location = useLocation();
   const navigate = useNavigate();
   // O layout fica fora das rotas de página, então lê o id direto do caminho.
@@ -171,7 +172,7 @@ export const DashboardLayout = () => {
       </SidebarProvider>
 
       <GlobalSearchCommand open={buscaAberta} onOpenChange={setBuscaAberta} />
-      <EquipeGlobal clienteDaTela={clienteRotaId} />
+      {!isMobile && <EquipeGlobal clienteDaTela={clienteRotaId} />}
       <OrbeVivo />
       <AgenteOrbeNativa />
       <SomDeVenda />
@@ -184,7 +185,6 @@ export const DashboardLayout = () => {
           página autenticada (este layout envolve todas as rotas protegidas).
           No desktop esconde aqui: a janela nativa `jarvis` (ver
           src/pages/JarvisWindow.tsx) já cobre esse papel, sem duplicar. */}
-      {!isDesktop() && <Assistant />}
     </div>
   );
 };

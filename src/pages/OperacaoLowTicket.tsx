@@ -210,19 +210,19 @@ export default function OperacaoLowTicket() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Operação low ticket</h1>
-          <p className="text-sm text-muted-foreground">Os produtos de ticket baixo juntos: faturamento, gasto, lucro e tráfego de cada um.</p>
+          <h1 className="text-xl font-bold md:text-2xl">Operação low ticket</h1>
+          <p className="text-xs text-muted-foreground md:text-sm">Os produtos de ticket baixo juntos: faturamento, gasto, lucro e tráfego de cada um.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border p-0.5">
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 rounded-lg border border-border p-0.5 md:flex-none">
             {PERIODOS.map((p) => (
-              <button key={p.id} onClick={() => setPeriodo(p.id)} className={cn("rounded-md px-3 py-1.5 text-sm transition-colors", periodo === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{p.r}</button>
+              <button key={p.id} onClick={() => setPeriodo(p.id)} className={cn("flex-1 whitespace-nowrap rounded-md px-1.5 py-2 text-sm transition-colors md:flex-none md:px-3 md:py-1.5", periodo === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{p.r}</button>
             ))}
           </div>
           <Button variant="outline" size="icon" onClick={() => void ler()} disabled={carregando} aria-label="Atualizar">{carregando || sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button>
-          <Button onClick={() => void abrirAdicionar()}><Plus className="mr-1 h-4 w-4" />Adicionar projeto</Button>
+          <Button onClick={() => void abrirAdicionar()} aria-label="Adicionar projeto" className="shrink-0 px-3"><Plus className="h-4 w-4 md:mr-1" /><span className="hidden md:inline">Adicionar projeto</span></Button>
         </div>
       </div>
 
@@ -262,7 +262,27 @@ export default function OperacaoLowTicket() {
             </>
           )}
 
-          {visiveis.length > 0 && <div className="overflow-x-auto rounded-xl border border-border">
+          {visiveis.length > 0 && <div className="space-y-2 md:hidden">
+            {lista.map(({ p, x }) => (
+              <button key={p.id} type="button" onClick={() => { setAberto(p.id); setTimeout(() => document.getElementById("operacao-detalhe")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+                className={cn("w-full rounded-xl border border-border p-3 text-left transition-colors", aberto === p.id ? "border-primary bg-primary/5" : "bg-card")}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 font-semibold"><i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: coresPor[p.id] }} /><span className="truncate">{p.nome}</span></span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", SITUACAO[x.situacao].cls)}>{SITUACAO[x.situacao].r}</span>
+                </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-2 text-sm">
+                  <div><p className="text-[10px] uppercase text-muted-foreground">Faturamento</p><p className="font-semibold tabular-nums">{brl(x.r.faturamento)}</p></div>
+                  <div><p className="text-[10px] uppercase text-muted-foreground">Lucro</p><p className={cn("font-bold tabular-nums", verde(x.r.lucro))}>{brl(x.r.lucro)}</p></div>
+                  <div><p className="text-[10px] uppercase text-muted-foreground">ROAS</p><p className="font-semibold tabular-nums">{x.r.roas === null ? "—" : `${nf(x.r.roas, 2)}x`}</p></div>
+                  <div><p className="text-[10px] uppercase text-muted-foreground">Vendas</p><p className="font-semibold tabular-nums">{x.r.aprovadas}</p></div>
+                  <div><p className="text-[10px] uppercase text-muted-foreground">Gasto</p><p className="font-semibold tabular-nums">{brl(x.r.gasto)}</p></div>
+                  <div><p className="text-[10px] uppercase text-muted-foreground">CPA</p><p className="font-semibold tabular-nums">{brl(x.r.cpa)}</p></div>
+                </div>
+                {p.aviso && <p className="mt-2 text-xs text-status-warning">{p.aviso}</p>}
+              </button>
+            ))}
+          </div>}
+          {visiveis.length > 0 && <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
             <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -302,12 +322,12 @@ export default function OperacaoLowTicket() {
             const proj = visiveis.find((p) => p.id === aberto);
             if (!proj) return null;
             return (
-              <section className="space-y-4">
+              <section id="operacao-detalhe" className="scroll-mt-3 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-lg font-semibold">{proj.nome}</h2>
                   <Button variant="outline" size="sm" onClick={() => navigate(`/clientes/${aberto}`)}>Abrir projeto<ArrowUpRight className="ml-1 h-4 w-4" /></Button>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&>*]:shrink-0">
                   {visiveis.map((p) => (
                     <button key={p.id} onClick={() => setAberto(p.id)} className={cn("rounded-full border px-3 py-1 text-sm", aberto === p.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{p.nome}</button>
                   ))}

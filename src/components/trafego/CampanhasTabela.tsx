@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownUp, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
 import { METRICA, METRICAS, colunasValidas, incluirNova, somarBase, type GrupoMetrica, type Metrica } from "@/lib/trafego/metricas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -101,14 +102,14 @@ function SeloNovas({ novas, m, marcar }: { novas: VendaNova[]; m: (v: number | n
 
 const hojeBr = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 /** Linha miúda sob a verba: "↑ de R$ 10 · antes ROAS 1,98x · ROI 98%" da última mudança de verba (até 14 dias atrás). */
-function ResumoVerba({ mud, dias, m }: { mud: Mudanca | undefined; dias: DiaHistorico[] | undefined; m: (v: number | null) => string }) {
+function ResumoVerba({ mud, dias, m, largo }: { mud: Mudanca | undefined; dias: DiaHistorico[] | undefined; m: (v: number | null) => string; largo?: boolean }) {
   if (!mud?.verba || Date.now() - Date.parse(mud.quando) > 14 * 86_400_000) return null;
   const { antes, depois } = antesDepoisVerba(dias, mud.quando, hojeBr());
   const foto = fotoDe(mud.verba.foto);
   const subiu = mud.verba.de != null ? mud.verba.para > mud.verba.de : null;
   const quando = new Date(mud.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   return (
-    <span className="mt-1 block max-w-[190px] text-right text-[11px] leading-tight text-amber-200/90" title={`Verba ${mud.verba.de != null ? m(mud.verba.de) : "?"} → ${m(mud.verba.para)} em ${quando}. Antes = até 7 dias completos antes da mudança; o dia da mudança fica de fora.`}>
+    <span className={cn("mt-1 block text-[11px] leading-tight text-amber-200/90", largo ? "text-left" : "max-w-[190px] text-right")} title={`Verba ${mud.verba.de != null ? m(mud.verba.de) : "?"} → ${m(mud.verba.para)} em ${quando}. Antes = até 7 dias completos antes da mudança; o dia da mudança fica de fora.`}>
       {subiu == null ? "Verba mudou" : subiu ? "↑ subiu" : "↓ baixou"}{mud.verba.de != null ? ` de ${m(mud.verba.de)}` : ""} · {quando}
       {foto && <span className="block text-white/75" title={`Números do período ${foto.de === foto.ate ? foto.de : `${foto.de} a ${foto.ate}`} no momento da mudança${foto.dados_em ? `, com dados da Meta de ${new Date(foto.dados_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}.`}>
         nessa hora: lucro {m(foto.lucro)} · ROAS {xr(foto.roas)} · ROI {pr(foto.roi)}
@@ -244,6 +245,8 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   const [editando, setEditando] = useState<string | null>(null);
   const [verParados, setVerParados] = useState(false);
   const [valorVerba, setValorVerba] = useState("");
+  const mobile = useIsMobile();
+  const [detalhe7, setDetalhe7] = useState<string | null>(null);
   const m = (v: number | null) => brl(v, moeda);
 
   const nomeDe = useMemo(() => {
@@ -320,8 +323,8 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
   return (
     <div className="space-y-4">
       {/* Barra de filtros */}
-      <section className={cn(caixa, "space-y-4 p-4")}>
-        <div className="flex flex-wrap items-center gap-3">
+      <section className={cn(caixa, "space-y-3 p-3 sm:space-y-4 sm:p-4")}>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {naoTrackeadas > 0 && (
             <span className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-1.5 text-sm font-bold text-black" title={`${semOrigem} sem UTM e ${naoIdent} com UTM que não bate com nenhum anúncio (ou com nome repetido). Venda fechada por link do WhatsApp herda a origem do comprador e não entra aqui.`}>
               <AlertTriangle className="h-4 w-4" />{naoTrackeadas} {naoTrackeadas === 1 ? "venda não trackeada" : "vendas não trackeadas"}
@@ -329,8 +332,8 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
           <span className="ml-auto text-sm text-white/60">{haQuanto(sincronizadaEm)}</span>
           <SeletorColunas colunas={colunas} setColunas={setColunas} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="space-y-1.5 text-sm text-white/80">Nome {nivel === "campanha" ? "da campanha" : nivel === "conjunto" ? "do conjunto" : "do anúncio"}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <label className="col-span-2 space-y-1.5 text-sm text-white/80 lg:col-span-1">Nome {nivel === "campanha" ? "da campanha" : nivel === "conjunto" ? "do conjunto" : "do anúncio"}
             <span className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Filtrar por nome" className={cn(seletor, "pl-9")} /></span>
           </label>
           <label className="space-y-1.5 text-sm text-white/80">Status
@@ -352,18 +355,86 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
       </div>
 
       {/* Abas de nível */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
         {NIVEIS.map((n) => {
           const qtd = n.id === "conjunto" ? selCamp.size : n.id === "anuncio" ? selConj.size || selCamp.size : 0;
           return (
-            <button key={n.id} type="button" onClick={() => setNivel(n.id)} className={cn("flex items-center gap-3 rounded-t-2xl border border-b-[3px] px-5 py-3 text-left text-base font-semibold", nivel === n.id ? "border-white/15 border-b-sky-400 bg-[#12203a] text-sky-300" : "border-white/10 border-b-transparent bg-[#0e1626] text-white/80 hover:bg-[#13203a]")}>
-              {n.icone}{n.r}{n.id !== "campanha" && qtd > 0 && <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-xs text-sky-200">{qtd} selecionad{qtd === 1 ? "o" : "os"}</span>}
+            <button key={n.id} type="button" onClick={() => setNivel(n.id)} className={cn("flex items-center justify-center gap-2 rounded-t-2xl border border-b-[3px] px-2 py-3 text-center text-sm font-semibold sm:justify-start sm:gap-3 sm:px-5 sm:text-left sm:text-base [&>svg]:hidden sm:[&>svg]:block", nivel === n.id ? "border-white/15 border-b-sky-400 bg-[#12203a] text-sky-300" : "border-white/10 border-b-transparent bg-[#0e1626] text-white/80 hover:bg-[#13203a]")}>
+              {n.icone}{n.r}{n.id !== "campanha" && qtd > 0 && <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-xs text-sky-200"><span className="sm:hidden">{qtd}</span><span className="hidden sm:inline">{qtd} selecionad{qtd === 1 ? "o" : "os"}</span></span>}
             </button>);
         })}
       </div>
       {filtrosAtivos && <p className="-mt-2 text-xs text-white/50">Mostrando só o que pertence ao que você marcou. <button type="button" className="text-sky-300 underline" onClick={() => { setSelCamp(new Set()); setSelConj(new Set()); }}>Limpar seleção</button></p>}
 
-      {/* Tabela */}
+      {/* Celular: um cartão por linha, com liga/pausa, números e verba com atalhos (+10%, +20%…) */}
+      {mobile ? (
+        <section className="space-y-3">
+          {linhas.length === 0 && <p className={cn(caixa, "p-8 text-center text-sm text-white/50")}>Nada aqui com esses filtros.</p>}
+          {linhas.map((l) => {
+            const ativo = statusDe(l) === "ACTIVE", chaveL = `${l.nivel}:${l.ref}`;
+            const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
+            const mini = nivel === "anuncio" ? miniaturas[l.ref] : null;
+            const roi = METRICA.roi.valor(l);
+            const a = automacaoDe?.(l);
+            const cor = (v: number | null) => (v == null ? "text-white/40" : v < 0 ? "text-rose-400" : v > 0 ? "text-emerald-300" : "text-white/70");
+            const stat = (rot: ReactNode, valor: ReactNode, cls?: string) => (
+              <div className="min-w-0 rounded-lg bg-white/[0.05] px-2 py-1.5"><p className="text-[10px] uppercase tracking-wide text-white/45">{rot}</p><p className={cn("truncate text-sm font-bold tabular-nums", cls)}>{valor}</p></div>);
+            const novoValor = Number(valorVerba.replace(",", "."));
+            return (
+              <article key={l.chave} className={cn(caixa, "space-y-3 p-3.5", !ativo && "opacity-80")}>
+                <div className="flex items-start gap-3">
+                  <button type="button" role="switch" aria-checked={ativo} aria-label={ativo ? `Pausar ${l.nome}` : `Ligar ${l.nome}`} onClick={() => void mudarStatus(l, !ativo)} className={cn("relative mt-0.5 h-8 w-14 shrink-0 rounded-full transition", ativo ? "bg-sky-500" : "bg-white/20")}>
+                    <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all", ativo ? "left-7" : "left-1")} />
+                  </button>
+                  {mini && <img src={mini} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-3 break-words text-sm font-semibold leading-snug">{l.nome}</p>
+                    {pai && <p className="truncate text-xs text-white/45">{pai}</p>}
+                    {a && (a.rodando || a.proxima) && <p className="mt-0.5 text-xs text-white/55">{a.rodando}{a.rodando && a.proxima && " · "}{a.proxima && <span className={a.tom === "ok" ? "text-emerald-300" : a.tom === "espera" ? "text-amber-200" : ""}>🤖 {a.proxima}</span>}</p>}
+                  </div>
+                  {sel && <input type="checkbox" checked={sel.has(l.ref)} onChange={() => marcar(l.ref)} className="mt-1 h-5 w-5 shrink-0 accent-sky-500" aria-label={`Marcar ${l.nome}`} />}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {stat("Gasto", m(l.gasto))}
+                  {stat("Vendas", <>{nf(l.vendas)}<SeloNovas novas={(vendasDaLinha.get(chaveL) ?? []).filter(ehNova)} m={m} marcar={marcarVistas} /></>)}
+                  {stat("Lucro", m(l.lucro), cor(l.lucro))}
+                  {stat("ROAS", l.roas == null ? "—" : `${nf(l.roas, 2)}x`, l.roas != null && l.roas >= 1 ? "text-emerald-300" : l.roas != null ? "text-rose-400" : "text-white/40")}
+                  {stat("ROI", roi == null ? "—" : `${nf(roi * 100, 0)}%`, cor(roi))}
+                  {stat("CPA", l.custoPorVenda == null ? "—" : m(l.custoPorVenda))}
+                </div>
+                {nivel !== "anuncio" && (
+                  <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    {l.orcamento == null ? <p className="text-sm text-white/45">Verba: N/A (fica no conjunto)</p>
+                      : editando === l.chave ? (
+                        <div className="space-y-2.5">
+                          <p className="text-xs text-white/60">Verba diária de agora: <b className="text-white">{m(l.orcamento)}</b></p>
+                          <div className="flex items-center gap-2"><span className="text-sm text-white/60">R$</span><input autoFocus inputMode="decimal" value={valorVerba} onChange={(e) => setValorVerba(e.target.value)} className="h-12 min-w-0 flex-1 rounded-xl border border-white/20 bg-black/40 px-3 text-right text-lg font-bold tabular-nums" /></div>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {[-0.2, 0.1, 0.2, 0.3, 0.5].map((pc) => (
+                              <button key={pc} type="button" onClick={() => setValorVerba(String(Math.max(6, Math.round((l.orcamento ?? 0) * (1 + pc)))))} className={cn("rounded-lg py-2.5 text-xs font-bold", pc < 0 ? "bg-rose-500/20 text-rose-200" : "bg-emerald-500/20 text-emerald-200")}>{pc > 0 ? "+" : "−"}{Math.abs(pc * 100)}%</button>))}
+                          </div>
+                          {Number.isFinite(novoValor) && novoValor > 0 && l.orcamento > 0 && <p className="text-center text-xs text-white/60">Fica {m(novoValor)}/dia ({novoValor >= l.orcamento ? "+" : "−"}{nf(Math.abs((novoValor / l.orcamento - 1) * 100), 0)}%)</p>}
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => void salvarVerba(l)} className="h-11 flex-1 rounded-xl bg-sky-500 text-sm font-bold">Salvar verba</button>
+                            <button type="button" onClick={() => setEditando(null)} className="h-11 rounded-xl bg-white/10 px-4 text-sm">Cancelar</button>
+                          </div>
+                        </div>)
+                      : (
+                        <button type="button" onClick={() => { setValorVerba(String(l.orcamento ?? "")); setEditando(l.chave); }} className="flex w-full items-center justify-between gap-3 text-left">
+                          <span><span className="block text-[10px] uppercase tracking-wide text-white/45">Verba diária</span><span className="text-lg font-extrabold tabular-nums">{m(l.orcamento)}</span></span>
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/20 px-3 py-2 text-sm font-semibold text-sky-200"><Pencil className="h-3.5 w-3.5" />Mudar verba</span>
+                        </button>)}
+                    <ResumoVerba largo mud={(mudancas.get(chaveL) ?? []).find((x) => x.acao === "verba")} dias={historicoLongo.get(chaveL)} m={m} />
+                  </div>)}
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <button type="button" onClick={() => setDetalhe7((d) => (d === chaveL ? null : chaveL))} className="rounded-lg bg-white/10 px-3 py-2 font-medium">{detalhe7 === chaveL ? "Esconder 7 dias" : "Ver 7 dias e histórico"}</button>
+                  {nivel !== "anuncio" && <button type="button" onClick={() => { if (nivel === "campanha") { setSelCamp(new Set([l.ref])); setSelConj(new Set()); setNivel("conjunto"); } else { setSelConj(new Set([l.ref])); setNivel("anuncio"); } window.scrollTo?.({ top: 0 }); }} className="rounded-lg bg-white/10 px-3 py-2 font-medium">{nivel === "campanha" ? "Ver conjuntos ›" : "Ver anúncios ›"}</button>}
+                </div>
+                {detalhe7 === chaveL && <div className="rounded-xl border border-white/10 bg-[#0c1320] p-3"><Ultimos7 nome={l.nome} dias={historico.get(chaveL)} longo={historicoLongo.get(chaveL)} m={m} mudancas={mudancas.get(chaveL)} /></div>}
+              </article>);
+          })}
+        </section>
+      ) : (
       <section className={cn(caixa, "overflow-x-auto")}>
         <table className="w-full min-w-[1250px] text-sm">
           <thead className="bg-[#14213a]"><tr>
@@ -427,6 +498,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
             </tr></tfoot>)}
         </table>
       </section>
+      )}
       {(filtradas.escondidos > 0 || verParados) && (
         <button type="button" onClick={() => setVerParados((v) => !v)} className="text-xs text-sky-300 underline">{verParados ? "Esconder os pausados sem movimento" : `Mostrar ${filtradas.escondidos} pausado(s) sem gasto nem venda no período`}</button>)}
       {naoTrackeadas > 0 && (
