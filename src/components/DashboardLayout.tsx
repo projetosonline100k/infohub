@@ -7,6 +7,7 @@ import { GlobalSearchCommand } from "@/components/layout/GlobalSearchCommand";
 import { DesktopUpdateBanner } from "@/components/DesktopUpdateBanner";
 import { isDesktop } from "@/lib/platform";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { BarraMobile } from "@/components/layout/BarraMobile";
 import { abrirJanelaAgenda, abrirJanelaNotas } from "@/lib/desktop/window";
 import { onMainNavigate, emitClienteAtualMudou } from "@/lib/desktop/events";
 import { useWorkspaceTabs, WorkspaceTabs } from "@/components/workspace/WorkspaceTabs";
@@ -148,7 +149,8 @@ export const DashboardLayout = () => {
 
   return (
     <div data-sem-rolagem="" className="flex h-svh w-full flex-col overflow-hidden">
-      <WorkspaceTabs onNavigate={navigate} />
+      {/* No celular as guias ficam montadas (as páginas dependem delas) mas escondidas: a BarraMobile faz o papel. */}
+      <div className={isMobile ? "hidden" : "contents"}><WorkspaceTabs onNavigate={navigate} /></div>
       <AtalhoWhatsapp clienteId={clienteRotaId} />
       {/* --painel-direita: o chat do documento (⌘I) aberto à direita encolhe só a área abaixo das guias. */}
       <SidebarProvider data-sem-rolagem="" className="min-h-0 min-w-0 flex-1 pr-[var(--painel-direita,0px)]">
@@ -162,6 +164,7 @@ export const DashboardLayout = () => {
           <SidebarInset data-sem-rolagem="" className="min-h-0 min-w-0">
             {/* 09/11 (Davi: "espaço desnecessário"): a barra de busca/sino/tema/conta saiu; o que importava foi para o rodapé da lateral e a busca segue no ⌘K. */}
             <DesktopUpdateBanner />
+            {isMobile && <BarraMobile onAbrirBusca={() => setBuscaAberta(true)} />}
             {/* Quem rola é cada guia (ou cada metade, com a tela dividida) —
                 ver WorkspacePages. */}
             <main data-sem-rolagem="" className="min-h-0 flex-1 overflow-hidden">
