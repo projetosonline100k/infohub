@@ -36,7 +36,7 @@ export interface Mudanca { quando: string; acao: string; texto: string; verba?: 
 /** ROAS e ROI (mesma conta da tabela: líquido ÷ gasto; (líquido − gasto) ÷ gasto) de um grupo de dias. */
 function leitura(dias: DiaHistorico[]) {
   const t = dias.reduce((a, d) => ({ gasto: a.gasto + d.gasto, liquido: a.liquido + d.liquido, vendas: a.vendas + d.vendas }), { gasto: 0, liquido: 0, vendas: 0 });
-  return { ...t, n: dias.length, roas: t.gasto > 0 ? t.liquido / t.gasto : null, roi: t.gasto > 0 ? (t.liquido - t.gasto) / t.gasto : null };
+  return { ...t, lucro: t.liquido - t.gasto, n: dias.length, roas: t.gasto > 0 ? t.liquido / t.gasto : null, roi: t.gasto > 0 ? (t.liquido - t.gasto) / t.gasto : null };
 }
 /** Antes = até 7 dias COMPLETOS antes do dia da mudança com gasto; depois = dias completos depois dela. O dia da mudança fica de fora (metade rodou com cada verba). */
 function antesDepoisVerba(dias: DiaHistorico[] | undefined, quando: string, hoje: string) {
@@ -114,8 +114,9 @@ function ResumoVerba({ mud, dias, m, largo }: { mud: Mudanca | undefined; dias: 
       {foto && <span className="block text-white/75" title={`Números do período ${foto.de === foto.ate ? foto.de : `${foto.de} a ${foto.ate}`} no momento da mudança${foto.dados_em ? `, com dados da Meta de ${new Date(foto.dados_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}.`}>
         nessa hora: lucro {m(foto.lucro)} · ROAS {xr(foto.roas)} · ROI {pr(foto.roi)}
         <span className="block text-white/45">{foto.vendas ?? 0} {foto.vendas === 1 ? "venda" : "vendas"} · gasto {m(foto.gasto)}{foto.dados_em ? ` · dados das ${new Date(foto.dados_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}</span></span>}
-      {(!foto || antes.n > 0) && <span className="block text-white/55">{foto ? "7 dias antes" : "antes"}: ROAS {xr(antes.roas)} · ROI {pr(antes.roi)}</span>}
-      {depois.n > 0 && <span className="block text-white/80">depois: ROAS {xr(depois.roas)} · ROI {pr(depois.roi)}</span>}
+      {(!foto || antes.n > 0) && <span className="block text-white/55">{foto ? "7 dias antes" : "antes"}: {antes.n > 0 ? `lucro ${m(antes.lucro)} · ` : ""}ROAS {xr(antes.roas)} · ROI {pr(antes.roi)}</span>}
+      {!foto && <span className="block text-white/40">sem o lucro da hora: a verba foi mudada antes deste registro existir (as próximas mudanças guardam)</span>}
+      {depois.n > 0 && <span className="block text-white/80">depois: lucro {m(depois.lucro)} · ROAS {xr(depois.roas)} · ROI {pr(depois.roi)}</span>}
     </span>
   );
 }
