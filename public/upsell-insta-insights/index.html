@@ -18,8 +18,23 @@ li{margin:8px 0}
 .price{font-size:44px;font-weight:900;color:#fff;margin:6px 0 0}
 .price small{font-size:18px;font-weight:600;color:#b9b4cf}
 .note{font-size:14px;color:#b9b4cf;margin-top:14px}
-.msg{margin:10px 0 22px;padding:16px;text-align:left;background:#0b3d2e;border-radius:4px 14px 14px 14px;font-size:17px;color:#eafff5}
-.msg p{color:inherit;margin:0 0 8px}.msg p:last-child{margin:0}
+.wa{margin:12px 0 6px;border-radius:18px;overflow:hidden;border:1px solid #223038;text-align:left;background:#0b141a}
+.wa-top{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#202c33;line-height:1.2}
+.wa-top small{display:block;color:#8696a0;font-size:12px}
+.wa-avatar{width:36px;height:36px;border-radius:50%;background:#6d4aff;display:grid;place-items:center;font-weight:900;font-size:14px}
+.wa-chat{padding:14px 12px}
+.bubble{background:#202c33;border-radius:4px 14px 14px 14px;padding:8px 10px;margin-bottom:8px;max-width:92%;font-size:15px;line-height:1.45}
+.bubble p{margin:6px 0 0;color:#e9edef}
+.bubble time{display:block;text-align:right;color:#8696a0;font-size:11px}
+.cover{height:230px;border-radius:10px;background:linear-gradient(160deg,#f7f1e3,#e9dcc0);color:#2a2118;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.c-title{font:900 34px/1.1 Georgia,serif;text-align:center}
+.c-dot{width:44px;height:6px;border-radius:9px;background:#c4622d}
+.c-author{font-size:14px;letter-spacing:.12em;text-transform:uppercase}
+.audio{display:flex;align-items:center;gap:10px;padding:4px 0}
+.play{flex:none;width:0;height:0;border-left:15px solid #e9edef;border-top:10px solid transparent;border-bottom:10px solid transparent}
+.wave{flex:1;display:flex;align-items:center;justify-content:space-between;height:28px}
+.wave i{width:3px;border-radius:3px;background:#8696a0}
+.meta{display:flex;justify-content:space-between;color:#8696a0;font-size:11px;padding-left:25px}
 .label{font-weight:800;color:#fff;margin:22px 0 0}
 s{color:#b9b4cf}
 .off{color:#4ade80;font-weight:800}
@@ -31,31 +46,47 @@ cakto-upsell-reject::part(button){color:#b9b4cf}
 <main>
   <span class="tag">Sua compra foi aprovada</span>
   <h1>Parabéns, você acaba de adquirir o Leitura Speed!</h1>
-  <p>Com ele você vai praticar:</p>
+  <p>Com ele você vai aprender:</p>
   <ul>
-    <li>⚡ <strong>Leitura mais rápida</strong></li>
-    <li>🎯 <strong>Foco</strong>, sem se perder na linha</li>
-    <li>🧠 <strong>Memória</strong> do que acabou de ler</li>
+    <li>⚡ A <strong>ler mais rápido</strong></li>
+    <li>🎯 A <strong>manter o foco</strong>, sem se perder na linha</li>
+    <li>🧠 A <strong>lembrar</strong> do que acabou de ler</li>
   </ul>
   <h2>E para completar a sua experiência, quero te apresentar o Insta Insights</h2>
-  <p>Todo dia chega no seu WhatsApp uma mensagem curta, para ler em 1 minuto, com:</p>
+  <p>Todo dia chega no seu WhatsApp um <strong>áudio curto</strong>, para ouvir em cerca de 1 minuto, com:</p>
   <ul>
-    <li>📖 <strong>De qual livro é</strong></li>
-    <li>💡 <strong>A principal ideia</strong>, em palavras simples</li>
+    <li>📖 A <strong>foto do livro</strong></li>
+    <li>🎧 O <strong>insight do dia</strong> em áudio</li>
+    <li>💡 A <strong>principal ideia</strong> escrita em uma frase</li>
     <li>✅ <strong>Uma ação</strong> para você fazer hoje</li>
   </ul>
-  <p class="label">Olha como chega:</p>
-  <div class="msg">
-    <p>📖 <em>Hábitos Atômicos</em>, James Clear</p>
-    <p>💡 Um hábito novo pega mais fácil quando começa pequeno: algo que dá para fazer em 2 minutos.</p>
-    <p>✅ Hoje: em vez de "vou ler um capítulo", abra o livro e leia uma página.</p>
-  </div>
-  <p><strong>Em um mês, são 30 lições</strong> para usar no trabalho, nos estudos e nas conversas.</p>
+  <p class="label">Olha como chega no seu WhatsApp:</p>
+  <figure class="wa" aria-label="Exemplo ilustrativo de mensagem do Insta Insights">
+    <div class="wa-top"><span class="wa-avatar">II</span><span><b>Insta Insights</b><small>grupo</small></span></div>
+    <div class="wa-chat">
+      <div class="bubble">
+        <div class="cover"><span class="c-title">Hábitos<br>Atômicos</span><span class="c-dot"></span><span class="c-author">James Clear</span></div>
+        <p><strong>📖 Hábitos Atômicos</strong><br>James Clear</p>
+        <time>07:00</time>
+      </div>
+      <div class="bubble">
+        <div class="audio"><span class="play"></span><span class="wave"><i style="height:6px"></i><i style="height:10px"></i><i style="height:16px"></i><i style="height:22px"></i><i style="height:14px"></i><i style="height:9px"></i><i style="height:18px"></i><i style="height:24px"></i><i style="height:20px"></i><i style="height:12px"></i><i style="height:8px"></i><i style="height:15px"></i><i style="height:21px"></i><i style="height:26px"></i><i style="height:17px"></i><i style="height:11px"></i><i style="height:7px"></i><i style="height:13px"></i><i style="height:19px"></i><i style="height:23px"></i><i style="height:15px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:10px"></i><i style="height:6px"></i><i style="height:14px"></i><i style="height:8px"></i></span></div>
+        <div class="meta"><span>1:02</span><time>07:00</time></div>
+      </div>
+      <div class="bubble">
+        <p>💡 <strong>Insight do dia:</strong> um hábito novo pega mais fácil quando começa pequeno.</p>
+        <p>✅ <strong>Hoje:</strong> abra um livro e leia só uma página.</p>
+        <time>07:00</time>
+      </div>
+    </div>
+  </figure>
+  <p class="note" style="margin:0 0 18px">Exemplo ilustrativo.</p>
+  <p><strong>Em um mês, são 30 áudios</strong> para usar no trabalho, nos estudos e nas conversas.</p>
   <p>O Insta Insights custa <s>R$ 27,90</s> por mês. Mas somente aqui, por você ter adquirido o Leitura Speed, você tem <span class="off">75,27% de desconto</span>:</p>
   <p class="price">R$ 6,90<small> por mês</small></p>
   <p class="note">Menos de 25 centavos por dia. Assinatura mensal, renovada automaticamente. Cancele quando quiser.</p>
   <cakto-upsell-buttons>
-    <cakto-upsell-accept bg-color="#15803d" text-color="#ffffff" upsell-accept-url="https://infopro-hub.vercel.app/upsell-instalivros" offer-id="woaserc" offer-type="upsell" upsell-reject-url="https://infopro-hub.vercel.app/upsell-instalivros">SIM, QUERO RECEBER AS LIÇÕES</cakto-upsell-accept>
+    <cakto-upsell-accept bg-color="#15803d" text-color="#ffffff" upsell-accept-url="https://infopro-hub.vercel.app/upsell-instalivros" offer-id="woaserc" offer-type="upsell" upsell-reject-url="https://infopro-hub.vercel.app/upsell-instalivros">SIM, QUERO RECEBER OS ÁUDIOS</cakto-upsell-accept>
     <cakto-upsell-reject upsell-reject-url="https://infopro-hub.vercel.app/upsell-instalivros">Não, obrigado</cakto-upsell-reject>
   </cakto-upsell-buttons>
 </main>
