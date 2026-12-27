@@ -4,35 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Seu pedido ainda não terminou</title>
+<title>Seu acesso ainda não foi concluído</title>
 <style>
-:root{--ink:#2a3550;--navy:#16264d;--blue:#0a68e0;--bg:#f2f6ff;--card:#fff;--muted:#5d6b8a;--line:#d6e0f5}
+:root{--ink:#f4f2fb;--navy:#fff;--bg:#0b0a14;--card:#16141f;--muted:#b9b4cf;--line:rgba(255,255,255,.13)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-.alert{background:var(--navy);color:#fff;text-align:center;font-weight:800;padding:12px 16px;font-size:15px}
-main{max-width:680px;margin:0 auto;padding:28px 18px 56px}
-h1{color:var(--navy);text-align:center;font-size:clamp(25px,6.4vw,36px);line-height:1.2;margin:0 0 22px}
+.barra{height:12px;margin:0 6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.barra i{display:block;height:100%;width:80%;border-radius:99px;background:repeating-linear-gradient(45deg,#22c55e 0 10px,#16a34a 10px 20px);background-size:28px 28px;animation:encher 1.8s ease-out,listras .9s linear infinite}
+.passo{text-align:center;margin:8px 0 0;font-size:13.5px;font-weight:700;color:#86efac}
+@keyframes encher{from{width:0}}
+@keyframes listras{to{background-position:28px 0}}
+@media(prefers-reduced-motion:reduce){.barra i{animation:none}}
+main{max-width:680px;margin:0 auto;padding:20px 18px 56px}
+h1{color:var(--navy);text-align:center;font-size:25px;line-height:1.22;margin:0 0 12px}
 h2{color:var(--navy);font-size:22px;line-height:1.25;margin:0 0 12px;text-align:center}
 .sub{text-align:center;color:var(--muted);margin:0 0 22px}
-.vsl{position:relative;width:100%;max-width:380px;aspect-ratio:9/16;margin:0 auto;border-radius:18px;overflow:hidden;background:#0d1830;user-select:none}
+.vsl{position:relative;width:100%;max-width:340px;aspect-ratio:9/16;margin:18px auto 0;border-radius:18px;overflow:hidden;background:#000;user-select:none}
 .vsl video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 #ouvir{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;border:0;background:transparent;color:#fff;cursor:pointer;font-family:inherit}
-#ouvir span{display:flex;width:100%;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border:2px solid rgba(255,255,255,.9);border-radius:10px;background:rgba(10,104,224,.9)}
+#ouvir span{display:flex;width:100%;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border:2px solid rgba(255,255,255,.9);border-radius:10px;background:rgba(224,98,63,.88)}
 #ouvir strong{font-size:17px;font-weight:800;line-height:1.25}
 #ouvir svg{width:56px;height:56px}
 #ouvir[hidden],#oferta[hidden]{display:none}
-.topo{position:absolute;left:0;right:0;top:0;height:6px;background:rgba(0,0,0,.35);pointer-events:none}
-.topo i{display:block;height:100%;width:0;background:#ffd23f}
+.topo{position:absolute;left:0;right:0;bottom:0;height:11px;background:rgba(0,0,0,.55);pointer-events:none}
+.topo i{display:block;height:100%;width:0;background:#ff3b30}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 20px;margin-top:22px}
 ul{list-style:none;margin:0;padding:0}
 li{padding:7px 0 7px 30px;position:relative}
-li::before{content:"✓";position:absolute;left:4px;color:#15803d;font-weight:900}
+li::before{content:"✓";position:absolute;left:4px;color:#86efac;font-weight:900}
 table{width:100%;border-collapse:collapse}
 td{padding:10px 0;border-bottom:1px solid var(--line)}
 td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
 .total td{border:0;font-size:24px;font-weight:900;color:var(--navy);padding-top:16px}
 .buy{margin-top:18px;text-align:center}
 cakto-upsell-accept,cakto-upsell-reject{display:block;text-align:center;margin-top:10px}
+cakto-upsell-reject::part(button){color:#b9b4cf}
 .reviews{margin-top:30px}
 .marquee{overflow:hidden;width:100vw;margin-left:calc(50% - 50vw);padding:4px 0}
 .track{display:flex;width:max-content;animation:slide 80s linear infinite}
@@ -47,9 +53,10 @@ blockquote.feature{width:auto;margin-top:14px}
 </style>
 </head>
 <body>
-<div class="alert">Não feche esta página: seu acesso está sendo preparado</div>
 <main>
-  <h1>Seu pedido ainda não terminou</h1>
+  <h1>Seu acesso ainda não foi concluído</h1>
+  <div class="barra" role="progressbar" aria-label="Etapas do seu acesso" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+  <p class="passo">Ainda falta um passo</p>
 
   <div class="vsl" id="vsl">
     <video id="v" muted loop autoplay playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback" poster="/upsell-instalivros/capa.jpg" src="/upsell-instalivros/video.mp4"></video>
@@ -118,8 +125,9 @@ blockquote.feature{width:auto;margin-top:14px}
     if(!ouvindo||v.ended){ouvindo=true;v.loop=false;v.muted=false;v.currentTime=0}
     bt.hidden=true;tocar();
   });
+  // Barra do vídeo: dispara no começo e desacelera, chegando ao fim junto com o vídeo.
+  (function barra(){var p=Math.min(1,v.currentTime/(v.duration||363.7));anda.style.width=(Math.pow(p,0.45)*100)+'%';requestAnimationFrame(barra)})();
   v.addEventListener('timeupdate',function(){
-    var p=Math.min(1,v.currentTime/(v.duration||363.7));anda.style.width=((1-Math.pow(1-p,2.2))*100)+'%';
     if(ouvindo&&v.currentTime>=OFERTA)mostrar(true);
   });
   v.addEventListener('pause',function(){if(ouvindo&&!v.ended)aviso('O vídeo pausou','Toque para continuar')});
