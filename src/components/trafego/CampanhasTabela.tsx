@@ -23,10 +23,36 @@ interface Props {
   vendasDaLinha: Map<string, VendaNova[]>;
   /** "nivel:ref" → mudanças feitas (liga/pausa/verba), mais nova primeiro. */
   mudancas: Map<string, Mudanca[]>;
+  /** "nivel:ref" → 21 dias até hoje (dia a dia), base do ROAS/ROI antes e depois da última mudança de verba. */
+  historicoLongo: Map<string, DiaHistorico[]>;
   /** Há quantos dias roda e quando a próxima automação entra (null = nada a mostrar). */
   automacaoDe?: (l: LinhaTrafego) => { rodando: string | null; proxima: string | null; detalhe: string | null; tom: "ok" | "espera" | "neutro" } | null;
 }
-export interface Mudanca { quando: string; acao: string; texto: string }
+/** Números da linha no instante em que a verba foi mudada (período que estava na tela). */
+export interface FotoVerba { gasto: number | null; faturamento: number | null; liquido: number | null; vendas: number | null; de: string; ate: string; dados_em: string }
+export interface Mudanca { quando: string; acao: string; texto: string; verba?: { de: number | null; para: number; foto?: FotoVerba } }
+
+/** ROAS e ROI (mesma conta da tabela: líquido ÷ gasto; (líquido − gasto) ÷ gasto) de um grupo de dias. */
+function leitura(dias: DiaHistorico[]) {
+  const t = dias.reduce((a, d) => ({ gasto: a.gasto + d.gasto, liquido: a.liquido + d.liquido, vendas: a.vendas + d.vendas }), { gasto: 0, liquido: 0, vendas: 0 });
+  return { ...t, n: dias.length, roas: t.gasto > 0 ? t.liquido / t.gasto : null, roi: t.gasto > 0 ? (t.liquido - t.gasto) / t.gasto : null };
+}
+/** Antes = até 7 dias COMPLETOS antes do dia da mudança com gasto; depois = dias completos depois dela. O dia da mudança fica de fora (metade rodou com cada verba). */
+function antesDepoisVerba(dias: DiaHistorico[] | undefined, quando: string, hoje: string) {
+  const dia = diaBr(quando);
+  const lista = dias ?? [];
+  const antes = leitura(lista.filter((d) => d.dia < dia && d.gasto > 0).slice(-7));
+  const depois = leitura(lista.filter((d) => d.dia > dia && d.dia < hoje && d.gasto > 0));
+  return { dia, antes, depois, diaCompleto: dia < hoje };
+}
+/** Lucro, ROAS e ROI a partir da foto guardada (mesma conta da tabela). */
+function fotoDe(f: FotoVerba | undefined) {
+  if (!f) return null;
+  const gasto = f.gasto ?? 0, liquido = f.liquido ?? 0;
+  return { ...f, lucro: liquido - gasto, roas: gasto > 0 ? liquido / gasto : null, roi: gasto > 0 ? (liquido - gasto) / gasto : null };
+}
+const xr = (v: number | null) => (v == null ? "—" : `${v.toFixed(2).replace(".", ",")}x`);
+const pr = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const diaBr = (iso: string) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString().slice(0, 10);
 const COR_ACAO: Record<string, string> = { ligar: "bg-emerald-400", pausar: "bg-rose-400", verba: "bg-amber-300" };
 export interface VendaNova { id: string; quando: string; comprador: string | null; valor: number; produto: string | null; metodo: string | null; anuncio: string | null; herdada: boolean }
@@ -69,6 +95,27 @@ function SeloNovas({ novas, m, marcar }: { novas: VendaNova[]; m: (v: number | n
         </div>
       </HoverCardContent>
     </HoverCard>
+  );
+}
+
+
+const hojeBr = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+/** Linha miúda sob a verba: "↑ de R$ 10 · antes ROAS 1,98x · ROI 98%" da última mudança de verba (até 14 dias atrás). */
+function ResumoVerba({ mud, dias, m }: { mud: Mudanca | undefined; dias: DiaHistorico[] | undefined; m: (v: number | null) => string }) {
+  if (!mud?.verba || Date.now() - Date.parse(mud.quando) > 14 * 86_400_000) return null;
+  const { antes, depois } = antesDepoisVerba(dias, mud.quando, hojeBr());
+  const foto = fotoDe(mud.verba.foto);
+  const subiu = mud.verba.de != null ? mud.verba.para > mud.verba.de : null;
+  const quando = new Date(mud.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return (
+    <span className="mt-1 block max-w-[190px] text-right text-[11px] leading-tight text-amber-200/90" title={`Verba ${mud.verba.de != null ? m(mud.verba.de) : "?"} → ${m(mud.verba.para)} em ${quando}. Antes = até 7 dias completos antes da mudança; o dia da mudança fica de fora.`}>
+      {subiu == null ? "Verba mudou" : subiu ? "↑ subiu" : "↓ baixou"}{mud.verba.de != null ? ` de ${m(mud.verba.de)}` : ""} · {quando}
+      {foto && <span className="block text-white/75" title={`Números do período ${foto.de === foto.ate ? foto.de : `${foto.de} a ${foto.ate}`} no momento da mudança${foto.dados_em ? `, com dados da Meta de ${new Date(foto.dados_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}.`}>
+        nessa hora: lucro {m(foto.lucro)} · ROAS {xr(foto.roas)} · ROI {pr(foto.roi)}
+        <span className="block text-white/45">{foto.vendas ?? 0} {foto.vendas === 1 ? "venda" : "vendas"} · gasto {m(foto.gasto)}{foto.dados_em ? ` · dados das ${new Date(foto.dados_em).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""}</span></span>}
+      {(!foto || antes.n > 0) && <span className="block text-white/55">{foto ? "7 dias antes" : "antes"}: ROAS {xr(antes.roas)} · ROI {pr(antes.roi)}</span>}
+      {depois.n > 0 && <span className="block text-white/80">depois: ROAS {xr(depois.roas)} · ROI {pr(depois.roi)}</span>}
+    </span>
   );
 }
 
@@ -115,7 +162,7 @@ function SeletorColunas({ colunas, setColunas }: { colunas: string[]; setColunas
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** Cartão dos últimos 7 dias, enfileirados (passar o mouse no nome). */
-function Ultimos7({ nome, dias, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
+function Ultimos7({ nome, dias, longo, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; longo?: DiaHistorico[]; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
   const diasComMudanca = new Set(mudancas.map((x) => diaBr(x.quando)));
   const lista = dias ?? [];
   const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, liquido: a.liquido + d.liquido, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, liquido: 0, gasto: 0 });
@@ -147,7 +194,14 @@ function Ultimos7({ nome, dias, m, mudancas = [] }: { nome: string; dias: DiaHis
               <li key={i} className="flex items-center gap-2 text-xs">
                 <span className={cn("h-2 w-2 shrink-0 rounded-full", COR_ACAO[x.acao] ?? "bg-sky-400")} />
                 <span className="w-24 shrink-0 tabular-nums text-white/50">{new Date(x.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
-                <span className="text-white/85">{x.texto}</span>
+                <span className="text-white/85">{x.texto}
+                  {x.verba && (() => { const r = antesDepoisVerba(longo, x.quando, hojeBr()); return (
+                    <span className="block text-[11px] text-white/55">
+                      {(() => { const f = fotoDe(x.verba?.foto); return f ? <span className="block text-white/80">nessa hora: lucro {m(f.lucro)} · ROAS {xr(f.roas)} · ROI {pr(f.roi)} ({f.vendas ?? 0} {f.vendas === 1 ? "venda" : "vendas"}, gasto {m(f.gasto)})</span> : null; })()}
+                      antes: ROAS {xr(r.antes.roas)} · ROI {pr(r.antes.roi)} ({r.antes.n} {r.antes.n === 1 ? "dia" : "dias"}, {r.antes.vendas} {r.antes.vendas === 1 ? "venda" : "vendas"})
+                      {r.depois.n > 0 ? <span className="text-white/85"> · depois: ROAS {xr(r.depois.roas)} · ROI {pr(r.depois.roi)} ({r.depois.n} {r.depois.n === 1 ? "dia" : "dias"})</span> : <span> · depois: aguardando o 1º dia completo</span>}
+                    </span>); })()}
+                </span>
               </li>))}
           </ul>)}
       </div>
@@ -172,7 +226,7 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, vendasDaLinha, mudancas, automacaoDe }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, historicoLongo, vendasDaLinha, mudancas, automacaoDe }: Props) {
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -339,7 +393,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                       <div className="min-w-0">
                         <HoverCard openDelay={150} closeDelay={80}>
                           <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
-                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
+                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} longo={historicoLongo.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
                         </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}
                         {(() => { const a = automacaoDe?.(l); return a ? (
                           <p className="mt-0.5 text-xs leading-snug" title={a.detalhe ?? undefined}>
@@ -356,6 +410,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                           <span className="inline-flex items-center gap-1"><input autoFocus value={valorVerba} onChange={(e) => setValorVerba(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void salvarVerba(l); if (e.key === "Escape") setEditando(null); }} className="w-20 rounded border border-white/20 bg-black/40 px-1.5 py-1 text-right" />
                             <button type="button" onClick={() => void salvarVerba(l)} className="rounded bg-sky-500 px-2 py-1 text-xs font-semibold">OK</button></span>)
                         : <button type="button" onClick={() => { setValorVerba(String(l.orcamento ?? "")); setEditando(l.chave); }} className="group text-right"><span className="inline-flex items-center gap-1">{m(l.orcamento)}<Pencil className="h-3 w-3 text-white/30 group-hover:text-white/70" /></span><span className="block text-xs text-white/45">Diário</span></button>}
+                      <ResumoVerba mud={(mudancas.get(`${l.nivel}:${l.ref}`) ?? []).find((x) => x.acao === "verba")} dias={historicoLongo.get(`${l.nivel}:${l.ref}`)} m={m} />
                     </td>)}
                   {cols.map((c) => <Fragment key={c.id}>{c.id === "vendas"
                     ? <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{nf(l.vendas)}<SeloNovas novas={(vendasDaLinha.get(`${l.nivel}:${l.ref}`) ?? []).filter(ehNova)} m={m} marcar={marcarVistas} /></td>

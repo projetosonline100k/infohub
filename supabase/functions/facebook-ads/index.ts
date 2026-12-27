@@ -225,7 +225,11 @@ async function acao(req: Request, admin: Admin, supabaseUrl: string) {
       await graph(String(d.ref), token, { corpo: { daily_budget: String(centavos(d.valor)) } });
       if (d.nivel === "campanha") await admin.from("ads_campanhas").update({ orcamento_diario: num(d.valor) }).eq("conta", ref).eq("campanha_ref", String(d.ref));
       else await admin.from("ads_conjuntos").update({ orcamento_diario: num(d.valor) }).eq("conta_ref", ref).eq("conjunto_ref", String(d.ref));
-      await registrar(admin, user.id, ref, "verba", String(d.ref), { nivel: d.nivel, valor: d.valor, antes });
+      // Foto dos números na hora da mudança (gasto, faturamento, líquido, vendas do período na tela e hora dos dados da Meta), para comparar depois.
+      const f = d.foto && typeof d.foto === "object" ? d.foto : null;
+      const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null);
+      const foto = f ? { gasto: n(f.gasto), faturamento: n(f.faturamento), liquido: n(f.liquido), vendas: n(f.vendas), de: String(f.de ?? "").slice(0, 10), ate: String(f.ate ?? "").slice(0, 10), dados_em: String(f.dados_em ?? "").slice(0, 40) } : undefined;
+      await registrar(admin, user.id, ref, "verba", String(d.ref), { nivel: d.nivel, valor: d.valor, antes, ...(foto ? { foto } : {}) });
       return json({ ok: true });
     }
     if (d.tipo === "criar_campanha") {

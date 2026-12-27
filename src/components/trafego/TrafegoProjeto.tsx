@@ -17,7 +17,7 @@ import { diasRodando, donosDaVerba, situacaoEscala, textoSituacao, type Situacao
 import { AutomacoesTrafego, type MudancaAuto, type RegraTrafego } from "./AutomacoesTrafego";
 import { FunilAnuncios } from "./FunilAnuncios";
 import { GeradorUtm } from "./GeradorUtm";
-import { CampanhasTabela, type Mudanca, type VendaNova } from "./CampanhasTabela";
+import { CampanhasTabela, type FotoVerba, type Mudanca, type VendaNova } from "./CampanhasTabela";
 import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { brl, campo, painel } from "./formato";
@@ -43,7 +43,7 @@ interface Base {
   minimoComecou: number;
   /** Campanhas/conjuntos/anúncios das contas NÃO escolhidas no seletor (só ids e nomes), para saber de quem é cada venda. */
   outras: { campanhas: { ref: string; nome: string }[]; conjuntos: { ref: string; nome: string; campanha_ref: string }[]; anuncios: { ref: string; nome: string; conjunto_ref: string; campanha_ref: string }[] };
-  acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string; regra?: string } | null; criado_em: string }[];
+  acoes: { acao: string; alvo: string; detalhe: { nivel?: string; valor?: number; antes?: number | null; nome?: string; regra?: string; foto?: FotoVerba } | null; criado_em: string }[];
 }
 
 /** Aba Tráfego do Escritório (20/11/2026, Davi: "UTMify Hub"): gasto da Meta + vendas por UTM + funil por anúncio + gerador de UTM + controles. */
@@ -297,6 +297,11 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
     const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
     return historicoPorDia(vendas, estrutura, base.insights, ate);
   }, [base, vendasVisao, produto, estrutura, ate]);
+  const historicoLongo = useMemo(() => {   // 21 dias até hoje: base do "antes/depois" da última mudança de verba
+    if (!base) return new Map();
+    const vendas = produto ? vendasVisao.filter((v) => String(v.produto_plataforma ?? "").trim() === produto) : vendasVisao;
+    return historicoPorDia(vendas, estrutura, base.insights, hojeBrasilia(), 21);
+  }, [base, vendasVisao, produto, estrutura]);
   const vendasDaLinha = useMemo(() => {   // selo "+1": vendas do período por linha, com hora, comprador e anúncio
     const mapa = new Map<string, VendaNova[]>();
     if (!base) return mapa;
@@ -316,15 +321,17 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
       if (!nivel || !a.alvo) continue;
       const k = `${nivel}:${a.alvo}`;
       let texto = "";
+      let verbaAntes: number | null = null;
       if (a.acao === "ligar") texto = "Ligou";
       else if (a.acao === "pausar") texto = "Pausou";
       else if (a.acao === "verba") {
         const para = Number(a.detalhe?.valor), de = a.detalhe?.antes ?? ultimaVerba.get(k) ?? null;
+        verbaAntes = de != null && Number.isFinite(de) ? Number(de) : null;
         texto = de != null && Number.isFinite(de) ? `Verba ${brl(de, moeda)} → ${brl(para, moeda)}` : `Verba para ${brl(para, moeda)}`;
         if (a.detalhe?.regra) texto += " (regra automática)";
         if (Number.isFinite(para)) ultimaVerba.set(k, para);
       } else texto = "Criou pelo Hub";
-      const l = mapa.get(k) ?? []; l.unshift({ quando: a.criado_em, acao: a.acao, texto }); mapa.set(k, l);
+      const l = mapa.get(k) ?? []; l.unshift({ quando: a.criado_em, acao: a.acao, texto, ...(a.acao === "verba" && Number.isFinite(Number(a.detalhe?.valor)) ? { verba: { de: verbaAntes, para: Number(a.detalhe?.valor), foto: a.detalhe?.foto } } : {}) }); mapa.set(k, l);
     }
     return mapa;
   }, [base, moeda]);
@@ -392,7 +399,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
     const anterior = l.orcamento;
     trocar(novo);
     void (async () => {
-      try { await chamarFacebook("acao", { conta_ref: ctaConta?.conta_ref ?? contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo }); toast.success(`Verba de “${l.nome}” agora é ${brl(novo, moeda)}/dia`); void lerDados(); }
+      try { await chamarFacebook("acao", { conta_ref: ctaConta?.conta_ref ?? contaRef, tipo: "orcamento", nivel: l.nivel, ref: l.ref, valor: novo, foto: { gasto: l.gasto, faturamento: l.faturamento, liquido: l.liquido, vendas: l.vendas, de, ate, dados_em: sincronizadaEm ?? "" } }); toast.success(`Verba de “${l.nome}” agora é ${brl(novo, moeda)}/dia`); void lerDados(); }
       catch (e) { trocar(anterior); toast.error((e as Error).message); }
     })();
     return true;
@@ -499,7 +506,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} automacaoDe={automacaoDe} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} historicoLongo={historicoLongo} automacaoDe={automacaoDe} />
       </>)}
   </>);
 }
