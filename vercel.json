@@ -30,6 +30,10 @@
       "destination": "/leitura/index.html"
     },
     {
+      "source": "/upsell-instalivros",
+      "destination": "/upsell-instalivros/index.html"
+    },
+    {
       "source": "/quiz/leitura-speed",
       "destination": "/leitura-speed/index.html"
     },

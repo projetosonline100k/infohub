@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Seu pedido ainda não terminou</title>
+<style>
+:root{--ink:#2a3550;--navy:#16264d;--blue:#0a68e0;--bg:#f2f6ff;--card:#fff;--muted:#5d6b8a;--line:#d6e0f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.alert{background:var(--navy);color:#fff;text-align:center;font-weight:800;padding:12px 16px;font-size:15px}
+main{max-width:680px;margin:0 auto;padding:28px 18px 56px}
+h1{color:var(--navy);text-align:center;font-size:clamp(25px,6.4vw,36px);line-height:1.2;margin:0 0 22px}
+h2{color:var(--navy);font-size:22px;line-height:1.25;margin:0 0 12px;text-align:center}
+.sub{text-align:center;color:var(--muted);margin:0 0 22px}
+.vsl{position:relative;width:100%;max-width:380px;aspect-ratio:9/16;margin:0 auto;border-radius:18px;overflow:hidden;background:#0d1830;user-select:none}
+.vsl video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#ouvir{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;border:0;background:transparent;color:#fff;cursor:pointer;font-family:inherit}
+#ouvir span{display:flex;width:100%;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border:2px solid rgba(255,255,255,.9);border-radius:10px;background:rgba(10,104,224,.9)}
+#ouvir strong{font-size:17px;font-weight:800;line-height:1.25}
+#ouvir svg{width:56px;height:56px}
+#ouvir[hidden],#oferta[hidden]{display:none}
+.topo{position:absolute;left:0;right:0;top:0;height:6px;background:rgba(0,0,0,.35);pointer-events:none}
+.topo i{display:block;height:100%;width:0;background:#ffd23f}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 20px;margin-top:22px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:7px 0 7px 30px;position:relative}
+li::before{content:"✓";position:absolute;left:4px;color:#15803d;font-weight:900}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+.total td{border:0;font-size:24px;font-weight:900;color:var(--navy);padding-top:16px}
+.buy{margin-top:18px;text-align:center}
+cakto-upsell-accept,cakto-upsell-reject{display:block;text-align:center;margin-top:10px}
+.reviews{margin-top:30px}
+.marquee{overflow:hidden;width:100vw;margin-left:calc(50% - 50vw);padding:4px 0}
+.track{display:flex;width:max-content;animation:slide 80s linear infinite}
+.marquee:hover .track,.marquee:active .track,.marquee:focus .track{animation-play-state:paused}
+.group{display:flex;align-items:flex-start;gap:14px;padding-right:14px}
+blockquote{width:min(290px,76vw);margin:0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:16px}
+blockquote footer{color:var(--muted);font-size:13px;margin-top:8px}
+blockquote.feature{width:auto;margin-top:14px}
+@keyframes slide{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.marquee{overflow-x:auto}.track{animation:none}.group[aria-hidden=true]{display:none}}
+.note{text-align:center;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="alert">Não feche esta página: seu acesso está sendo preparado</div>
+<main>
+  <h1>Seu pedido ainda não terminou</h1>
+
+  <div class="vsl" id="vsl">
+    <video id="v" muted loop autoplay playsinline preload="auto" disablepictureinpicture controlslist="nodownload noplaybackrate noremoteplayback" poster="/upsell-instalivros/capa.jpg" src="/upsell-instalivros/video.mp4"></video>
+    <button type="button" id="ouvir"><span><strong id="t1">Seu vídeo já começou</strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg><strong id="t2">Clique para ouvir</strong></span></button>
+    <div class="topo" aria-hidden="true"><i id="anda"></i></div>
+  </div>
+
+  <div id="oferta" hidden>
+
+  <section class="card">
+    <h2>Instalivros, 1 ano</h2>
+    <ul>
+      <li>Mais de 950 audiolivros resumidos, com texto também</li>
+      <li>Cada livro em cerca de 20 minutos</li>
+      <li>Método baseado na neurociência para você lembrar</li>
+      <li>Livros que só existem em inglês, em português</li>
+      <li>Funciona offline</li>
+      <li>Resumos novos todo mês</li>
+      <li>Suporte exclusivo</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Só hoje, e somente aqui</h2>
+    <table>
+      <tr><td>Instalivros, 1 ano</td><td>R$ 297,00</td></tr>
+      <tr><td>Seu Leitura Speed como desconto, mais o desconto desta página</td><td>− R$ 170,00</td></tr>
+      <tr class="total"><td>Você paga</td><td>R$ 127,00</td></tr>
+    </table>
+    <div class="buy">
+      <cakto-upsell-buttons>
+        <cakto-upsell-accept bg-color="#15803d" text-color="#ffffff" upsell-accept-url="members_area" offer-id="3e7nh3q" offer-type="upsell" upsell-reject-url="members_area">SIM, QUERO O INSTALIVROS</cakto-upsell-accept>
+        <cakto-upsell-reject upsell-reject-url="members_area">Não, obrigado</cakto-upsell-reject>
+      </cakto-upsell-buttons>
+    </div>
+    <p class="note">30 dias de garantia. Se não for para você, é só pedir o dinheiro de volta.</p>
+  </section>
+
+  <section class="reviews">
+    <h2>Quem usa conta</h2>
+    <div class="marquee" tabindex="0" aria-label="Depoimentos">
+      <div class="track">
+        <div class="group"><blockquote>"Há 10 anos eu odiava ler… Se eu puder indicar um app, eu indico o Instalivros."<footer>FalaLucao · App Store ★★★★★</footer></blockquote><blockquote>"O Instalivros revolucionou meu modo de aprender de um jeito simples e produtivo. O único lamento é não ter assinado antes."<footer>Frases de livros · Google Play ★★★★★</footer></blockquote><blockquote>"Me ajuda bastante com a rotina corrida e sem tempo pra ler tantos livros completos. O Instalivros ajuda muiiiito."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Perfeito pra escutar no carro, ônibus ou metrô e evoluir como pessoa. Só lamento não ter conhecido esse app antes. Super recomendo."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Faz toda a diferença no dia a dia. Você consegue crescer através da leitura de forma bem mais rápida. Estou aprendendo e evoluindo graças a você."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Excelente aplicativo, ótimos narradores, resumos sucintos e diretos ao ponto."<footer>Gabriel Venicio Colombo · Google Play ★★★★★</footer></blockquote><blockquote>"SENSACIONAL! A cada dia recebo um livro que dá muita vontade de ler e vem um resumo bem construído, com os pontos-chave."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Escuto os áudios enquanto treino."<footer>LorenVasconceloss · App Store ★★★★★</footer></blockquote><blockquote>"Esse sem dúvida é um dos melhores apps que já instalei."<footer>Julio Morim · Google Play ★★★★★</footer></blockquote><blockquote>"Perfeito para escutar no carro."<footer>tbasales · App Store ★★★★★</footer></blockquote><blockquote>"Experiência incrível… ótimos narradores e ótimos resumos."<footer>Thii ST · Google Play ★★★★★</footer></blockquote></div>
+        <div class="group" aria-hidden="true"><blockquote>"Há 10 anos eu odiava ler… Se eu puder indicar um app, eu indico o Instalivros."<footer>FalaLucao · App Store ★★★★★</footer></blockquote><blockquote>"O Instalivros revolucionou meu modo de aprender de um jeito simples e produtivo. O único lamento é não ter assinado antes."<footer>Frases de livros · Google Play ★★★★★</footer></blockquote><blockquote>"Me ajuda bastante com a rotina corrida e sem tempo pra ler tantos livros completos. O Instalivros ajuda muiiiito."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Perfeito pra escutar no carro, ônibus ou metrô e evoluir como pessoa. Só lamento não ter conhecido esse app antes. Super recomendo."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Faz toda a diferença no dia a dia. Você consegue crescer através da leitura de forma bem mais rápida. Estou aprendendo e evoluindo graças a você."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Excelente aplicativo, ótimos narradores, resumos sucintos e diretos ao ponto."<footer>Gabriel Venicio Colombo · Google Play ★★★★★</footer></blockquote><blockquote>"SENSACIONAL! A cada dia recebo um livro que dá muita vontade de ler e vem um resumo bem construído, com os pontos-chave."<footer>Usuário · Google Play ★★★★★</footer></blockquote><blockquote>"Escuto os áudios enquanto treino."<footer>LorenVasconceloss · App Store ★★★★★</footer></blockquote><blockquote>"Esse sem dúvida é um dos melhores apps que já instalei."<footer>Julio Morim · Google Play ★★★★★</footer></blockquote><blockquote>"Perfeito para escutar no carro."<footer>tbasales · App Store ★★★★★</footer></blockquote><blockquote>"Experiência incrível… ótimos narradores e ótimos resumos."<footer>Thii ST · Google Play ★★★★★</footer></blockquote></div>
+      </div>
+    </div>
+    <blockquote class="feature">"Sou assinante do Instalivros desde a fundação, quando comecei a ideia era somente um hobby mas se tornou parte do dia a dia, as ideias vão surgindo a medida que você vai ouvindo os resumos, e isso te desperta o desejo de comprar o livro físico e ir se aprofundando cada vez mais no assunto, pra quem está em dúvida se vale a pena, se permita voltar a aprender, te garanto que o resultado vai te surpreender."<footer>Bruno Pereira de Souza · Mensagem no WhatsApp</footer></blockquote>
+  </section>
+  </div>
+</main>
+<script>
+(function(){
+  var OFERTA=336.8; // segundo em que o vídeo fala do botão aqui embaixo pela primeira vez
+  var v=document.getElementById('v'),box=document.getElementById('vsl'),bt=document.getElementById('ouvir'),
+      anda=document.getElementById('anda'),of=document.getElementById('oferta'),ouvindo=false,CH='instalivros-oferta-vista';
+  function guardado(){try{return localStorage.getItem(CH)==='1'}catch(e){return false}}
+  function mostrar(rolar){
+    if(!of.hidden)return; of.hidden=false;
+    try{localStorage.setItem(CH,'1')}catch(e){}
+    if(rolar)setTimeout(function(){of.querySelector('table').closest('.card').scrollIntoView({behavior:'smooth',block:'center'})},150);
+  }
+  if(guardado()||/[?&]preco=1/.test(location.search))mostrar(false);
+  function tocar(){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+  function aviso(a,b){document.getElementById('t1').textContent=a;document.getElementById('t2').textContent=b;bt.hidden=false}
+  bt.addEventListener('click',function(){
+    if(!ouvindo||v.ended){ouvindo=true;v.loop=false;v.muted=false;v.currentTime=0}
+    bt.hidden=true;tocar();
+  });
+  v.addEventListener('timeupdate',function(){
+    var p=Math.min(1,v.currentTime/(v.duration||363.7));anda.style.width=((1-Math.pow(1-p,2.2))*100)+'%';
+    if(ouvindo&&v.currentTime>=OFERTA)mostrar(true);
+  });
+  v.addEventListener('pause',function(){if(ouvindo&&!v.ended)aviso('O vídeo pausou','Toque para continuar')});
+  v.addEventListener('playing',function(){if(ouvindo)bt.hidden=true});
+  v.addEventListener('ended',function(){mostrar(true);aviso('Quer ver de novo?','Toque para assistir')});
+  v.addEventListener('error',function(){mostrar(false)});
+  box.addEventListener('contextmenu',function(e){e.preventDefault()});
+  tocar();
+})();
+</script>
+<script src="https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js"></script>
+</body>
+</html>
