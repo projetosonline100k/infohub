@@ -20,7 +20,7 @@
     })(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init',PIXEL_ID);
     window.fbq('track','PageView');
-    window.fbq('track','ViewContent',{content_name:'50 Vestidos de Crochê',content_type:'product',content_ids:['3bvruah_1519041'],value:13.90,currency:'BRL'});
+    window.fbq('track','ViewContent',{content_name:'50 Vestidos de Crochê',content_type:'product',content_ids:['3bvruah_1519041'],value:19.90,currency:'BRL'});
   }
   decorateCheckout();
   // O Pixel entra depois que a página já apareceu (não disputa processamento com a imagem principal). Dispara no máximo
