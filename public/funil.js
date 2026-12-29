@@ -49,7 +49,8 @@
   }
   if (pagina === 'livros') {
     var v = document.getElementById('v');
-    if (v) v.addEventListener('timeupdate', function () {
+    if (!v) passo('livros_oferta');   /* página em texto: a oferta aparece ao abrir */
+    else v.addEventListener('timeupdate', function () {
       if (v.muted) return;   /* o vídeo começa mudo sozinho: só conta depois que a pessoa liga o som */
       passo('livros_video');
       if (v.currentTime >= 336.8) passo('livros_oferta');
