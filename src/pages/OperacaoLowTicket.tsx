@@ -10,6 +10,7 @@ import { confirmar } from "@/components/DialogosGlobais";
 import { CardMetrica, EvolucaoRoas, FiltroProjetos, GraficoFaturamento, RankingProdutos } from "@/components/operacao/GraficosOperacao";
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
 import { GerenciadorDoProjeto, PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
+import { FunilProduto } from "@/components/operacao/FunilProduto";
 import { brl, nf, pct } from "@/components/trafego/formato";
 import { chamarFacebook } from "@/lib/empresa/adsApi";
 import { etiqueta, gastoPorSigla, limparSigla } from "@/lib/operacao/sigla";
@@ -58,7 +59,7 @@ export default function OperacaoLowTicket() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [aberto, setAberto] = useState<string | null>(busca.get("projeto"));
-  const [aba, setAba] = useState<"ficha" | "trafego">(busca.get("aba") === "trafego" ? "trafego" : "ficha");
+  const [aba, setAba] = useState<"ficha" | "funil" | "trafego">(busca.get("aba") === "trafego" ? "trafego" : busca.get("aba") === "funil" ? "funil" : "ficha");
   const [adicionando, setAdicionando] = useState(false);
   const [fora, setFora] = useState<{ id: string; nome_especialista: string }[]>([]);
   // filtro de produtos: guarda só os ocultos (projeto novo na operação aparece marcado) e lembra a escolha neste navegador
@@ -332,7 +333,7 @@ export default function OperacaoLowTicket() {
                     <button key={p.id} onClick={() => setAberto(p.id)} className={cn("rounded-full border px-3 py-1 text-sm", aberto === p.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{p.nome}</button>
                   ))}
                   <span className="mx-1 h-5 w-px bg-border" />
-                  {([["ficha", "Página e info"], ["trafego", "Tráfego e criativos"]] as const).map(([id, r]) => (
+                  {([["ficha", "Página e info"], ["funil", "Funil"], ["trafego", "Tráfego e criativos"]] as const).map(([id, r]) => (
                     <button key={id} onClick={() => setAba(id)} className={cn("rounded-md px-3 py-1 text-sm font-medium", aba === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>{r}</button>
                   ))}
                 </div>
@@ -341,6 +342,8 @@ export default function OperacaoLowTicket() {
                       <PaginaEInfo clienteId={proj.id} nome={proj.nome} produtos={proj.produtos} ficha={proj.ficha} resumo={dados.resumos.get(proj.id)} aoSalvar={() => void ler()} />
                       <GerenciadorDoProjeto clienteId={proj.id} ficha={proj.ficha} aoMudar={() => void ler()} />
                     </div>
+                  : aba === "funil"
+                  ? <FunilProduto key={aberto} clienteId={aberto} de={periodoAtual.de} ate={periodoAtual.ate} contas={proj.contas} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} />
                   : <TrafegoProjeto key={`${aberto}|${proj.ficha.sigla ?? ""}|${proj.contas.join(",")}|${(proj.ficha.campanhas ?? []).join(",")}`} clienteId={aberto} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} contasRefs={proj.contas} />}
               </section>
             );
