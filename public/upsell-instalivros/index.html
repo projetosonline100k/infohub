@@ -139,5 +139,36 @@ blockquote.feature{width:auto;margin-top:14px}
 })();
 </script>
 <script src="https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js"></script>
+<script>
+/* Medição do upsell (pixel Leitura Speed BR): só eventos personalizados, sem mexer no checkout. */
+(function(){
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  var ID='1166715096279371', feito={};
+  fbq('set','autoConfig',false,ID);
+  fbq('init',ID);
+  function medir(nome){ if(feito[nome])return; feito[nome]=1; fbq('trackSingleCustom',ID,'UpsellInstalivros_'+nome); }
+  medir('Abriu');
+  document.addEventListener('click',function(e){
+    var caminho=e.composedPath?e.composedPath():[e.target];
+    for(var i=0;i<caminho.length;i++){
+      var tag=caminho[i]&&caminho[i].tagName;
+      if(tag==='CAKTO-UPSELL-ACCEPT'){medir('CliqueSim');return}
+      if(tag==='CAKTO-UPSELL-REJECT'){medir('CliqueNao');return}
+    }
+  },true);
+  var v=document.getElementById('v');
+  if(v){
+    /* o vídeo começa mudo sozinho: só conta depois que a pessoa liga o som */
+    v.addEventListener('timeupdate',function(){
+      if(v.muted)return;
+      medir('VideoComSom');
+      var d=v.duration||363.7;
+      if(v.currentTime>=d*0.25)medir('Video25');
+      if(v.currentTime>=d*0.5)medir('Video50');
+      if(v.currentTime>=336.8)medir('ViuOferta');
+    });
+  }
+})();
+</script>
 </body>
 </html>
