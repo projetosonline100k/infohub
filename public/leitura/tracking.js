@@ -21,7 +21,7 @@
     })(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     window.fbq('init',PIXEL_ID);
     window.fbq('track','PageView');
-    window.fbq('track','ViewContent',{content_name:'Leitura Speed',content_type:'product',content_ids:['ckxkr4w_1500508'],value:19.90,currency:'BRL'});
+    window.fbq('track','ViewContent',{content_name:'Leitura Speed',content_type:'product',content_ids:['ckxkr4w_1500508'],value:27.00,currency:'BRL'});
   }
   decorateCheckout();
   // O Pixel entra depois que a página já apareceu (não disputa processamento com a imagem principal). Dispara no máximo
