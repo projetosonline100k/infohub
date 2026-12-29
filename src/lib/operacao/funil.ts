@@ -79,7 +79,7 @@ export function montarFunil(e: {
 
   // pior queda: só com pelo menos 20 pessoas na etapa anterior, senão é ruído
   let piorQueda: number | null = null;
-  principal.forEach((et, i) => { if (et.taxa !== null && (principal[i - 1].n ?? 0) >= 20 && (piorQueda === null || et.taxa < principal[piorQueda].taxa!)) piorQueda = i; });
+  if (principal.filter((x) => x.taxa !== null).length >= 2) principal.forEach((et, i) => { if (et.taxa !== null && (principal[i - 1].n ?? 0) >= 20 && (piorQueda === null || et.taxa < principal[piorQueda].taxa!)) piorQueda = i; });
   const medindoDesde = e.passos.length ? diaBr(e.passos.reduce((m, p) => (p.criado_em < m ? p.criado_em : m), e.passos[0].criado_em)) : null;
   return { principal, bumps, upsells, medindoDesde, piorQueda };
 }
