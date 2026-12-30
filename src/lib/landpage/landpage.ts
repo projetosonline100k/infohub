@@ -18,7 +18,7 @@ export interface Bloco {
   w?: number; h?: number;                           // botao: em vez do checkout, rola a página até o bloco com esse id
   botao_texto?: string; botao_url?: string;  // vsl, preco, botao
   botao_apos?: number;                       // vsl: segundos de vídeo até o botão aparecer (0 = já aparece)
-  de?: string; por?: string; detalhe?: string; garantia?: string; garantia_imagem?: string;   // preco
+  de?: string; por?: string; detalhe?: string; garantia?: string; garantia_imagem?: string; destaque?: string;   // preco
   nome?: string; foto?: string;              // apresentacao
   itens?: string[];                          // lista
   depoimentos?: { nome: string; texto: string; foto?: string; estrelas?: number }[];

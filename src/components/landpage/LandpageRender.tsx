@@ -156,7 +156,8 @@ function BlocoView({ b, escuro, cor, corBotao, grifo, utm, onEvento, onLead, onC
       </section>
     );
     case "preco": return (
-      <section className={cn("mx-auto max-w-md space-y-4 rounded-3xl border p-6 text-center", cartao)}>
+      <section className={cn("relative mx-auto max-w-md space-y-4 rounded-3xl border p-6 text-center", cartao, b.destaque && "mt-3 border-2")} style={b.destaque ? { borderColor: cor, boxShadow: `0 0 0 4px ${cor}22` } : undefined}>
+        {b.destaque && <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white" style={{ background: cor }}>{b.destaque}</span>}
         {b.cupom && (
           <div className="space-y-2 text-left">
             <p className="text-sm font-bold text-[#3ddc97]">{b.cupom.titulo}</p>
