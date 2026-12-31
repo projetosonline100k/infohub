@@ -9,11 +9,13 @@
 // POST /acao        (JWT) {conta_ref, tipo, …} → status | orcamento | criar_campanha | criar_conjunto | criar_anuncio.
 // POST /regras      (x-dalila-chave; pg_cron 00:00 de Brasília) {simular?} → regras automáticas de trafego_regras (ver _shared/regrasTrafego.ts).
 // POST /recuo       (x-dalila-chave; pg_cron de hora em hora) {simular?} → regra "recuar": verba aumentada com ROAS baixo volta ao valor de antes (_shared/recuoTrafego.ts).
+// POST /protecao    (x-dalila-chave; pg_cron de hora em hora) → regra "proteger": só SIMULA o que reduziria/desligaria (_shared/protecaoTrafego.ts).
 // POST /criativo    (JWT) {conta_ref, tipo, nome, arquivo_url} → envia a imagem/vídeo à Meta e guarda em ads_criativos.
 // O token fica só em facebook_conexoes (sem acesso pelo app). Tudo que gasta dinheiro nasce PAUSADO; ligar exige teto diário na conta e cabe nele.
 import { decidirEscala, donosDaVerba } from "../_shared/regrasTrafego.ts";
 import { decidirRecuo, DIAS_VIGIANDO, type EstadoVerba } from "../_shared/recuoTrafego.ts";
-import { aplicarUtmHerdada, hojeBrasilia, somarDias, type InsightDia, type Nivel, type VendaTrafego } from "../_shared/trafegoAtribuicao.ts";
+import { decidirProtecao } from "../_shared/protecaoTrafego.ts";
+import { aplicarUtmHerdada, hojeBrasilia, montarTabela, somarDias, type InsightDia, type Nivel, type VendaTrafego } from "../_shared/trafegoAtribuicao.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { CTAS, ESCOPOS, GRAPH, STATUS_VALIDOS, centavos, num, payloadAnuncio, payloadCampanha, payloadConjunto, payloadCriativo, podeLigar, reais, resultadoDaLinha, verbaAtiva, type ItemOrcamento } from "../_shared/facebookAds.ts";
@@ -465,6 +467,78 @@ async function rodarRecuo(req: Request, admin: Admin) {
   return json({ ok: true, saida });
 }
 
+// ---------------------------------------------------------------- proteção de verba (31/12/2026): SÓ SIMULA, não escreve nada na Meta
+async function rodarProtecao(req: Request, admin: Admin) {
+  const { data: chaveOk } = await admin.rpc("dalila_chave_ok", { p_chave: req.headers.get("x-dalila-chave") ?? "" });
+  if (!chaveOk) return json({ error: "não autorizado" }, 401);
+  const { data: regras } = await admin.from("trafego_regras").select("*").eq("ativa", true).eq("tipo", "proteger");
+  const hoje = hojeBrasilia(), de = somarDias(hoje, -30);
+  const saida: unknown[] = [];
+  for (const rg of regras ?? []) {
+    const ref = rg.conta_ref as string;
+    try {
+      const ctx = await conta(admin, rg.user_id, ref);
+      if (!ctx) throw new ErroMeta("Conta não encontrada ou conexão com o Facebook vencida.");
+      await sincronizar(admin, rg.user_id, ref, 2);
+      const total = (level: string) => paginar(`${ref}/insights`, ctx.token, { level, date_preset: "maximum", fields: "campaign_id,adset_id,spend,actions" });
+      const [camp, conj, anu, ins, prods, cli, totC, totJ, lancesC, lancesJ] = await Promise.all([
+        admin.from("ads_campanhas").select("campanha_ref, nome, status_efetivo, orcamento_diario").eq("conta", ref),
+        admin.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, orcamento_diario").eq("conta_ref", ref),
+        admin.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome").eq("conta_ref", ref),
+        admin.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques").eq("conta_ref", ref).eq("dia", hoje).limit(5000),
+        admin.from("produtos_cliente").select("id").eq("cliente_id", rg.cliente_id),
+        admin.from("clientes").select("operacao_info").eq("id", rg.cliente_id).maybeSingle(),
+        total("campaign"), total("adset"),
+        paginar(`${ref}/campaigns`, ctx.token, { fields: "id,bid_strategy" }),
+        paginar(`${ref}/adsets`, ctx.token, { fields: "id,campaign_id,bid_strategy" }),
+      ]);
+      const falha = [camp, conj, anu, ins, prods, cli].find((x) => x.error);
+      if (falha) throw new Error(falha.error.message);
+      const ids = (prods.data ?? []).map((p: Admin) => p.id);
+      if (!ids.length) throw new Error("O projeto da regra não tem produto cadastrado.");
+      const vs = await admin.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", ids).gte("data", de).limit(20000);
+      if (vs.error) throw new Error(vs.error.message);
+      const campanhas = (camp.data ?? []).map((x: Admin) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const conjuntos = (conj.data ?? []).map((x: Admin) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const anuncios = (anu.data ?? []).map((x: Admin) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref }));
+      const insights: Record<Nivel, InsightDia[]> = { campanha: [], conjunto: [], anuncio: [] };
+      for (const x of (ins.data ?? []) as Admin[]) insights[x.nivel as Nivel]?.push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques });
+      const vendas = ((vs.data ?? []) as VendaTrafego[]).map(aplicarUtmHerdada);
+      const tabela = (desde: string) => montarTabela({ est: { campanhas, conjuntos, anuncios }, insights, vendas, eventos: [], leads: [], de: desde, ate: hoje }).linhas;
+      const doDia = tabela(hoje), dePeriodo = tabela(de);
+      const bidCap = (x: Admin) => x.bid_strategy === "LOWEST_COST_WITH_BID_CAP";
+      const fora = new Set<string>([...lancesC.filter(bidCap).map((x) => x.id), ...lancesJ.filter(bidCap).flatMap((x) => [x.id, x.campaign_id])]);
+      const info = cli.data?.operacao_info ?? null;
+      const donos = donosDaVerba(campanhas.filter((c: Admin) => doProjeto(c, info) && !fora.has(c.ref)), conjuntos);
+      const regra = { roas_min: +rg.roas_min, gasto_min: +rg.gasto_min, teste_reduzir: +rg.teste_reduzir, teste_desligar: +rg.teste_desligar, checkout_folga: +rg.checkout_folga };
+      const resumo: unknown[] = [];
+      for (const alvo of donos) {
+        const tot = (alvo.nivel === "campanha" ? totC : totJ).find((x: Admin) => (alvo.nivel === "campanha" ? x.campaign_id : x.adset_id) === alvo.ref);
+        const achar = (l: typeof doDia) => l.find((x) => x.nivel === alvo.nivel && x.ref === alvo.ref);
+        const h = achar(doDia), p = achar(dePeriodo);
+        const checkouts = Number((tot?.actions ?? []).find((a: Admin) => a.action_type === "omni_initiated_checkout")?.value ?? 0);
+        const numeros = { gastoTotal: Number(tot?.spend ?? 0), vendasTotal: p?.vendas ?? 0, checkoutsTotal: checkouts, gastoHoje: h?.gasto ?? 0, vendasHoje: h?.vendas ?? 0, liquidoHoje: h?.liquido ?? 0 };
+        // o que já foi sugerido para este item ganha a contagem de vendas que vieram depois (é o que calibra a regra)
+        const ant = await admin.from("trafego_simulacoes").select("dia, acao, vendas_no_momento").eq("regra_id", rg.id).eq("ref", alvo.ref);
+        if (ant.error) throw new Error(ant.error.message);
+        for (const a of (ant.data ?? []) as Admin[]) await admin.from("trafego_simulacoes").update({ vendas_depois: Math.max(0, numeros.vendasTotal - a.vendas_no_momento) }).eq("regra_id", rg.id).eq("ref", alvo.ref).eq("dia", a.dia).eq("acao", a.acao);
+        const s = decidirProtecao(regra, alvo, numeros);
+        if (!s) continue;
+        const g = await admin.from("trafego_simulacoes").upsert({ regra_id: rg.id, dia: hoje, ref: alvo.ref, acao: s.acao, nome: alvo.nome, fase: s.fase, motivo: s.motivo, verba: alvo.orcamento, novo: s.novo ?? null, vendas_no_momento: numeros.vendasTotal }, { onConflict: "regra_id,dia,ref,acao", ignoreDuplicates: true });
+        if (g.error) throw new Error(g.error.message);
+        resumo.push({ nome: alvo.nome, acao: s.acao, fase: s.fase, motivo: s.motivo, verba: alvo.orcamento, novo: s.novo ?? null });
+      }
+      await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: true, hoje, decisoes: resumo } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, hoje, sugestoes: resumo });
+    } catch (e) {
+      const msg = (e as Error).message;
+      await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: false, hoje, erro: msg } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, erro: msg });
+    }
+  }
+  return json({ ok: true, saida });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const url = new URL(req.url);
@@ -479,6 +553,7 @@ serve(async (req) => {
   try {
     if (rota === "regras") return await rodarRegras(req, admin);
     if (rota === "recuo") return await rodarRecuo(req, admin);
+    if (rota === "protecao") return await rodarProtecao(req, admin);
     if (rota === "link") return await gerarLink(req, admin, supabaseUrl);
     if (rota === "acao") return await acao(req, admin, supabaseUrl);
     if (rota === "criativo") return await enviarCriativo(req, admin, supabaseUrl);

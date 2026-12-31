@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bot, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 import { textoSituacao, type SituacaoEscala } from "@/lib/trafego/regras";
 import { brl, painel } from "./formato";
 
 export interface RegraTrafego {
   id: string; conta_ref: string; nome: string; tipo: string; dias: number; aumento_pct: number; teto_verba: number | null; ativa: boolean;
-  roas_min?: number; gasto_min?: number;
+  roas_min?: number; gasto_min?: number; teste_reduzir?: number; teste_desligar?: number;
   ultima_execucao: string | null;
   ultimo_resultado: { ok: boolean; hoje?: string; erro?: string; decisoes?: { nome: string; subiu?: boolean; recuou?: boolean; vigiando?: boolean; verba: number; novo: number | null; motivo?: string }[] } | null;
 }
@@ -41,7 +42,7 @@ export function AutomacoesTrafego({ regras, situacoes, mudancas, moeda, hoje, no
       </button>
       {aberto && (
         <div className="mt-3 space-y-3">
-          {regras.map((r) => r.tipo === "recuar" ? <CartaoRecuo key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} moeda={moeda} /> : <CartaoRegra key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} situacoes={[...situacoes.values()].filter((s) => s.regraId === r.id)} moeda={moeda} hoje={hoje} />)}
+          {regras.map((r) => r.tipo === "proteger" ? <CartaoProtecao key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} moeda={moeda} /> : r.tipo === "recuar" ? <CartaoRecuo key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} moeda={moeda} /> : <CartaoRegra key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} situacoes={[...situacoes.values()].filter((s) => s.regraId === r.id)} moeda={moeda} hoje={hoje} />)}
           {mudancas.length > 0 && (
             <div className="rounded-xl bg-white/[0.04] p-3">
               <p className="mb-1.5 text-xs font-semibold text-white/70">O que as automações já mudaram</p>
@@ -49,6 +50,41 @@ export function AutomacoesTrafego({ regras, situacoes, mudancas, moeda, hoje, no
             </div>)}
         </div>)}
     </section>
+  );
+}
+
+interface Simulacao { dia: string; ref: string; acao: string; nome: string; motivo: string; verba: number; novo: number | null; vendas_depois: number }
+/** Regra "proteger" (31/12/2026): só simula. Mostra o que teria feito e quantas vendas vieram depois, para calibrar antes de ligar de verdade. */
+function CartaoProtecao({ r, nomeConta, alterar, moeda }: { r: RegraTrafego; nomeConta: string; alterar: (id: string, p: Partial<Pick<RegraTrafego, "ativa">>) => Promise<void>; moeda: string }) {
+  const [lista, setLista] = useState<Simulacao[]>([]);
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    void (supabase as any).from("trafego_simulacoes").select("dia, ref, acao, nome, motivo, verba, novo, vendas_depois").eq("regra_id", r.id).order("criado_em", { ascending: false }).limit(20)
+      .then(({ data }: { data: Simulacao[] | null }) => setLista(data ?? []));
+  }, [r.id, r.ultima_execucao]);
+  return (
+    <div className={cn("rounded-xl border p-3", r.ativa ? "border-amber-300/30 bg-amber-400/[0.05]" : "border-white/10 bg-white/[0.02]")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" role="switch" aria-checked={r.ativa} aria-label={r.ativa ? "Desligar simulação" : "Ligar simulação"} onClick={() => void alterar(r.id, { ativa: !r.ativa })} className={cn("relative h-6 w-11 shrink-0 rounded-full transition", r.ativa ? "bg-violet-500" : "bg-white/20")}>
+          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", r.ativa ? "left-[22px]" : "left-0.5")} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Proteger verba <span className="ml-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200">só simulação</span> <span className="font-normal text-white/45">· conta {nomeConta}</span></p>
+          <p className="text-xs text-white/70">Não mexe em nada. Em teste (sem venda): reduziria à metade com {brl(Number(r.teste_reduzir ?? 45), moeda)} gastos e desligaria com {brl(Number(r.teste_desligar ?? 60), moeda)}; com checkout, 50% de folga. Depois da primeira venda: julga pelo dia.</p>
+        </div>
+      </div>
+      {r.ultimo_resultado && !r.ultimo_resultado.ok && <p className="mt-2 text-xs text-rose-300">Última checagem falhou: {r.ultimo_resultado.erro}</p>}
+      {lista.length === 0 ? <p className="mt-2 text-xs text-white/45">Ainda não sugeriu nada.</p> : (
+        <ul className="mt-2 space-y-1">
+          {lista.map((s) => <li key={`${s.dia}${s.ref}${s.acao}`} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+            <span className="text-white/45">{s.dia.slice(8)}/{s.dia.slice(5, 7)}</span>
+            <b className={s.acao === "desligar" ? "text-rose-300" : "text-amber-200"}>{s.acao === "desligar" ? "desligaria" : `reduziria ${brl(Number(s.verba), moeda)} → ${brl(Number(s.novo), moeda)}`}</b>
+            <span className="max-w-[320px] truncate font-medium text-white/85">{s.nome}</span>
+            <span className="text-white/55">{s.motivo}</span>
+            {s.vendas_depois > 0 && <span className="text-emerald-300">vendeu {s.vendas_depois} depois</span>}
+          </li>)}
+        </ul>)}
+    </div>
   );
 }
 
