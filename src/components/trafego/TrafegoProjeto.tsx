@@ -110,7 +110,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
   useEffect(() => { setStatus(null); setBase(null); void lerContas(); }, [lerContas]);
 
   const lerRegras = useCallback(async () => {
-    const { data } = await db.from("trafego_regras").select("id, conta_ref, nome, tipo, dias, aumento_pct, teto_verba, ativa, ultima_execucao, ultimo_resultado").eq("cliente_id", clienteId).order("criado_em");
+    const { data } = await db.from("trafego_regras").select("id, conta_ref, nome, tipo, dias, aumento_pct, teto_verba, roas_min, gasto_min, ativa, ultima_execucao, ultimo_resultado").eq("cliente_id", clienteId).order("criado_em");
     setRegras(((data ?? []) as RegraTrafego[]).map((r) => ({ ...r, aumento_pct: +r.aumento_pct, teto_verba: r.teto_verba != null ? +r.teto_verba : null })));
   }, [clienteId]);
   useEffect(() => { void lerRegras(); }, [lerRegras]);

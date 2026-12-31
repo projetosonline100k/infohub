@@ -8,9 +8,11 @@
 // POST /sync        (JWT) {conta_ref, dias} → campanhas, conjuntos, anúncios e números por dia.
 // POST /acao        (JWT) {conta_ref, tipo, …} → status | orcamento | criar_campanha | criar_conjunto | criar_anuncio.
 // POST /regras      (x-dalila-chave; pg_cron 00:00 de Brasília) {simular?} → regras automáticas de trafego_regras (ver _shared/regrasTrafego.ts).
+// POST /recuo       (x-dalila-chave; pg_cron de hora em hora) {simular?} → regra "recuar": verba aumentada com ROAS baixo volta ao valor de antes (_shared/recuoTrafego.ts).
 // POST /criativo    (JWT) {conta_ref, tipo, nome, arquivo_url} → envia a imagem/vídeo à Meta e guarda em ads_criativos.
 // O token fica só em facebook_conexoes (sem acesso pelo app). Tudo que gasta dinheiro nasce PAUSADO; ligar exige teto diário na conta e cabe nele.
 import { decidirEscala, donosDaVerba } from "../_shared/regrasTrafego.ts";
+import { decidirRecuo, DIAS_VIGIANDO, type EstadoVerba } from "../_shared/recuoTrafego.ts";
 import { aplicarUtmHerdada, hojeBrasilia, somarDias, type InsightDia, type Nivel, type VendaTrafego } from "../_shared/trafegoAtribuicao.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -373,6 +375,87 @@ async function rodarRegras(req: Request, admin: Admin) {
   return json({ ok: true, saida });
 }
 
+// ---------------------------------------------------------------- recuo de verba (31/12/2026)
+/** Campanha do projeto dono da regra: com [sigla] no nome ou ligada à mão (mesma regra de src/lib/operacao/sigla.ts). Projeto sem sigla nem lista = a conta toda. */
+function doProjeto(c: { ref: string; nome: string }, info: { sigla?: string; campanhas?: string[] } | null): boolean {
+  const limpa = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  const sigla = limpa(String(info?.sigla ?? "").replace(/[[\]]/g, ""));
+  if (!sigla && !info?.campanhas?.length) return true;
+  return (!!sigla && limpa(c.nome).includes(`[${sigla}]`)) || !!info?.campanhas?.includes(c.ref);
+}
+async function rodarRecuo(req: Request, admin: Admin) {
+  const { data: chaveOk } = await admin.rpc("dalila_chave_ok", { p_chave: req.headers.get("x-dalila-chave") ?? "" });
+  if (!chaveOk) return json({ error: "não autorizado" }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  const simular = corpo.simular === true;
+  const { data: regras } = await admin.from("trafego_regras").select("*").eq("ativa", true).eq("tipo", "recuar");
+  const hoje = hojeBrasilia();
+  const saida: unknown[] = [];
+  for (const rg of regras ?? []) {
+    const ref = rg.conta_ref as string;
+    try {
+      const ctx = await conta(admin, rg.user_id, ref);
+      if (!ctx) throw new ErroMeta("Conta não encontrada ou conexão com o Facebook vencida.");
+      await sincronizar(admin, rg.user_id, ref, 2);
+      const [camp, conj, anu, ins, vig, prods, cli] = await Promise.all([
+        admin.from("ads_campanhas").select("campanha_ref, nome, status_efetivo, orcamento_diario").eq("conta", ref),
+        admin.from("ads_conjuntos").select("conjunto_ref, campanha_ref, nome, status, orcamento_diario").eq("conta_ref", ref),
+        admin.from("ads_anuncios").select("anuncio_ref, conjunto_ref, campanha_ref, nome").eq("conta_ref", ref),
+        admin.from("ads_insights_diarios").select("nivel, ref, dia, gasto, impressoes, cliques").eq("conta_ref", ref).gte("dia", somarDias(hoje, -DIAS_VIGIANDO)).limit(50000),
+        admin.from("trafego_verbas").select("nivel, ref, nome, verba, antes, aumentou_em, gasto_base").eq("regra_id", rg.id),
+        admin.from("produtos_cliente").select("id").eq("cliente_id", rg.cliente_id),
+        admin.from("clientes").select("operacao_info").eq("id", rg.cliente_id).maybeSingle(),
+      ]);
+      // Sem as leituras certas a regra não decide nada: faltar venda ou estado derrubaria verba boa.
+      const falha = [camp, conj, anu, ins, vig, prods, cli].find((x) => x.error);
+      if (falha) throw new Error(falha.error.message);
+      const ids = (prods.data ?? []).map((p: Admin) => p.id);
+      if (!ids.length) throw new Error("O projeto da regra não tem produto cadastrado: sem vendas não dá para medir o ROAS.");
+      const vs = await admin.from("vendas_plataforma_eventos").select(COLUNAS_VENDA).in("produto_id", ids).gte("data", somarDias(hoje, -DIAS_VIGIANDO)).limit(20000);
+      if (vs.error) throw new Error(vs.error.message);
+      const campanhas = (camp.data ?? []).map((x: Admin) => ({ ref: x.campanha_ref, nome: x.nome, status: x.status_efetivo, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const conjuntos = (conj.data ?? []).map((x: Admin) => ({ ref: x.conjunto_ref, nome: x.nome, campanha_ref: x.campanha_ref, status: x.status, orcamento: x.orcamento_diario != null ? +x.orcamento_diario : null }));
+      const anuncios = (anu.data ?? []).map((x: Admin) => ({ ref: x.anuncio_ref, nome: x.nome, conjunto_ref: x.conjunto_ref, campanha_ref: x.campanha_ref }));
+      const insights: Record<Nivel, InsightDia[]> = { campanha: [], conjunto: [], anuncio: [] };
+      for (const x of (ins.data ?? []) as Admin[]) insights[x.nivel as Nivel]?.push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques });
+      const info = cli.data?.operacao_info ?? null;
+      const donos = donosDaVerba(campanhas.filter((c: Admin) => doProjeto(c, info)), conjuntos);
+      const estados = ((vig.data ?? []) as Admin[]).map((x) => ({ ...x, verba: +x.verba, antes: x.antes != null ? +x.antes : null, gasto_base: +x.gasto_base })) as EstadoVerba[];
+      const vendas = ((vs.data ?? []) as VendaTrafego[]).map(aplicarUtmHerdada);
+      const decisoes = decidirRecuo({ regra: { roas_min: +rg.roas_min, gasto_min: +rg.gasto_min }, hoje, donos, estados, est: { campanhas, conjuntos, anuncios }, insights, vendas });
+      const resumo: unknown[] = [];
+      for (const d of decisoes) {
+        let estado = d.estado, recuou = false, motivo = d.motivo;
+        if (d.recuar && !simular) {
+          try {
+            await graph(d.alvo.ref, ctx.token, { corpo: { daily_budget: String(centavos(d.novo!)) } });
+            recuou = true;
+            estado = { ...estado, verba: d.novo!, antes: null, aumentou_em: null, gasto_base: 0 };
+            if (d.alvo.nivel === "campanha") await admin.from("ads_campanhas").update({ orcamento_diario: d.novo }).eq("conta", ref).eq("campanha_ref", d.alvo.ref);
+            else await admin.from("ads_conjuntos").update({ orcamento_diario: d.novo }).eq("conta_ref", ref).eq("conjunto_ref", d.alvo.ref);
+            await registrar(admin, rg.user_id, ref, "verba", d.alvo.ref, { nivel: d.alvo.nivel, valor: d.novo, antes: d.alvo.orcamento, regra: rg.id, motivo: d.motivo, nome: d.alvo.nome });
+          } catch (e) {
+            motivo = `Meta: ${(e as Error).message}`;
+            await registrar(admin, rg.user_id, ref, "verba", d.alvo.ref, { nivel: d.alvo.nivel, valor: d.novo, regra: rg.id }, motivo);
+          }
+        }
+        if (!simular) {
+          const g = await admin.from("trafego_verbas").upsert({ regra_id: rg.id, ...estado, atualizado_em: new Date().toISOString() }, { onConflict: "regra_id,nivel,ref" });
+          if (g.error) throw new Error(g.error.message);
+        }
+        resumo.push({ nivel: d.alvo.nivel, ref: d.alvo.ref, nome: d.alvo.nome, verba: d.alvo.orcamento, novo: d.recuar ? d.novo : null, recuou, vigiando: estado.antes != null, antes: estado.antes, roas: d.roas ?? null, vendas: d.vendas ?? null, gasto: d.gasto ?? null, motivo });
+      }
+      if (!simular) await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: true, hoje, decisoes: resumo } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, hoje, simular, decisoes: resumo });
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (!simular) await admin.from("trafego_regras").update({ ultima_execucao: new Date().toISOString(), ultimo_resultado: { ok: false, hoje, erro: msg } }).eq("id", rg.id);
+      saida.push({ regra: rg.id, erro: msg });
+    }
+  }
+  return json({ ok: true, saida });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const url = new URL(req.url);
@@ -386,6 +469,7 @@ serve(async (req) => {
   const rota = url.pathname.split("/").filter(Boolean).pop();
   try {
     if (rota === "regras") return await rodarRegras(req, admin);
+    if (rota === "recuo") return await rodarRecuo(req, admin);
     if (rota === "link") return await gerarLink(req, admin, supabaseUrl);
     if (rota === "acao") return await acao(req, admin, supabaseUrl);
     if (rota === "criativo") return await enviarCriativo(req, admin, supabaseUrl);

@@ -6,8 +6,9 @@ import { brl, painel } from "./formato";
 
 export interface RegraTrafego {
   id: string; conta_ref: string; nome: string; tipo: string; dias: number; aumento_pct: number; teto_verba: number | null; ativa: boolean;
+  roas_min?: number; gasto_min?: number;
   ultima_execucao: string | null;
-  ultimo_resultado: { ok: boolean; hoje?: string; erro?: string; decisoes?: { nome: string; subiu: boolean; verba: number; novo: number | null }[] } | null;
+  ultimo_resultado: { ok: boolean; hoje?: string; erro?: string; decisoes?: { nome: string; subiu?: boolean; recuou?: boolean; vigiando?: boolean; verba: number; novo: number | null; motivo?: string }[] } | null;
 }
 export interface MudancaAuto { quando: string; nome: string; texto: string }
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -34,13 +35,13 @@ export function AutomacoesTrafego({ regras, situacoes, mudancas, moeda, hoje, no
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300 ring-1 ring-violet-400/30"><Bot className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-bold">Automações <span className={cn("ml-2 rounded-full px-2 py-0.5 text-xs font-semibold", ativas.length ? "bg-emerald-500/20 text-emerald-300" : "bg-white/10 text-white/50")}>{ativas.length ? `${ativas.length} ligada${ativas.length > 1 ? "s" : ""}` : "desligadas"}</span></span>
-          <span className="block text-xs text-white/55">{ativas.length ? `Próxima checagem: hoje à 00:00 (em ${falta(prox - agora)}). Roda no servidor, com o computador desligado.` : "Nenhuma regra ligada."}</span>
+          <span className="block text-xs text-white/55">{!ativas.length ? "Nenhuma regra ligada." : `${ativas.some((r) => r.tipo === "escalar") ? `Próxima checagem para aumentar: hoje à 00:00 (em ${falta(prox - agora)}). ` : ""}${ativas.some((r) => r.tipo === "recuar") ? "O recuo de verba é checado de hora em hora. " : ""}Roda no servidor, com o computador desligado.`}</span>
         </span>
         {aberto ? <ChevronUp className="h-4 w-4 text-white/50" /> : <ChevronDown className="h-4 w-4 text-white/50" />}
       </button>
       {aberto && (
         <div className="mt-3 space-y-3">
-          {regras.map((r) => <CartaoRegra key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} situacoes={[...situacoes.values()].filter((s) => s.regraId === r.id)} moeda={moeda} hoje={hoje} />)}
+          {regras.map((r) => r.tipo === "recuar" ? <CartaoRecuo key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} moeda={moeda} /> : <CartaoRegra key={r.id} r={r} nomeConta={nomeConta(r.conta_ref)} alterar={alterar} situacoes={[...situacoes.values()].filter((s) => s.regraId === r.id)} moeda={moeda} hoje={hoje} />)}
           {mudancas.length > 0 && (
             <div className="rounded-xl bg-white/[0.04] p-3">
               <p className="mb-1.5 text-xs font-semibold text-white/70">O que as automações já mudaram</p>
@@ -48,6 +49,29 @@ export function AutomacoesTrafego({ regras, situacoes, mudancas, moeda, hoje, no
             </div>)}
         </div>)}
     </section>
+  );
+}
+
+function CartaoRecuo({ r, nomeConta, alterar, moeda }: { r: RegraTrafego; nomeConta: string; alterar: (id: string, p: Partial<Pick<RegraTrafego, "ativa">>) => Promise<void>; moeda: string }) {
+  const res = r.ultimo_resultado;
+  const vigiados = (res?.decisoes ?? []).filter((d) => d.vigiando || d.recuou);
+  return (
+    <div className={cn("rounded-xl border p-3", r.ativa ? "border-violet-400/30 bg-violet-500/[0.06]" : "border-white/10 bg-white/[0.02]")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" role="switch" aria-checked={r.ativa} aria-label={r.ativa ? "Desligar automação" : "Ligar automação"} onClick={() => void alterar(r.id, { ativa: !r.ativa })} className={cn("relative h-6 w-11 shrink-0 rounded-full transition", r.ativa ? "bg-violet-500" : "bg-white/20")}>
+          <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", r.ativa ? "left-[22px]" : "left-0.5")} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Voltar a verba quando o ROAS cai <span className="font-normal text-white/45">· conta {nomeConta}</span></p>
+          <p className="text-xs text-white/70">Aumentou a verba e o ROAS da campanha/conjunto ficou abaixo de {String(r.roas_min ?? 1.5).replace(".", ",")} → volta ao valor de antes. Julga depois de {brl(Number(r.gasto_min ?? 20), moeda)} gastos desde o aumento.</p>
+        </div>
+      </div>
+      {res && <p className={cn("mt-2 text-xs", res.ok ? "text-white/55" : "text-rose-300")}>Última checagem: {r.ultima_execucao ? quando(r.ultima_execucao) : "—"} — {res.ok ? (vigiados.length ? `${vigiados.length} aumento(s) em observação` : "nenhum aumento em observação") : `erro: ${res.erro}`}</p>}
+      {r.ativa && vigiados.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {vigiados.map((d, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-xs"><span className="max-w-[420px] truncate font-medium text-white/85">{d.nome}</span><span className={d.recuou ? "text-amber-200" : "text-white/60"}>{d.recuou ? `voltou para ${brl(d.novo, moeda)} · ` : ""}{d.motivo}</span></li>)}
+        </ul>)}
+    </div>
   );
 }
 
