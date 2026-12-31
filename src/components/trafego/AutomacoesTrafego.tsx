@@ -63,7 +63,7 @@ function CartaoRecuo({ r, nomeConta, alterar, moeda }: { r: RegraTrafego; nomeCo
         </button>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Voltar a verba quando o ROAS cai <span className="font-normal text-white/45">· conta {nomeConta}</span></p>
-          <p className="text-xs text-white/70">Aumentou a verba e o ROAS do dia da campanha/conjunto ficou abaixo de {String(r.roas_min ?? 1.5).replace(".", ",")} → volta ao valor de antes. Julga depois de {brl(Number(r.gasto_min ?? 20), moeda)} gastos no dia (no dia do aumento, contados a partir dele).</p>
+          <p className="text-xs text-white/70">Aumentou a verba e o ROAS do dia da campanha/conjunto ficou abaixo de {String(r.roas_min ?? 1.5).replace(".", ",")} → volta ao valor de antes. Julga depois de {brl(Number(r.gasto_min ?? 20), moeda)} gastos no dia (no dia do aumento, contados a partir dele). Campanhas com bid cap ficam de fora.</p>
         </div>
       </div>
       {res && <p className={cn("mt-2 text-xs", res.ok ? "text-white/55" : "text-rose-300")}>Última checagem: {r.ultima_execucao ? quando(r.ultima_execucao) : "—"} — {res.ok ? (vigiados.length ? `${vigiados.length} aumento(s) em observação` : "nenhum aumento em observação") : `erro: ${res.erro}`}</p>}

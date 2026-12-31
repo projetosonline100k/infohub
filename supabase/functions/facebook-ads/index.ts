@@ -419,7 +419,16 @@ async function rodarRecuo(req: Request, admin: Admin) {
       const insights: Record<Nivel, InsightDia[]> = { campanha: [], conjunto: [], anuncio: [] };
       for (const x of (ins.data ?? []) as Admin[]) insights[x.nivel as Nivel]?.push({ ref: x.ref, dia: x.dia, gasto: +x.gasto, impressoes: +x.impressoes, cliques: +x.cliques });
       const info = cli.data?.operacao_info ?? null;
-      const donos = donosDaVerba(campanhas.filter((c: Admin) => doProjeto(c, info)), conjuntos);
+      // Bid cap fica de fora (31/12/2026, Davi: "tenho que ir aumentando para ver se a camp gasta"): ali a verba é teto e quem segura o custo é o lance.
+      // A estratégia vem direto da Meta a cada rodada; se a leitura falhar, a regra não mexe em nada.
+      const [lancesC, lancesJ] = await Promise.all([
+        paginar(`${ref}/campaigns`, ctx.token, { fields: "id,bid_strategy" }),
+        paginar(`${ref}/adsets`, ctx.token, { fields: "id,campaign_id,bid_strategy" }),
+      ]);
+      const bidCap = (x: Admin) => x.bid_strategy === "LOWEST_COST_WITH_BID_CAP";
+      const fora = new Set<string>([...lancesC.filter(bidCap).map((x) => x.id), ...lancesJ.filter(bidCap).flatMap((x) => [x.id, x.campaign_id])]);
+      const donos = donosDaVerba(campanhas.filter((c: Admin) => doProjeto(c, info) && !fora.has(c.ref)), conjuntos);
+      if (!simular && fora.size) await admin.from("trafego_verbas").delete().eq("regra_id", rg.id).in("ref", [...fora]);
       const estados = ((vig.data ?? []) as Admin[]).map((x) => ({ ...x, verba: +x.verba, antes: x.antes != null ? +x.antes : null, gasto_base: +x.gasto_base })) as EstadoVerba[];
       const vendas = ((vs.data ?? []) as VendaTrafego[]).map(aplicarUtmHerdada);
       const decisoes = decidirRecuo({ regra: { roas_min: +rg.roas_min, gasto_min: +rg.gasto_min }, hoje, donos, estados, est: { campanhas, conjuntos, anuncios }, insights, vendas });
