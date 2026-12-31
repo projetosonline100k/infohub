@@ -34,6 +34,11 @@ test('ROAS de 1,5 para cima mantém o aumento', () => {
   const d = rodar({ estados: vigiando(), insights: ins('2026-12-31', 40), vendas: [venda('2026-12-31', 30, 1), venda('2026-12-31', 30, 2)] });
   assert.equal(d.recuar, false); assert.equal(d.estado.antes, 20);
 });
+test('o ROAS é só o do dia: venda de ontem não salva hoje', () => {
+  const insights = { campanha: [], conjunto: [{ ref: '21', dia: '2026-12-30', gasto: 10, impressoes: 1, cliques: 1 }, { ref: '21', dia: '2026-12-31', gasto: 30, impressoes: 1, cliques: 1 }], anuncio: [] };
+  const d = rodar({ estados: vigiando({ aumentou_em: '2026-12-30' }), insights, vendas: [venda('2026-12-30', 500, 1)] });
+  assert.equal(d.recuar, true); assert.equal(d.roas, 0);
+});
 test('redução à mão e aumento com mais de 7 dias deixam de ser vigiados', () => {
   assert.equal(rodar({ donos: [dono(30)], estados: vigiando() }).estado.antes, null);
   assert.equal(rodar({ estados: vigiando({ aumentou_em: '2026-12-20' }), insights: ins('2026-12-31', 99) }).estado.antes, null);
