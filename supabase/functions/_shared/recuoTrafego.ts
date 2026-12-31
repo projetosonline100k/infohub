@@ -1,7 +1,7 @@
 // Regra "recuar" do Tráfego (31/12/2026, Davi: "sempre que aumentar o orçamento e o ROAS ficar abaixo de 1,5, voltar para o que estava antes").
 // Lógica pura (testada em tests/recuoTrafego.test.mjs). A edge facebook-ads (/recuo, de hora em hora) busca os dados, chama isto e aplica na Meta.
 // Vale por campanha (CBO) ou conjunto (ABO), nunca pelo total da conta.
-// ROAS = líquido ÷ gasto daquele item NO DIA (Davi: "sempre se baseia no dia"). Só julga depois de gasto_min no dia (no dia do aumento, contado a partir do aumento).
+// ROAS = líquido ÷ gasto daquele item NO DIA (Davi: "sempre se baseia no dia"). Só julga depois de gasto_min gastos NO DIA, contando o que foi gasto antes do aumento.
 import { montarTabela, somarDias, type Estrutura, type InsightDia, type Nivel, type VendaTrafego } from "./trafegoAtribuicao.ts";
 import type { DonoVerba } from "./regrasTrafego.ts";
 
@@ -40,9 +40,8 @@ export function decidirRecuo(e: {
     if (ant.aumentou_em < somarDias(e.hoje, -(DIAS_VIGIANDO - 1))) return { alvo, estado: parado, recuar: false, motivo: `aumento firmado (${DIAS_VIGIANDO} dias)` };
     const estado: EstadoVerba = { ...base, antes: ant.antes, aumentou_em: ant.aumentou_em, gasto_base: ant.gasto_base };
     const l = linha(alvo, e.hoje);
-    const doAumento = ant.aumentou_em === e.hoje;
-    const gasto = l?.gasto ?? 0, desde = gasto - (doAumento ? ant.gasto_base : 0), vendas = l?.vendas ?? 0;
-    if (desde < e.regra.gasto_min) return { alvo, estado, recuar: false, gasto: r2(gasto), vendas, motivo: `gastou R$ ${br(Math.max(0, desde))} ${doAumento ? "desde o aumento" : "hoje"}; julga a partir de R$ ${br(e.regra.gasto_min)}` };
+    const gasto = l?.gasto ?? 0, vendas = l?.vendas ?? 0;
+    if (gasto < e.regra.gasto_min) return { alvo, estado, recuar: false, gasto: r2(gasto), vendas, motivo: `gastou R$ ${br(gasto)} hoje; julga a partir de R$ ${br(e.regra.gasto_min)}` };
     const roas = r2((l?.liquido ?? 0) / gasto);
     const resumo = `ROAS de ${dm(e.hoje)}: ${br(roas)} (${vendas} venda(s), R$ ${br(gasto)} gastos)`;
     if (roas >= e.regra.roas_min) return { alvo, estado, recuar: false, roas, gasto: r2(gasto), vendas, motivo: `${resumo}: mantém` };

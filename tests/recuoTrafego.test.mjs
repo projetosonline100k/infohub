@@ -23,8 +23,9 @@ test('aumento passa a ser vigiado, com o gasto do momento como base', () => {
   const d = rodar({ estados: [{ nivel: 'conjunto', ref: '21', nome: 'cj', verba: 20, antes: null, aumentou_em: null, gasto_base: 0 }], insights: ins('2026-12-31', 12) });
   assert.equal(d.recuar, false); assert.equal(d.estado.antes, 20); assert.equal(d.estado.gasto_base, 12);
 });
-test('não julga antes de gastar R$ 20 depois do aumento', () => {
-  assert.equal(rodar({ estados: vigiando(), insights: ins('2026-12-31', 29) }).recuar, false);
+test('não julga antes de gastar R$ 20 no dia; o gasto de antes do aumento conta', () => {
+  assert.equal(rodar({ estados: vigiando(), insights: ins('2026-12-31', 19) }).recuar, false);
+  assert.equal(rodar({ estados: vigiando(), insights: ins('2026-12-31', 25) }).recuar, true);
 });
 test('ROAS abaixo de 1,5 volta para a verba de antes', () => {
   const d = rodar({ estados: vigiando(), insights: ins('2026-12-31', 40), vendas: [venda('2026-12-31', 27, 1)] });
