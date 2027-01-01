@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Uma última opção</title>
+<style>
+:root{--ink:#f4f2fb;--navy:#fff;--bg:#0b0a14;--card:#16141f;--muted:#b9b4cf;--line:rgba(255,255,255,.13)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.barra{height:12px;margin:0 6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.barra i{display:block;height:100%;width:80%;border-radius:99px;background:repeating-linear-gradient(45deg,#22c55e 0 10px,#16a34a 10px 20px);background-size:28px 28px;animation:encher 1.8s ease-out,listras .9s linear infinite}
+.passo{text-align:center;margin:8px 0 0;font-size:13.5px;font-weight:700;color:#86efac}
+@keyframes encher{from{width:0}}
+@keyframes listras{to{background-position:28px 0}}
+@media(prefers-reduced-motion:reduce){.barra i{animation:none}}
+main{max-width:680px;margin:0 auto;padding:20px 18px 56px}
+h1{color:var(--navy);text-align:center;font-size:25px;line-height:1.22;margin:0 0 12px}
+h2{color:var(--navy);font-size:22px;line-height:1.25;margin:0 0 12px;text-align:center}
+.sub{text-align:center;color:var(--muted);margin:0 0 22px}
+.vsl{position:relative;width:100%;max-width:340px;aspect-ratio:9/16;margin:18px auto 0;border-radius:18px;overflow:hidden;background:#000;user-select:none}
+.vsl video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#ouvir{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;border:0;background:transparent;color:#fff;cursor:pointer;font-family:inherit}
+#ouvir span{display:flex;width:100%;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border:2px solid rgba(255,255,255,.9);border-radius:10px;background:rgba(224,98,63,.88)}
+#ouvir strong{font-size:17px;font-weight:800;line-height:1.25}
+#ouvir svg{width:56px;height:56px}
+#ouvir[hidden],#oferta[hidden]{display:none}
+.topo{position:absolute;left:0;right:0;bottom:0;height:11px;background:rgba(0,0,0,.55);pointer-events:none}
+.topo i{display:block;height:100%;width:0;background:#ff3b30}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 20px;margin-top:22px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:7px 0 7px 30px;position:relative}
+li::before{content:"✓";position:absolute;left:4px;color:#86efac;font-weight:900}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;white-space:nowrap;padding-left:10px}
+.total td{border:0;font-size:24px;font-weight:900;color:var(--navy);padding-top:16px}
+.buy{margin-top:18px;text-align:center}
+cakto-upsell-accept,cakto-upsell-reject{display:block;text-align:center;margin-top:10px}
+cakto-upsell-reject::part(button){color:#b9b4cf}
+.reviews{margin-top:30px}
+.marquee{overflow:hidden;width:100vw;margin-left:calc(50% - 50vw);padding:4px 0}
+.track{display:flex;width:max-content;animation:slide 80s linear infinite}
+.marquee:hover .track,.marquee:active .track,.marquee:focus .track{animation-play-state:paused}
+.group{display:flex;align-items:flex-start;gap:14px;padding-right:14px}
+blockquote{width:min(290px,76vw);margin:0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:16px}
+blockquote footer{color:var(--muted);font-size:13px;margin-top:8px}
+blockquote.feature{width:auto;margin-top:14px}
+@keyframes slide{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.marquee{overflow-x:auto}.track{animation:none}.group[aria-hidden=true]{display:none}}
+.note{text-align:center;color:var(--muted);font-size:14px}
+.de{text-align:center;color:var(--muted);margin:0}.por{text-align:center;font-size:44px;font-weight:900;line-height:1.1;margin:4px 0}.dia{text-align:center;color:#86efac;font-weight:700;margin:0}
+
+:root{--bg:#000;--card:#0e0e0f;--line:#2a2a2e;--muted:#b4b4ba;--ink:#fff;--rosa:#ec5b97}
+body{background-color:#000;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:64px 64px;overflow-x:hidden}
+.faixa{background:var(--rosa);color:#fff;text-align:center;font-weight:800;font-size:13px;letter-spacing:.5px;padding:11px 10px}
+main{padding-top:18px}
+h1{font-size:30px;font-weight:900;line-height:1.24}mark{background:#f9e064;color:#111;border-radius:6px;padding:0 5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+h2{font-size:26px;font-weight:900}
+.txt{text-align:center;color:var(--muted);margin:22px 0}
+.leque{position:relative;height:330px;margin:22px 0 0;border-radius:20px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#2338c8,#0a0f45 70%)}
+.leque img{position:absolute;width:36%;max-width:190px;border-radius:18px;border:4px solid #17171c;box-shadow:0 18px 30px rgba(0,0,0,.6);top:44px}
+.leque img:nth-child(1){left:2%;transform:rotate(-9deg);top:66px}.leque img:nth-child(2){left:21%;transform:rotate(-3deg);top:36px}
+.leque img:nth-child(3){left:42%;transform:rotate(3deg);top:36px}.leque img:nth-child(4){left:62%;transform:rotate(9deg);top:66px}
+.marcas{display:grid;gap:10px;margin-top:20px}
+.marcas div{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 16px}
+.marcas div::before{content:"✓";flex:0 0 26px;height:26px;border-radius:50%;background:var(--rosa);text-align:center;font-weight:900;line-height:26px;font-size:15px}
+.ir{display:block;margin:24px 0 0;padding:20px 12px;border-radius:16px;background:#4ba356;box-shadow:0 0 30px rgba(75,163,86,.45);color:#fff;font-weight:800;text-align:center;text-decoration:none;font-size:19px}
+.bloco{margin-top:48px}
+.telas{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:18px -18px 0;padding:0 18px 14px}
+.telas img{flex:0 0 56%;max-width:230px;border-radius:24px;border:4px solid #26262b;scroll-snap-align:center}
+.foto{margin-top:22px;text-align:center}.foto img{width:66%;max-width:260px;border-radius:24px;border:4px solid #26262b}
+.foto h3{margin:12px 0 2px;font-size:20px}.foto p{margin:0;color:var(--muted)}
+.roxo{margin:48px -18px 0;padding:32px 22px;background:#171033}.roxo h2{margin:0}
+.ideal{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:12px;text-align:center}.ideal h3{margin:0;font-size:18px}.ideal p{margin:6px 0 0;color:var(--muted);font-size:15.5px}
+#preco{border-radius:22px;scroll-margin-top:12px;margin-top:48px}
+.aplicada{color:#6ee7a0;font-weight:800;margin:0 0 8px}
+.ativa{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #2f6b4a;background:#122018;border-radius:14px;padding:13px 14px;font-weight:800;font-size:14px}
+.ativa span{background:#6ee7a0;color:#08130d;border-radius:10px;padding:3px 12px;font-size:12.5px}
+.recebe{font-weight:900;font-size:14px;margin:20px 0 4px}
+.hoje{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-weight:900}.hoje b{color:var(--rosa);font-size:56px;line-height:1.1}
+.selos{text-align:center;color:var(--muted);font-size:14px;font-weight:700;margin:8px 0}
+.garantia{display:flex;gap:14px;align-items:center;margin-top:18px}.garantia img{width:66px;height:66px}.garantia p{margin:0;color:var(--muted);font-size:15px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}summary{font-weight:700;cursor:pointer}details p{color:var(--muted);margin:8px 0 0}
+blockquote{background:var(--card)}
+.rapida{margin-top:0;border-radius:22px}.rapida .buy{margin-top:8px}
+.falta{text-align:center;font-size:21px;font-weight:900;margin:0 0 10px}.passo{margin-bottom:22px}
+.alerta{background:#a90000;color:#fff;text-align:center;padding:14px 14px 16px}
+.alerta p{margin:0 0 10px;font-weight:900;font-size:17px;line-height:1.3}
+.relogio{display:flex;gap:10px;justify-content:center}.relogio div{background:#fff;color:#990000;border-radius:10px;width:130px;padding:6px 0;font-weight:700;font-size:14px;line-height:1.2}.relogio b{display:block;font-size:26px}
+.quase{text-align:center;font-weight:900;font-size:21px;line-height:1.3;text-transform:uppercase;margin:0 0 16px}.quase span{color:#ffb400}
+.compra{background:#fff;border-radius:99px;padding:0 3px 0 0}.compra div{width:99%;display:flex;justify-content:space-between;background:#a90000;border-radius:99px;padding:5px 16px;font-weight:900;font-size:14px}
+.setas{display:block;width:150px;margin:10px auto 6px}
+.ultima{text-align:center;color:#ffb400;font-weight:900;font-size:38px;line-height:1.05;text-transform:uppercase;margin:0 0 10px}.sem{text-align:center;margin:0 0 18px;font-size:17px}
+.compra.produto{margin-bottom:18px}.compra.produto div{background:#ffb400;color:#1a1200}
+.preco{text-align:center;font-weight:900;font-size:52px;line-height:1.05;margin:18px 0}.preco b{color:#ffb400;font-size:72px;white-space:nowrap}.preco small{display:block;font-size:22px}
+.leque{position:relative;height:330px;margin:22px 0 0;border-radius:20px;overflow:hidden;background:radial-gradient(120% 90% at 50% 20%,#2338c8,#0a0f45 70%)}
+.leque img{position:absolute;width:36%;max-width:190px;border-radius:18px;border:4px solid #17171c;box-shadow:0 18px 30px rgba(0,0,0,.6);top:44px}
+.leque img:nth-child(1){left:2%;transform:rotate(-9deg);top:66px}.leque img:nth-child(2){left:21%;transform:rotate(-3deg);top:36px}
+.leque img:nth-child(3){left:42%;transform:rotate(3deg);top:36px}.leque img:nth-child(4){left:62%;transform:rotate(9deg);top:66px}
+.leque{margin:0 0 4px}
+</style>
+</head>
+<body>
+<div class="alerta">
+  <p>ESPERE! TEMOS UMA OFERTA EXCLUSIVA PARA VOCÊ</p>
+  <div class="relogio" role="timer"><div><b id="min">10</b>Minutos</div><div><b id="seg">00</b>Segundos</div></div>
+</div>
+<main>
+  <p class="ultima">Sua última oportunidade!</p>
+  <p class="sem">Um ano é muito? Comece com 3 meses.</p>
+  <div class="compra produto" role="progressbar" aria-label="Sua compra" aria-valuenow="99" aria-valuemin="0" aria-valuemax="100"><div><span>Instalivros 3 meses</span><span>99%</span></div></div>
+  <div class="leque" role="img" aria-label="Telas do aplicativo Instalivros"><img src="/quiz/instalivros/app-biblioteca.jpg" alt=""><img src="/quiz/instalivros/app-inicio.jpg" alt=""><img src="/upsell-instalivros/img/player.webp" alt=""><img src="/upsell-instalivros/img/livro.webp" alt=""></div>
+
+  <p class="sub">O mesmo Instalivros, por um valor menor e sem mensalidade.</p>
+
+  <section class="card">
+    <ul>
+      <li>Mais de 950 audiolivros resumidos</li>
+      <li>Cada livro em cerca de 20 minutos</li>
+      <li>3 meses de acesso, sem cobrança automática</li>
+    </ul>
+    <p class="preco">por <b>R$ 37</b><small>uma única vez</small></p>
+    <div class="buy">
+      <cakto-upsell-buttons>
+        <cakto-upsell-accept bg-color="#15803d" text-color="#ffffff" upsell-accept-url="members_area" offer-id="7vjf25b" offer-type="upsell" upsell-reject-url="members_area">SIM, QUERO OS 3 MESES</cakto-upsell-accept>
+        <cakto-upsell-reject upsell-reject-url="members_area">Não, obrigado</cakto-upsell-reject>
+      </cakto-upsell-buttons>
+    </div>
+  </section>
+</main>
+<script src="https://caktoscripts.nyc3.cdn.digitaloceanspaces.com/upsell.js"></script>
+<script>
+/* Medição (pixel Leitura Speed BR): só no site publicado, sem mexer no checkout. */
+(function(){
+  if(!/vercel\.app$/.test(location.hostname))return;
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  var ID='1166715096279371', feito={};
+  fbq('set','autoConfig',false,ID);
+  fbq('init',ID);
+  function medir(n){ if(feito[n])return; feito[n]=1; fbq('trackSingleCustom',ID,'Upsell3Meses_'+n); }
+  medir('Abriu');
+  document.addEventListener('click',function(e){
+    var c=e.composedPath?e.composedPath():[e.target];
+    for(var i=0;i<c.length;i++){
+      var tag=c[i]&&c[i].tagName;
+      if(tag==='CAKTO-UPSELL-ACCEPT'){medir('CliqueSim');return}
+      if(tag==='CAKTO-UPSELL-REJECT'){medir('CliqueNao');return}
+    }
+  },true);
+})();
+</script>
+<script>
+/* contador de 10 minutos: não recomeça ao recarregar e para em zero */
+(function(){
+  var CH='upsell3-fim',fim=0;
+  try{fim=+sessionStorage.getItem(CH)}catch(e){}
+  if(!fim){fim=Date.now()+600000;try{sessionStorage.setItem(CH,fim)}catch(e){}}
+  function tic(){var r=Math.max(0,Math.round((fim-Date.now())/1000));
+    document.getElementById('min').textContent=('0'+Math.floor(r/60)).slice(-2);
+    document.getElementById('seg').textContent=('0'+r%60).slice(-2);}
+  tic();setInterval(tic,1000);
+})();
+</script>
+</body>
+</html>
