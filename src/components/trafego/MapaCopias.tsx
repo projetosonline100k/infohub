@@ -8,9 +8,11 @@ import { brl, painel } from "./formato";
 interface Conjunto { ref: string; nome: string; conta: string }
 
 /** Mapa de cópias (olho na linha da campanha): o criativo original à esquerda e as duplicações saindo dele, com gasto, lucro e vendas do período escolhido. */
-export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, statusDe, mudarStatus }: {
+export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, statusDe, mudarStatus, comSozinhos }: {
   conjuntos: Conjunto[]; anuncios: { ref: string; conjunto_ref: string }[]; linhas: LinhaTrafego[]; miniaturas: Record<string, string | null>; moeda: string;
   statusDe: (l: LinhaTrafego) => string | null | undefined; mudarStatus: (l: LinhaTrafego, ligar: boolean) => void;
+  /** Aba Conjuntos: mostra também quem não foi duplicado, embaixo das famílias. */
+  comSozinhos?: boolean;
 }) {
   const familias = useMemo(() => familiasDeCopias(conjuntos), [conjuntos]);
   const porRef = useMemo(() => new Map(linhas.filter((l) => l.nivel === "conjunto").map((l) => [l.ref, l])), [linhas]);
@@ -19,7 +21,10 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
   const vivo = (ref: string) => { const l = porRef.get(ref); return !!l && (l.gasto > 0 || l.vendas > 0 || statusDe(l) === "ACTIVE"); };
   const visiveis = familias.filter((f) => [f.original, ...f.copias].some((c) => c && vivo(c.ref)));
 
-  if (!visiveis.length) return <section className={`${painel} p-6 text-center text-sm text-white/60`}>Nenhum conjunto duplicado com gasto neste período.</section>;
+  const emFamilia = new Set(familias.flatMap((f) => [f.original, ...f.copias]).map((c) => c?.ref));
+  const sozinhos = comSozinhos ? conjuntos.filter((c) => !emFamilia.has(c.ref) && vivo(c.ref)) : [];
+
+  if (!visiveis.length && !sozinhos.length) return <section className={`${painel} p-6 text-center text-sm text-white/60`}>Nenhum conjunto duplicado com gasto neste período.</section>;
 
   const cartao = (c: Conjunto, titulo: string, destaque = false) => {
     const l = porRef.get(c.ref);
@@ -74,6 +79,11 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
             </div>
           </section>);
       })}
+      {sozinhos.length > 0 && (
+        <section className={`${painel} p-4`}>
+          <h3 className="mb-3 text-sm font-bold">Ainda sem cópias</h3>
+          <div className="flex flex-wrap gap-3">{sozinhos.map((c) => <div key={c.ref}>{cartao(c, c.nome)}</div>)}</div>
+        </section>)}
     </div>
   );
 }

@@ -384,6 +384,15 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
       await mudarStatus(x, ligar);
     })()} />;
   };
+  /** Olho da aba Conjuntos: o mapa com o que está na tabela (respeita os filtros). */
+  const mapaConjuntos = (refs: string[]) => {
+    if (!base || !tabelaCamp) return null;
+    const naTela = new Set(refs);
+    return <MapaCopias comSozinhos conjuntos={base.conjuntos.filter((c) => naTela.has(c.ref))} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(x, ligar) => void (async () => {
+      if (!ligar && !(await confirmar(`Desligar “${x.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
+      await mudarStatus(x, ligar);
+    })()} />;
+  };
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -518,7 +527,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} historicoLongo={historicoLongo} automacaoDe={automacaoDe} copiasDe={copiasDe} />
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} historicoLongo={historicoLongo} automacaoDe={automacaoDe} copiasDe={copiasDe} mapaConjuntos={mapaConjuntos} />
       </>)}
   </>);
 }

@@ -30,6 +30,8 @@ interface Props {
   automacaoDe?: (l: LinhaTrafego) => { rodando: string | null; proxima: string | null; detalhe: string | null; tom: "ok" | "espera" | "neutro" } | null;
   /** Mapa de cópias da linha (null = essa linha não tem conjunto duplicado). */
   copiasDe?: (l: LinhaTrafego) => ReactNode;
+  /** Mapa dos conjuntos que estão na tela (aba Conjuntos). */
+  mapaConjuntos?: (refs: string[]) => ReactNode;
 }
 /** Números da linha no instante em que a verba foi mudada (período que estava na tela). */
 export interface FotoVerba { gasto: number | null; faturamento: number | null; liquido: number | null; vendas: number | null; de: string; ate: string; dados_em: string }
@@ -230,7 +232,8 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, historicoLongo, vendasDaLinha, mudancas, automacaoDe, copiasDe }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, historicoLongo, vendasDaLinha, mudancas, automacaoDe, copiasDe, mapaConjuntos }: Props) {
+  const [verMapa, setVerMapa] = useState(false);   // o olho da aba Conjuntos: troca as linhas pelo mapa de cópias
   const [abertas, setAbertas] = useState<Set<string>>(new Set());   // campanhas com o mapa de cópias aberto
   const olho = (l: LinhaTrafego) => {
     if (!copiasDe?.(l)) return null;
@@ -314,6 +317,10 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
       <span className="inline-flex items-center gap-1.5">{r}{c && <ArrowDownUp className={cn("h-3.5 w-3.5", ordem.campo === c ? "text-sky-300" : "text-white/40")} />}</span>
     </th>
   );
+  const mapaLigado = nivel === "conjunto" && verMapa && !!mapaConjuntos;
+  const olhoMapa = mapaConjuntos && (
+    <button type="button" aria-pressed={verMapa} onClick={() => setVerMapa((v) => !v)} title="Organizar em mapa: originais e cópias" aria-label="Organizar em mapa" className={cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold normal-case", verMapa ? "bg-sky-500 text-white" : "border border-white/20 text-white/75 hover:bg-white/10")}>{verMapa ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}Mapa</button>
+  );
   const td = (v: string, cls?: string) => <td className={cn("px-3 py-3 text-right tabular-nums", cls)}>{v}</td>;
   const celula = (c: Metrica, v: number | null) => {
     if (v === null) return td(c.formato === "vezes" ? "—" : "N/A", "text-white/40");
@@ -378,8 +385,10 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
       {/* Celular: um cartão por linha, com liga/pausa, números e verba com atalhos (+10%, +20%…) */}
       {mobile ? (
         <section className="space-y-3">
+          {nivel === "conjunto" && olhoMapa}
+          {mapaLigado && mapaConjuntos(linhas.map((l) => l.ref))}
           {linhas.length === 0 && <p className={cn(caixa, "p-8 text-center text-sm text-white/50")}>Nada aqui com esses filtros.</p>}
-          {linhas.map((l) => {
+          {!mapaLigado && linhas.map((l) => {
             const ativo = statusDe(l) === "ACTIVE", chaveL = `${l.nivel}:${l.ref}`;
             const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
             const mini = nivel === "anuncio" ? miniaturas[l.ref] : null;
@@ -451,13 +460,16 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
           <thead className="bg-[#14213a]"><tr>
             <th className="w-12 px-3 py-3.5">{sel && <input type="checkbox" checked={todosMarcados} onChange={marcarTodos} className="h-4 w-4 accent-sky-500" aria-label="Marcar todos" />}</th>
             {th("Status", undefined, true)}
-            {th(nivel === "campanha" ? "Campanha" : nivel === "conjunto" ? "Conjunto" : "Anúncio", "nome", true)}
+            {nivel === "conjunto" && olhoMapa
+              ? <th className="whitespace-nowrap px-3 py-3.5 text-left text-xs font-bold uppercase tracking-wide text-white/85"><span className="inline-flex items-center gap-3"><button type="button" className="inline-flex items-center gap-1.5 uppercase hover:text-white" onClick={() => ordenarPor("nome")}>Conjunto<ArrowDownUp className={cn("h-3.5 w-3.5", ordem.campo === "nome" ? "text-sky-300" : "text-white/40")} /></button>{olhoMapa}</span></th>
+              : th(nivel === "campanha" ? "Campanha" : nivel === "conjunto" ? "Conjunto" : "Anúncio", "nome", true)}
             {nivel !== "anuncio" && th("Orçamento")}
             {cols.map((c) => <Fragment key={c.id}>{th(c.rotulo, c.id, false, c.ajuda)}</Fragment>)}
           </tr></thead>
           <tbody>
             {linhas.length === 0 && <tr><td colSpan={4 + cols.length} className="px-3 py-10 text-center text-white/50">Nada aqui com esses filtros.</td></tr>}
-            {linhas.map((l) => {
+            {mapaLigado && <tr><td colSpan={4 + cols.length} className="bg-black/30 p-0"><div className="sticky left-0 w-[min(1100px,calc(100vw-4rem))] p-3">{mapaConjuntos(linhas.map((l) => l.ref))}</div></td></tr>}
+            {!mapaLigado && linhas.map((l) => {
               const ativo = statusDe(l) === "ACTIVE";
               const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
               const mini = nivel === "anuncio" ? miniaturas[l.ref] : null;
