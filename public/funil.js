@@ -50,10 +50,16 @@
   if (pagina === 'livros') {
     var v = document.getElementById('v');
     if (!v) passo('livros_oferta');   /* página em texto: a oferta aparece ao abrir */
-    else v.addEventListener('timeupdate', function () {
-      if (v.muted) return;   /* o vídeo começa mudo sozinho: só conta depois que a pessoa liga o som */
-      passo('livros_video');
-      if (v.currentTime >= 336.8) passo('livros_oferta');
-    });
+    else {
+      var oferta = +v.getAttribute('data-oferta') || 336.8;   /* segundo em que os botões aparecem */
+      passo('livros_d' + Math.round(oferta));
+      v.addEventListener('timeupdate', function () {
+        if (v.muted) return;   /* o vídeo começa mudo sozinho: só conta depois que a pessoa liga o som */
+        passo('livros_video');
+        /* retenção: marca cada 5 segundos alcançados (a página não deixa pular o vídeo) */
+        for (var t = 0; t <= v.currentTime && t <= 5400; t += 5) passo('livros_s' + t);
+        if (v.currentTime >= oferta) passo('livros_oferta');
+      });
+    }
   }
 })();

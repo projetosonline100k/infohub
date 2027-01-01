@@ -11,6 +11,7 @@ import { CardMetrica, EvolucaoRoas, FiltroProjetos, GraficoFaturamento, RankingP
 import { TrafegoProjeto } from "@/components/trafego/TrafegoProjeto";
 import { GerenciadorDoProjeto, PaginaEInfo, type FichaProjeto } from "@/components/operacao/PaginaEInfo";
 import { FunilProduto } from "@/components/operacao/FunilProduto";
+import { RetencaoVideo } from "@/components/operacao/RetencaoVideo";
 import { brl, nf, pct } from "@/components/trafego/formato";
 import { chamarFacebook } from "@/lib/empresa/adsApi";
 import { etiqueta, gastoPorSigla, limparSigla } from "@/lib/operacao/sigla";
@@ -343,7 +344,10 @@ export default function OperacaoLowTicket() {
                       <GerenciadorDoProjeto clienteId={proj.id} ficha={proj.ficha} aoMudar={() => void ler()} />
                     </div>
                   : aba === "funil"
-                  ? <FunilProduto key={aberto} clienteId={aberto} de={periodoAtual.de} ate={periodoAtual.ate} contas={proj.contas} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} />
+                  ? <div className="space-y-4">
+                      <FunilProduto key={aberto} clienteId={aberto} de={periodoAtual.de} ate={periodoAtual.ate} contas={proj.contas} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} />
+                      <RetencaoVideo key={`video-${aberto}`} clienteId={aberto} de={periodoAtual.de} ate={periodoAtual.ate} />
+                    </div>
                   : <TrafegoProjeto key={`${aberto}|${proj.ficha.sigla ?? ""}|${proj.contas.join(",")}|${(proj.ficha.campanhas ?? []).join(",")}`} clienteId={aberto} sigla={limparSigla(proj.ficha.sigla) || undefined} campanhasLigadas={proj.ficha.campanhas} contasRefs={proj.contas} />}
               </section>
             );
