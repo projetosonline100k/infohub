@@ -66,10 +66,10 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
             </button>) : <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/5"><ImageOff className="h-4 w-4 text-white/30" /></span>}
           <div className="min-w-0 flex-1">
             <HoverCard openDelay={150} closeDelay={80}>
-              <HoverCardTrigger asChild><p tabIndex={0} className="flex cursor-default items-center gap-1.5 text-sm font-bold decoration-white/30 underline-offset-4 hover:underline"><span className={cn("h-2 w-2 shrink-0 rounded-full bg-current", cor)} /><span className="truncate">{titulo}</span></p></HoverCardTrigger>
+              <HoverCardTrigger asChild><p tabIndex={0} className="flex cursor-default items-center gap-1.5 text-sm font-bold decoration-white/30 underline-offset-4 hover:underline"><span className={cn("h-2 w-2 shrink-0 rounded-full bg-current", cor)} /><span className="line-clamp-3 break-words leading-tight">{c.nome}</span></p></HoverCardTrigger>
               <HoverCardContent side="right" align="start" collisionPadding={12} className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={c.nome} dias={historico.get(`conjunto:${c.ref}`)} longo={historicoLongo.get(`conjunto:${c.ref}`)} m={(v) => brl(v, moeda)} mudancas={mudancas.get(`conjunto:${c.ref}`)} /></HoverCardContent>
             </HoverCard>
-            <p className="text-[11px] text-white/45">{ligado ? "Ligado" : "Desligado"}</p>
+            <p className="mt-0.5 text-[11px] text-white/45">{titulo !== c.nome && `${titulo} · `}{ligado ? "Ligado" : "Desligado"}</p>
           </div>
           {l && <button type="button" role="switch" aria-checked={ligado} aria-label={`${ligado ? "Desligar" : "Ligar"} ${titulo}`} onClick={() => mudarStatus(l, !ligado)}
             className={cn("relative h-5 w-9 shrink-0 self-start rounded-full transition-colors", ligado ? "bg-sky-500" : "bg-white/15")}><span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all", ligado ? "left-[18px]" : "left-0.5")} /></button>}
