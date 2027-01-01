@@ -142,7 +142,11 @@ test('historicoPorDia: 7 dias enfileirados com vendas, faturamento e gasto por c
   const c = h.get('campanha:111111');
   assert.equal(c.length, 7);
   assert.equal(c[0].dia, '2026-12-01');
-  assert.deepEqual(c[6], { dia: '2026-12-07', vendas: 1, faturamento: 47, liquido: 47, gasto: 30 });
+  assert.deepEqual(c[6], { dia: '2026-12-07', vendas: 1, faturamento: 47, liquido: 47, gasto: 30, impressoes: 0, cliques: 0 });
+  // impressões e cliques da Meta também entram por dia (CPC/CPM do cartão dos 7 dias)
+  const h2 = t.historicoPorDia([], est, { campanha: [{ ref: '111111', dia: '2026-12-07', gasto: 30, impressoes: 2000, cliques: 40 }], conjunto: [], anuncio: [] }, '2026-12-07');
+  assert.equal(h2.get('campanha:111111')[6].impressoes, 2000);
+  assert.equal(h2.get('campanha:111111')[6].cliques, 40);
   assert.equal(c[4].vendas, 1);
   assert.equal(c.reduce((a, d) => a + d.vendas, 0), 2);
   assert.equal(h.get('anuncio:411111')[6].vendas, 1);

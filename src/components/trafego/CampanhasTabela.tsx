@@ -168,10 +168,40 @@ function SeletorColunas({ colunas, setColunas }: { colunas: string[]; setColunas
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** Cartão dos últimos 7 dias, enfileirados (passar o mouse no nome). */
+/** Métricas dia a dia (e no total) do cartão dos 7 dias: o que a tabela principal mostra, mas por dia, para ver o efeito de cada mudança. */
+type BaseDia = { vendas: number; liquido: number; gasto: number; impressoes: number; cliques: number };
+function TabelaMetricasDia({ dias, tot, m }: { dias: DiaHistorico[]; tot: BaseDia; m: (v: number | null) => string }) {
+  const div = (a: number, b: number) => (b > 0 ? a / b : null);
+  const LINHAS: { r: string; f: (d: BaseDia) => number | null; txt: (v: number) => string; cor?: (v: number) => string }[] = [
+    { r: "CPA", f: (d) => div(d.gasto, d.vendas), txt: (v) => m(v) },
+    { r: "CPC", f: (d) => div(d.gasto, d.cliques), txt: (v) => m(v) },
+    { r: "CPM", f: (d) => (d.impressoes > 0 ? (d.gasto / d.impressoes) * 1000 : null), txt: (v) => m(v) },
+    { r: "CTR", f: (d) => div(d.cliques, d.impressoes), txt: (v) => `${nf(v * 100, 2)}%` },
+    { r: "ROAS", f: (d) => div(d.liquido, d.gasto), txt: (v) => xr(v), cor: (v) => (v >= 1 ? "text-emerald-300" : "text-rose-300") },
+    { r: "ROI", f: (d) => (d.gasto > 0 ? (d.liquido - d.gasto) / d.gasto : null), txt: (v) => pr(v), cor: (v) => (v >= 0 ? "text-emerald-300" : "text-rose-300") },
+  ];
+  const cabeca = "px-1.5 py-1 text-right text-[10px] font-semibold uppercase text-white/45";
+  return (
+    <div className="overflow-x-auto rounded-lg bg-white/[0.04] p-2">
+      <table className="w-full min-w-[520px] text-xs tabular-nums">
+        <thead><tr><th className={cn(cabeca, "text-left")}>Métrica</th>{dias.map((d) => <th key={d.dia} className={cabeca}>{SEMANA[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]} {d.dia.slice(8)}</th>)}<th className={cn(cabeca, "text-white/70")}>7 dias</th></tr></thead>
+        <tbody>
+          {LINHAS.map((l) => (
+            <tr key={l.r} className="border-t border-white/5">
+              <td className="px-1.5 py-1 font-semibold text-white/70">{l.r}</td>
+              {dias.map((d) => { const v = d.gasto > 0 || l.r === "CPA" ? l.f(d) : null; return <td key={d.dia} className={cn("px-1.5 py-1 text-right", v == null ? "text-white/25" : l.cor ? l.cor(v) : "text-white/85")}>{v == null ? "—" : l.txt(v)}</td>; })}
+              {(() => { const v = l.f(tot); return <td className={cn("px-1.5 py-1 text-right font-bold", v == null ? "text-white/25" : l.cor ? l.cor(v) : "text-white")}>{v == null ? "—" : l.txt(v)}</td>; })()}
+            </tr>))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Ultimos7({ nome, dias, longo, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; longo?: DiaHistorico[]; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
   const diasComMudanca = new Set(mudancas.map((x) => diaBr(x.quando)));
   const lista = dias ?? [];
-  const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, liquido: a.liquido + d.liquido, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, liquido: 0, gasto: 0 });
+  const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, liquido: a.liquido + d.liquido, gasto: a.gasto + d.gasto, impressoes: a.impressoes + (d.impressoes ?? 0), cliques: a.cliques + (d.cliques ?? 0) }), { vendas: 0, faturamento: 0, liquido: 0, gasto: 0, impressoes: 0, cliques: 0 });
   const maxV = Math.max(1, ...lista.map((d) => d.vendas));
   return (
     <div className="space-y-3">
@@ -192,6 +222,7 @@ export function Ultimos7({ nome, dias, longo, m, mudancas = [] }: { nome: string
         })}
       </div>
       <p className="text-xs text-white/60">Total: <b className="text-white">{tot.vendas} venda{tot.vendas === 1 ? "" : "s"}</b> · {m(tot.faturamento)} · gasto {m(tot.gasto)} · <span className={tot.liquido - tot.gasto < 0 ? "text-rose-300" : "text-emerald-300"}>lucro {m(tot.liquido - tot.gasto)}</span></p>
+      <TabelaMetricasDia dias={lista} tot={tot} m={m} />
       <div className="space-y-1.5 border-t border-white/10 pt-2.5">
         <p className="text-[11px] font-bold uppercase tracking-wide text-white/45">Histórico de mudanças</p>
         {mudancas.length === 0 ? <p className="text-xs text-white/40">Nenhuma mudança feita pelo Hub nos últimos 60 dias.</p> : (
@@ -487,7 +518,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                       <div className="min-w-0">
                         <HoverCard openDelay={150} closeDelay={80}>
                           <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
-                          <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} longo={historicoLongo.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
+                          <HoverCardContent side="right" align="start" collisionPadding={12} style={{ maxWidth: "var(--radix-hover-card-content-available-width)" }} className="w-[min(760px,92vw)] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} longo={historicoLongo.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
                         </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}
                         {olho(l) && <div>{olho(l)}</div>}
                         {(() => { const a = automacaoDe?.(l); return a ? (

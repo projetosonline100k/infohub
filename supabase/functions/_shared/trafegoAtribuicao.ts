@@ -334,7 +334,7 @@ export function urlComParametros(base: string, parametros: string): string {
 export const parametrosSemId = (campanha: string) => `utm_source=instagram&utm_medium=anuncio&utm_campaign=${encodeURIComponent(campanha)}&utm_content={{ad.name}}&utm_term={{adset.name}}`;
 
 // ---------- últimos 7 dias de cada campanha/conjunto/anúncio (cartão ao passar o mouse no nome, 07/12/2026)
-export interface DiaHistorico { dia: string; vendas: number; faturamento: number; liquido: number; gasto: number }
+export interface DiaHistorico { dia: string; vendas: number; faturamento: number; liquido: number; gasto: number; impressoes: number; cliques: number }
 /** Dia a dia (de `ate` − 6 até `ate`) de vendas, faturamento e gasto, por "nivel:ref". Mesmas regras de atribuição da tabela. */
 export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights: Record<Nivel, InsightDia[]>, ate: string, dias = 7): Map<string, DiaHistorico[]> {
   const de = somarDias(ate, -(dias - 1));
@@ -343,7 +343,7 @@ export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights
   const pegar = (nivel: Nivel, ref: string, dia: string) => {
     const k = `${nivel}:${ref}`;
     let l = mapa.get(k);
-    if (!l) { l = lista.map((d) => ({ dia: d, vendas: 0, faturamento: 0, liquido: 0, gasto: 0 })); mapa.set(k, l); }
+    if (!l) { l = lista.map((d) => ({ dia: d, vendas: 0, faturamento: 0, liquido: 0, gasto: 0, impressoes: 0, cliques: 0 })); mapa.set(k, l); }
     return l[lista.indexOf(dia)];
   };
   const atrib = atribuirVendas(vendas, est, de, ate);
@@ -356,7 +356,7 @@ export function historicoPorDia(vendas: VendaTrafego[], est: Estrutura, insights
       const x = pegar(nivel, ref, dia); x.vendas += sinal; x.faturamento += sinal * valor; x.liquido += sinal * liq;
     }
   });
-  for (const nivel of ["campanha", "conjunto", "anuncio"] as const) for (const i of insights[nivel] ?? []) if (lista.includes(i.dia)) pegar(nivel, i.ref, i.dia).gasto += +i.gasto || 0;
+  for (const nivel of ["campanha", "conjunto", "anuncio"] as const) for (const i of insights[nivel] ?? []) if (lista.includes(i.dia)) { const x = pegar(nivel, i.ref, i.dia); x.gasto += +i.gasto || 0; x.impressoes += +i.impressoes || 0; x.cliques += +i.cliques || 0; }
   return mapa;
 }
 
