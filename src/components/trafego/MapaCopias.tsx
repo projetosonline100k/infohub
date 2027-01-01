@@ -99,7 +99,7 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
       <Dialog open={!!previa} onOpenChange={(o) => { if (!o) setPrevia(null); }}>
         <DialogContent className="max-h-[92vh] w-[380px] max-w-[94vw] overflow-y-auto p-4">
           <DialogHeader><DialogTitle className="pr-6 text-sm">{previa?.titulo}</DialogTitle></DialogHeader>
-          {previa?.url ? <iframe src={previa.url} title="Prévia do anúncio" className="mx-auto h-[640px] w-full max-w-[340px] rounded-lg border-0 bg-white" allow="autoplay; encrypted-media; fullscreen" />
+          {previa?.url ? <iframe src={previa.url} title="Prévia do anúncio" className="mx-auto h-[min(640px,calc(92vh-110px))] w-full max-w-[340px] rounded-lg border-0 bg-white" allow="autoplay; encrypted-media; fullscreen" />
             : <p className={cn("py-10 text-center text-sm", previa?.erro ? "text-destructive" : "text-muted-foreground")}>{previa?.erro ?? "Buscando o criativo na Meta…"}</p>}
         </DialogContent>
       </Dialog>
