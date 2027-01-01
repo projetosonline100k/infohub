@@ -379,7 +379,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
     if (l.nivel !== "campanha" || !base || !tabelaCamp) return null;
     const conjuntos = base.conjuntos.filter((c) => c.campanha_ref === l.ref);
     if (!familiasDeCopias(conjuntos).length) return null;
-    return <MapaCopias conjuntos={conjuntos} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(x, ligar) => void (async () => {
+    return <MapaCopias conjuntos={conjuntos} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarVerba={mudarVerba} historico={historico} historicoLongo={historicoLongo} mudancas={mudancas} mudarStatus={(x, ligar) => void (async () => {
       if (!ligar && !(await confirmar(`Desligar “${x.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
       await mudarStatus(x, ligar);
     })()} />;
@@ -388,7 +388,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
   const mapaConjuntos = (refs: string[]) => {
     if (!base || !tabelaCamp) return null;
     const naTela = new Set(refs);
-    return <MapaCopias comSozinhos conjuntos={base.conjuntos.filter((c) => naTela.has(c.ref))} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(x, ligar) => void (async () => {
+    return <MapaCopias comSozinhos conjuntos={base.conjuntos.filter((c) => naTela.has(c.ref))} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarVerba={mudarVerba} historico={historico} historicoLongo={historicoLongo} mudancas={mudancas} mudarStatus={(x, ligar) => void (async () => {
       if (!ligar && !(await confirmar(`Desligar “${x.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
       await mudarStatus(x, ligar);
     })()} />;

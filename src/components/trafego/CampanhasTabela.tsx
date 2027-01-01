@@ -168,7 +168,7 @@ function SeletorColunas({ colunas, setColunas }: { colunas: string[]; setColunas
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** Cartão dos últimos 7 dias, enfileirados (passar o mouse no nome). */
-function Ultimos7({ nome, dias, longo, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; longo?: DiaHistorico[]; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
+export function Ultimos7({ nome, dias, longo, m, mudancas = [] }: { nome: string; dias: DiaHistorico[] | undefined; longo?: DiaHistorico[]; m: (v: number | null) => string; mudancas?: Mudanca[] }) {
   const diasComMudanca = new Set(mudancas.map((x) => diaBr(x.quando)));
   const lista = dias ?? [];
   const tot = lista.reduce((a, d) => ({ vendas: a.vendas + d.vendas, faturamento: a.faturamento + d.faturamento, liquido: a.liquido + d.liquido, gasto: a.gasto + d.gasto }), { vendas: 0, faturamento: 0, liquido: 0, gasto: 0 });
