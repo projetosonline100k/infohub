@@ -7,7 +7,7 @@ import { brl, painel } from "./formato";
 
 interface Conjunto { ref: string; nome: string; conta: string }
 
-/** Aba "Mapa de cópias": o criativo original à esquerda e as duplicações saindo dele, com gasto, lucro e vendas do período escolhido. */
+/** Mapa de cópias (botão de olho na aba Campanhas): o criativo original à esquerda e as duplicações saindo dele, com gasto, lucro e vendas do período escolhido. */
 export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, statusDe, mudarStatus }: {
   conjuntos: Conjunto[]; anuncios: { ref: string; conjunto_ref: string }[]; linhas: LinhaTrafego[]; miniaturas: Record<string, string | null>; moeda: string;
   statusDe: (l: LinhaTrafego) => string | null | undefined; mudarStatus: (l: LinhaTrafego, ligar: boolean) => void;
