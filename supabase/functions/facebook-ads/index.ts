@@ -6,7 +6,7 @@
 // POST /contas      (JWT) → atualiza as contas de anúncios (de todas as empresas/BMs do usuário).
 // POST /recursos    (JWT) {conta_ref} → páginas, contas do Instagram e pixels (para criar anúncio).
 // POST /sync        (JWT) {conta_ref, dias} → campanhas, conjuntos, anúncios e números por dia.
-// POST /acao        (JWT) {conta_ref, tipo, …} → status | orcamento | criar_campanha | criar_conjunto | criar_anuncio.
+// POST /acao        (JWT) {conta_ref, tipo, …} → status | orcamento | criar_campanha | criar_conjunto | criar_anuncio | previa (só leitura: prévia do anúncio).
 // POST /regras      (x-dalila-chave; pg_cron 00:00 de Brasília) {simular?} → regras automáticas de trafego_regras (ver _shared/regrasTrafego.ts).
 // POST /recuo       (x-dalila-chave; pg_cron de hora em hora) {simular?} → regra "recuar": verba aumentada com ROAS baixo volta ao valor de antes (_shared/recuoTrafego.ts).
 // POST /protecao    (x-dalila-chave; pg_cron de hora em hora) → regra "proteger": só SIMULA o que reduziria/desligaria (_shared/protecaoTrafego.ts).
@@ -195,6 +195,16 @@ async function acao(req: Request, admin: Admin, supabaseUrl: string) {
   const { token, conta: c } = ctx;
   const ref = c.conta_ref as string;
   try {
+    if (d.tipo === "previa") {
+      // Só leitura: o quadro de prévia da própria Meta, para ver o vídeo/imagem do anúncio dentro do Hub.
+      const id = String(d.ref);
+      const { data: anuncio } = await admin.from("ads_anuncios").select("anuncio_ref").eq("conta_ref", ref).eq("anuncio_ref", id).maybeSingle();
+      if (!anuncio) return json({ error: "Anúncio não encontrado nesta conta." }, 404);
+      const r = await graph(`${id}/previews`, token, { params: { ad_format: "MOBILE_FEED_STANDARD" } });
+      const src = /src="([^"]+)"/.exec(String(r.data?.[0]?.body ?? ""))?.[1]?.replace(/&amp;/g, "&");
+      if (!src?.startsWith("https://")) return json({ error: "A Meta não devolveu a prévia deste anúncio." }, 502);
+      return json({ url: src });
+    }
     if (d.tipo === "status") {
       if (!STATUS_VALIDOS.includes(d.status) || !["campanha", "conjunto", "anuncio"].includes(d.nivel) || !/^\d+$/.test(String(d.ref))) return json({ error: "pedido inválido" }, 400);
       if (d.status === "ACTIVE" && d.nivel !== "anuncio") {

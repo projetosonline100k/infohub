@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { ImageOff, Pencil } from "lucide-react";
+import { ImageOff, Pencil, Play } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { chamarFacebook } from "@/lib/empresa/adsApi";
 import { cn } from "@/lib/utils";
 import { familiasDeCopias } from "@/lib/trafego/copias";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -11,7 +13,7 @@ interface Conjunto { ref: string; nome: string; conta: string }
 
 /** Mapa de cópias (olho na linha da campanha): o criativo original à esquerda e as duplicações saindo dele, com gasto, lucro e vendas do período escolhido. */
 export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, statusDe, mudarStatus, mudarVerba, historico, historicoLongo, mudancas, comSozinhos }: {
-  conjuntos: Conjunto[]; anuncios: { ref: string; conjunto_ref: string }[]; linhas: LinhaTrafego[]; miniaturas: Record<string, string | null>; moeda: string;
+  conjuntos: Conjunto[]; anuncios: { ref: string; conjunto_ref: string; nome: string; conta: string }[]; linhas: LinhaTrafego[]; miniaturas: Record<string, string | null>; moeda: string;
   statusDe: (l: LinhaTrafego) => string | null | undefined; mudarStatus: (l: LinhaTrafego, ligar: boolean) => void;
   /** Mesma troca de verba da tabela: confirma antes e respeita o teto da conta. */
   mudarVerba: (l: LinhaTrafego, valor: string) => Promise<boolean>;
@@ -23,6 +25,19 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
   const [editando, setEditando] = useState<string | null>(null);
   const [valor, setValor] = useState("");
   const salvar = async (l: LinhaTrafego) => { if (await mudarVerba(l, valor)) setEditando(null); };
+  // Criativo aberto (clique na foto do cartão): a prévia vem da Meta na hora.
+  const [previa, setPrevia] = useState<{ ref: string; titulo: string; url?: string; erro?: string } | null>(null);
+  const verCriativo = async (conjuntoRef: string, titulo: string) => {
+    const dele = anuncios.filter((a) => a.conjunto_ref === conjuntoRef);
+    const a = dele.find((x) => miniaturas[x.ref]) ?? dele[0];
+    if (!a) return;
+    const aberto = { ref: a.ref, titulo: `${titulo} · ${a.nome}` };
+    setPrevia(aberto);
+    // só aplica a resposta se a janela ainda for a do mesmo anúncio
+    const aplicar = (r: { url?: string; erro?: string }) => setPrevia((p) => (p?.ref === a.ref ? { ...aberto, ...r } : p));
+    try { aplicar({ url: (await chamarFacebook<{ url: string }>("acao", { conta_ref: a.conta, tipo: "previa", ref: a.ref })).url }); }
+    catch (e) { aplicar({ erro: (e as Error).message }); }
+  };
   const familias = useMemo(() => familiasDeCopias(conjuntos), [conjuntos]);
   const porRef = useMemo(() => new Map(linhas.filter((l) => l.nivel === "conjunto").map((l) => [l.ref, l])), [linhas]);
   const imagem = (ref: string) => anuncios.filter((a) => a.conjunto_ref === ref).map((a) => miniaturas[a.ref]).find(Boolean) ?? null;
@@ -44,7 +59,11 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
     return (
       <div className={cn("w-[300px] rounded-2xl border p-3", destaque ? "border-sky-400/40 bg-[#101c3f]" : "border-white/10 bg-[#0c1320]", !ligado && "opacity-60")}>
         <div className="flex items-center gap-3">
-          {img ? <img src={img} alt="" className="h-14 w-14 rounded-lg object-cover" /> : <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/5"><ImageOff className="h-4 w-4 text-white/30" /></span>}
+          {img ? (
+            <button type="button" aria-label={`Ver o criativo de ${titulo}`} title="Ver o criativo" onClick={() => void verCriativo(c.ref, titulo)} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+              <img src={img} alt="" className="h-full w-full object-cover" />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors hover:bg-black/45"><Play className="h-4 w-4 fill-white text-white" /></span>
+            </button>) : <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-white/5"><ImageOff className="h-4 w-4 text-white/30" /></span>}
           <div className="min-w-0 flex-1">
             <HoverCard openDelay={150} closeDelay={80}>
               <HoverCardTrigger asChild><p tabIndex={0} className="flex cursor-default items-center gap-1.5 text-sm font-bold decoration-white/30 underline-offset-4 hover:underline"><span className={cn("h-2 w-2 shrink-0 rounded-full bg-current", cor)} /><span className="truncate">{titulo}</span></p></HoverCardTrigger>
@@ -77,6 +96,13 @@ export function MapaCopias({ conjuntos, anuncios, linhas, miniaturas, moeda, sta
 
   return (
     <div className="space-y-4">
+      <Dialog open={!!previa} onOpenChange={(o) => { if (!o) setPrevia(null); }}>
+        <DialogContent className="max-h-[92vh] w-[380px] max-w-[94vw] overflow-y-auto p-4">
+          <DialogHeader><DialogTitle className="pr-6 text-sm">{previa?.titulo}</DialogTitle></DialogHeader>
+          {previa?.url ? <iframe src={previa.url} title="Prévia do anúncio" className="mx-auto h-[640px] w-full max-w-[340px] rounded-lg border-0 bg-white" allow="autoplay; encrypted-media; fullscreen" />
+            : <p className={cn("py-10 text-center text-sm", previa?.erro ? "text-destructive" : "text-muted-foreground")}>{previa?.erro ?? "Buscando o criativo na Meta…"}</p>}
+        </DialogContent>
+      </Dialog>
       {visiveis.map((f) => {
         const membros = [f.original, ...f.copias].filter((c): c is Conjunto => !!c);
         const soma = membros.reduce((t, c) => { const l = porRef.get(c.ref); return { gasto: t.gasto + (l?.gasto ?? 0), lucro: t.lucro + (l?.lucro ?? 0), vendas: t.vendas + (l?.vendas ?? 0) }; }, { gasto: 0, lucro: 0, vendas: 0 });
