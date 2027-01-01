@@ -20,6 +20,7 @@ import { GeradorUtm } from "./GeradorUtm";
 import { CampanhasTabela, type FotoVerba, type Mudanca, type VendaNova } from "./CampanhasTabela";
 import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
+import { MapaCopias } from "./MapaCopias";
 import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
 import { eventosDasSessoes, type SessaoQuiz } from "@/lib/trafego/sessoes";
@@ -28,7 +29,7 @@ import { filtrarPorSigla } from "@/lib/operacao/sigla";
 
 const db = supabase as unknown as SupabaseClient;
 interface Status { conectado: boolean; nome: string | null; expira_em: string | null; configurado: boolean }
-type Visao = "resultados" | "painel" | "criativos" | "funil" | "utm";
+type Visao = "resultados" | "painel" | "criativos" | "copias" | "funil" | "utm";
 const COLUNAS_VENDA = "transacao_id, plataforma, tipo, valor, data, recebido_em, produto_plataforma, metodo_pagamento, comprador_nome, utm_source, utm_medium, utm_campaign, utm_content, utm_term, utm_atribuida, atribuicao, liquido_centavos:payload->Commissions->>my_commission";   // sem e-mail nem telefone do comprador
 const PERIODOS: { id: PeriodoId; r: string }[] = [{ id: "hoje", r: "Hoje" }, { id: "ontem", r: "Ontem" }, { id: "7d", r: "7 dias" }, { id: "30d", r: "30 dias" }, { id: "custom", r: "Personalizado" }];
 const HISTORICO_DIAS = 90;   // busca 90 dias de uma vez: o filtro de período troca na tela sem nova consulta
@@ -473,7 +474,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
     {cabeca}
     {expiraEm && expiraEm - Date.now() < 7 * 86_400_000 && aviso("amber", <>A conexão com o Facebook vence em breve. Reconecte no dash do Kdu (aba Contas).</>)}
     <div className="flex flex-wrap items-center gap-2">
-      {([["resultados", "Resultados"], ["painel", "Campanhas"], ["criativos", "Criativos"], ["funil", "Funil por anúncio"], ["utm", "Gerador de UTM"]] as [Visao, string][]).map(([id, r]) => (
+      {([["resultados", "Resultados"], ["painel", "Campanhas"], ["criativos", "Criativos"], ["copias", "Mapa de cópias"], ["funil", "Funil por anúncio"], ["utm", "Gerador de UTM"]] as [Visao, string][]).map(([id, r]) => (
         <button key={id} type="button" onClick={() => setVisao(id)} className={cn("rounded-xl px-4 py-2 text-sm font-semibold", visao === id ? "bg-sky-500 text-white" : "border border-white/15 text-white/70 hover:bg-white/10")}>{r}</button>))}
       {visao !== "utm" && (
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -486,7 +487,7 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
         </div>)}
     </div>
 
-    {visao !== "utm" && visao !== "criativos" && visao !== "funil" && regrasDaTela.length > 0 && <AutomacoesTrafego regras={regrasDaTela} situacoes={situacoes} mudancas={mudancasAuto} moeda={moeda} hoje={hoje} nomeConta={(ref) => contas.find((c) => c.conta_ref === ref)?.nome ?? ref} alterar={alterarRegra} />}
+    {visao !== "utm" && visao !== "criativos" && visao !== "copias" && visao !== "funil" && regrasDaTela.length > 0 && <AutomacoesTrafego regras={regrasDaTela} situacoes={situacoes} mudancas={mudancasAuto} moeda={moeda} hoje={hoje} nomeConta={(ref) => contas.find((c) => c.conta_ref === ref)?.nome ?? ref} alterar={alterarRegra} />}
     {visao === "utm" ? <GeradorUtm urlQuiz={urlQuiz} nomeCampanha={nomeCampanha} />
       : !base ? <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-white/50" />
       : visao === "resultados" ? (<>
@@ -501,6 +502,10 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
           <button type="button" onClick={() => void sincronizar(true)} disabled={sincronizando} className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold hover:bg-sky-400 disabled:opacity-60">{sincronizando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Sincronizar agora</button>
         </section>)
       : visao === "criativos" ? <RankingCriativos linhas={tabela?.linhas ?? []} custos={custos} ticketMedio={tabela && tabela.total.vendas > 0 ? tabela.total.faturamento / tabela.total.vendas : null} miniaturas={miniaturas} moeda={moeda} />
+      : visao === "copias" ? <MapaCopias conjuntos={base.conjuntos} anuncios={base.anuncios} linhas={tabela?.linhas ?? []} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(l, ligar) => void (async () => {
+          if (!ligar && !(await confirmar(`Desligar “${l.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
+          await mudarStatus(l, ligar);
+        })()} />
       : visao === "funil" ? <FunilAnuncios linhas={tabela?.linhas ?? []} extras={tabela?.extras ?? []} moeda={moeda} />
       : tabelaCamp && (<>
         <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
