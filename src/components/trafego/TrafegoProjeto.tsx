@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertTriangle, Copy, ExternalLink, Eye, EyeOff, Loader2, Megaphone, RefreshCw } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, Loader2, Megaphone, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { confirmar } from "@/components/DialogosGlobais";
@@ -21,6 +21,7 @@ import { CampanhasTabela, type FotoVerba, type Mudanca, type VendaNova } from ".
 import { PainelResultados, SeletorVisao, gravarVisao, lerVisao, type Visao as VisaoCaixa } from "./PainelResultados";
 import { RankingCriativos } from "./RankingCriativos";
 import { MapaCopias } from "./MapaCopias";
+import { familiasDeCopias } from "@/lib/trafego/copias";
 import { brl, campo, painel } from "./formato";
 import { paginar } from "@/lib/quiz/paginar";
 import { eventosDasSessoes, type SessaoQuiz } from "@/lib/trafego/sessoes";
@@ -77,7 +78,6 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
   const [custom, setCustom] = useState<{ de: string; ate: string }>({ de: somarDias(hojeBrasilia(), -6), ate: hojeBrasilia() });
   const [sincronizando, setSincronizando] = useState(false);
   const [linkConexao, setLinkConexao] = useState<string | null>(null);
-  const [mapa, setMapa] = useState(false);   // o "olho" da aba Campanhas: mostra o mapa de cópias no lugar da tabela
   const [produto, setProduto] = useState("");   // aba Campanhas: só as vendas deste produto/plano
   const [otimista, setOtimista] = useState<Record<string, string>>({});   // status mostrado enquanto a Meta confirma
 
@@ -374,6 +374,16 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
     const t = sit && regra ? textoSituacao(sit, { dias: regra.dias, aumento_pct: regra.aumento_pct, teto_verba: regra.teto_verba }, hoje) : null;
     return roda || t ? { rodando: roda, proxima: t?.curto ?? null, detalhe: t?.detalhe ?? null, tom: t?.tom ?? "neutro" } : null;
   };
+  /** Olho na linha da campanha: o mapa só com os conjuntos duplicados dela. */
+  const copiasDe = (l: LinhaTrafego) => {
+    if (l.nivel !== "campanha" || !base || !tabelaCamp) return null;
+    const conjuntos = base.conjuntos.filter((c) => c.campanha_ref === l.ref);
+    if (!familiasDeCopias(conjuntos).length) return null;
+    return <MapaCopias conjuntos={conjuntos} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(x, ligar) => void (async () => {
+      if (!ligar && !(await confirmar(`Desligar “${x.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
+      await mudarStatus(x, ligar);
+    })()} />;
+  };
   const miniaturas = useMemo(() => Object.fromEntries((base?.anuncios ?? []).map((a) => [a.ref, a.miniatura])), [base]);
 
   // ---------- controles (mesmas regras do dash do Kdu: teto diário da conta, confirmação, registro em ads_acoes feito pela função)
@@ -505,17 +515,10 @@ export function TrafegoProjeto({ clienteId, sigla, campanhasLigadas, contasRefs 
       : visao === "criativos" ? <RankingCriativos linhas={tabela?.linhas ?? []} custos={custos} ticketMedio={tabela && tabela.total.vendas > 0 ? tabela.total.faturamento / tabela.total.vendas : null} miniaturas={miniaturas} moeda={moeda} />
       : visao === "funil" ? <FunilAnuncios linhas={tabela?.linhas ?? []} extras={tabela?.extras ?? []} moeda={moeda} />
       : tabelaCamp && (<>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
-          <button type="button" aria-pressed={mapa} onClick={() => setMapa((m) => !m)} title="Mostra cada conjunto original com as cópias dele" className={cn("inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold", mapa ? "bg-sky-500 text-white" : "border border-white/15 text-white/70 hover:bg-white/10")}>{mapa ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}Mapa de cópias</button>
-        </div>
+        <SeletorVisao visao={visaoCaixa} mudar={escolherVisaoCaixa} />
         {tabelaCamp.total.vendas === 0 && tabelaCamp.total.funil.visitas === 0 && aviso("amber", <>Nenhuma venda nem visita do quiz neste período. Se o anúncio já está rodando, confira se o link dele tem os parâmetros de UTM (aba Gerador de UTM).</>)}
-        {mapa ? <MapaCopias conjuntos={base.conjuntos} anuncios={base.anuncios} linhas={tabelaCamp.linhas} miniaturas={miniaturas} moeda={moeda} statusDe={statusDe} mudarStatus={(l, ligar) => void (async () => {
-          if (!ligar && !(await confirmar(`Desligar “${l.nome}”?`, { botao: "Desligar", destrutivo: false, descricao: "Isso pausa o conjunto na Meta." }))) return;
-          await mudarStatus(l, ligar);
-        })()} /> :
         <CampanhasTabela tabela={tabelaCamp} moeda={moeda} miniaturas={miniaturas} statusDe={statusDe} mudarStatus={mudarStatus} mudarVerba={mudarVerba}
-          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} historicoLongo={historicoLongo} automacaoDe={automacaoDe} />}
+          produtos={produtos} produto={produto} setProduto={setProduto} sincronizadaEm={sincronizadaEm} historico={historico} vendasDaLinha={vendasDaLinha} mudancas={mudancas} historicoLongo={historicoLongo} automacaoDe={automacaoDe} copiasDe={copiasDe} />
       </>)}
   </>);
 }

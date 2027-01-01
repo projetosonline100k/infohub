@@ -1,7 +1,7 @@
 // Aba Campanhas do Tráfego no estilo UTMify (06/12/2026): filtros, cartões do topo, abas Campanhas / Conjuntos / Anúncios
 // em tabela plana, seleção que filtra o nível de baixo, liga/pausa e verba no próprio quadro.
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDownUp, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, Eye, EyeOff, Settings2, BarChart3, Database, FolderPlus, LayoutGrid, Pencil, Search, ShoppingCart, Smartphone, Target, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { type DiaHistorico, type LinhaTrafego, type Nivel, type Tabela } from "@/lib/trafego/atribuicao";
@@ -28,6 +28,8 @@ interface Props {
   historicoLongo: Map<string, DiaHistorico[]>;
   /** Há quantos dias roda e quando a próxima automação entra (null = nada a mostrar). */
   automacaoDe?: (l: LinhaTrafego) => { rodando: string | null; proxima: string | null; detalhe: string | null; tom: "ok" | "espera" | "neutro" } | null;
+  /** Mapa de cópias da linha (null = essa linha não tem conjunto duplicado). */
+  copiasDe?: (l: LinhaTrafego) => ReactNode;
 }
 /** Números da linha no instante em que a verba foi mudada (período que estava na tela). */
 export interface FotoVerba { gasto: number | null; faturamento: number | null; liquido: number | null; vendas: number | null; de: string; ate: string; dados_em: string }
@@ -228,7 +230,13 @@ function haQuanto(iso: string | null | undefined): string {
   return h < 24 ? `Atualizado há ${h} h` : `Atualizado em ${new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, historicoLongo, vendasDaLinha, mudancas, automacaoDe }: Props) {
+export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStatus, mudarVerba, produtos, produto, setProduto, sincronizadaEm, historico, historicoLongo, vendasDaLinha, mudancas, automacaoDe, copiasDe }: Props) {
+  const [abertas, setAbertas] = useState<Set<string>>(new Set());   // campanhas com o mapa de cópias aberto
+  const olho = (l: LinhaTrafego) => {
+    if (!copiasDe?.(l)) return null;
+    const aberta = abertas.has(l.ref);
+    return <button type="button" aria-pressed={aberta} onClick={() => setAbertas((a) => { const n = new Set(a); if (!n.delete(l.ref)) n.add(l.ref); return n; })} className={cn("mt-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold", aberta ? "bg-sky-500 text-white" : "border border-white/15 text-white/70 hover:bg-white/10")}>{aberta ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}Cópias</button>;
+  };
   const [nivel, setNivel] = useState<Nivel>("campanha");
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>("todos");
@@ -391,6 +399,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-3 break-words text-sm font-semibold leading-snug">{l.nome}</p>
                     {pai && <p className="truncate text-xs text-white/45">{pai}</p>}
+                    {olho(l)}
                     {a && (a.rodando || a.proxima) && <p className="mt-0.5 text-xs text-white/55">{a.rodando}{a.rodando && a.proxima && " · "}{a.proxima && <span className={a.tom === "ok" ? "text-emerald-300" : a.tom === "espera" ? "text-amber-200" : ""}>🤖 {a.proxima}</span>}</p>}
                   </div>
                   {sel && <input type="checkbox" checked={sel.has(l.ref)} onChange={() => marcar(l.ref)} className="mt-1 h-5 w-5 shrink-0 accent-sky-500" aria-label={`Marcar ${l.nome}`} />}
@@ -432,6 +441,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                   {nivel !== "anuncio" && <button type="button" onClick={() => { if (nivel === "campanha") { setSelCamp(new Set([l.ref])); setSelConj(new Set()); setNivel("conjunto"); } else { setSelConj(new Set([l.ref])); setNivel("anuncio"); } window.scrollTo?.({ top: 0 }); }} className="rounded-lg bg-white/10 px-3 py-2 font-medium">{nivel === "campanha" ? "Ver conjuntos ›" : "Ver anúncios ›"}</button>}
                 </div>
                 {detalhe7 === chaveL && <div className="rounded-xl border border-white/10 bg-[#0c1320] p-3"><Ultimos7 nome={l.nome} dias={historico.get(chaveL)} longo={historicoLongo.get(chaveL)} m={m} mudancas={mudancas.get(chaveL)} /></div>}
+              {abertas.has(l.ref) && copiasDe?.(l)}
               </article>);
           })}
         </section>
@@ -452,7 +462,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
               const pai = nivel === "conjunto" ? nomeDe[`campanha:${l.pai}`] : nivel === "anuncio" ? nomeDe[`conjunto:${l.pai}`] : null;
               const mini = nivel === "anuncio" ? miniaturas[l.ref] : null;
               return (
-                <tr key={l.chave} className={cn("border-t border-white/5 hover:bg-white/[0.03]", sel?.has(l.ref) && "bg-sky-500/[0.06]")}>
+                <Fragment key={l.chave}><tr className={cn("border-t border-white/5 hover:bg-white/[0.03]", sel?.has(l.ref) && "bg-sky-500/[0.06]")}>
                   <td className="px-3 py-3 text-center">{sel && <input type="checkbox" checked={sel.has(l.ref)} onChange={() => marcar(l.ref)} className="h-4 w-4 accent-sky-500" aria-label={`Marcar ${l.nome}`} />}</td>
                   <td className="px-3 py-3">
                     <button type="button" role="switch" aria-checked={ativo} aria-label={ativo ? `Pausar ${l.nome}` : `Ligar ${l.nome}`} onClick={() => void mudarStatus(l, !ativo)} className={cn("relative h-7 w-12 rounded-full transition", ativo ? "bg-sky-500" : "bg-white/20")}>
@@ -467,6 +477,7 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                           <HoverCardTrigger asChild><p className="line-clamp-2 cursor-default font-medium leading-snug decoration-white/30 underline-offset-4 hover:underline">{l.nome}</p></HoverCardTrigger>
                           <HoverCardContent side="right" align="start" className="w-[460px] border-white/15 bg-[#0c1320] text-white"><Ultimos7 nome={l.nome} dias={historico.get(`${l.nivel}:${l.ref}`)} longo={historicoLongo.get(`${l.nivel}:${l.ref}`)} m={m} mudancas={mudancas.get(`${l.nivel}:${l.ref}`)} /></HoverCardContent>
                         </HoverCard>{pai && <p className="truncate text-xs text-white/45" title={pai}>{pai}</p>}
+                        {olho(l) && <div>{olho(l)}</div>}
                         {(() => { const a = automacaoDe?.(l); return a ? (
                           <p className="mt-0.5 text-xs leading-snug" title={a.detalhe ?? undefined}>
                             {a.rodando && <span className="text-white/55">{a.rodando}</span>}
@@ -487,7 +498,9 @@ export function CampanhasTabela({ tabela, moeda, miniaturas, statusDe, mudarStat
                   {cols.map((c) => <Fragment key={c.id}>{c.id === "vendas"
                     ? <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{nf(l.vendas)}<SeloNovas novas={(vendasDaLinha.get(`${l.nivel}:${l.ref}`) ?? []).filter(ehNova)} m={m} marcar={marcarVistas} /></td>
                     : celula(c, c.valor(l))}</Fragment>)}
-                </tr>);
+                </tr>
+                {abertas.has(l.ref) && copiasDe?.(l) && <tr><td colSpan={4 + cols.length} className="bg-black/30 p-0"><div className="sticky left-0 w-[min(1000px,calc(100vw-4rem))] p-3">{copiasDe(l)}</div></td></tr>}
+                </Fragment>);
             })}
           </tbody>
           {linhas.length > 0 && (
